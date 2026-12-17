@@ -19,6 +19,7 @@ import {
   Play,
   X,
 } from "lucide-react";
+import Tour from "./Tour";
 import Dunes from "./examples/Dunes";
 import Palette from "./examples/Palette";
 import Timer from "./examples/Timer";
@@ -219,6 +220,7 @@ export function useExamples({ en, sources }: Props) {
   const [filter, setFilter] = useState(0);
   const [query, setQuery] = useState("");
   const [more, setMore] = useState(false);
+  const [interactive, setInteractive] = useState(false);
   const [chosen, setChosen] = useState(1);
   const input = useRef<HTMLInputElement>(null);
   const categories = [
@@ -311,6 +313,7 @@ export function useExamples({ en, sources }: Props) {
   }
   function choose(i: number) {
     browser.current?.close();
+    setInteractive(true);
     setChosen(i);
     setCopied(null);
     setView("split");
@@ -333,6 +336,7 @@ export function useExamples({ en, sources }: Props) {
       await navigator.clipboard.writeText(sources[chosen]);
       setCopied("ok");
     } catch {
+      setInteractive(true);
       setView("code");
       setCopied("error");
     }
@@ -471,123 +475,140 @@ export function useExamples({ en, sources }: Props) {
   );
   const gallery = (
     <section id="explore" aria-label={t("كيف تعمل المنصة؟", "How it works")}>
-      <div className="studio">
-        <div className="workspace">
-          <div className="workbar">
-            <label className="selector">
-              <current.icon />
-              {current.label}
-              <ChevronDown />
-              <select
-                value={chosen}
-                aria-label={t("اختر المشروع", "Choose a project")}
-                onChange={(e) => choose(Number(e.target.value))}
-              >
-                {examples.map((x) => (
-                  <option value={x.i} key={x.i}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="modes">
-              {(
-                [
-                  ["split", PanelLeft, t("عرض مزدوج", "Split")],
-                  ["preview", Eye, t("المعاينة", "Preview")],
-                  ["code", CodeXml, t("الكود", "Code")],
-                ] as const
-              ).map(([mode, Icon, label]) => (
-                <button
-                  aria-label={label}
-                  key={mode}
-                  title={label}
-                  aria-pressed={view === mode}
-                  onClick={() => setView(mode)}
+      {!interactive ? (
+        <Tour en={en} onTry={() => setInteractive(true)} />
+      ) : (
+        <div className="studio">
+          <div className="workspace">
+            <div className="workbar">
+              <label className="selector">
+                <current.icon />
+                {current.label}
+                <ChevronDown />
+                <select
+                  value={chosen}
+                  aria-label={t("اختر المشروع", "Choose a project")}
+                  onChange={(e) => choose(Number(e.target.value))}
                 >
-                  <Icon />
-                  <span>{label}</span>
-                </button>
-              ))}
+                  {examples.map((x) => (
+                    <option value={x.i} key={x.i}>
+                      {x.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="modes">
+                {(
+                  [
+                    ["split", PanelLeft, t("عرض مزدوج", "Split")],
+                    ["preview", Eye, t("المعاينة", "Preview")],
+                    ["code", CodeXml, t("الكود", "Code")],
+                  ] as const
+                ).map(([mode, Icon, label]) => (
+                  <button
+                    aria-label={label}
+                    key={mode}
+                    title={label}
+                    aria-pressed={view === mode}
+                    onClick={() => setView(mode)}
+                  >
+                    <Icon />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                className="copyCode"
+                aria-label={
+                  copied === "ok"
+                    ? t("تم النسخ", "Copied")
+                    : t("نسخ الكود", "Copy code")
+                }
+                onClick={copy}
+                aria-live="polite"
+              >
+                {copied === "ok" ? <Check /> : <Copy />}
+                <span>
+                  {copied === "ok"
+                    ? t("تم النسخ", "Copied")
+                    : copied === "error"
+                      ? t("انسخ يدويًا", "Select to copy")
+                      : t("نسخ الكود", "Copy code")}
+                </span>
+              </button>
             </div>
-            <button
-              className="copyCode"
-              aria-label={
-                copied === "ok"
-                  ? t("تم النسخ", "Copied")
-                  : t("نسخ الكود", "Copy code")
-              }
-              onClick={copy}
-              aria-live="polite"
-            >
-              {copied === "ok" ? <Check /> : <Copy />}
-              <span>
-                {copied === "ok"
-                  ? t("تم النسخ", "Copied")
-                  : copied === "error"
-                    ? t("انسخ يدويًا", "Select to copy")
-                    : t("نسخ الكود", "Copy code")}
-              </span>
-            </button>
-          </div>
-          <div className={"panes " + view} dir="ltr">
-            {view !== "preview" && (
-              <div className="pane codePane">
-                <div className="paneTitle">
-                  <FileCode2 />
-                  {files[chosen]}
-                  <button
-                    aria-label={t("تكبير الكود", "Expand code")}
-                    onClick={() => setModal({ item: chosen, code: true })}
-                  >
-                    <Maximize />
-                  </button>
-                </div>
-                <div className="codebox" key={chosen}>
-                  <Source text={sources[chosen]} />
-                </div>
-              </div>
-            )}
-            {view !== "code" && (
-              <div className="pane previewPane">
-                <div className="paneTitle">
-                  <i className="traffic">
-                    <i />
-                    <i />
-                    <i />
-                  </i>
-                  <span>
-                    arab.code / {files[chosen].split(".")[0].toLowerCase()}
-                  </span>
-                  {chosen === 0 && (
+            <div className={"panes " + view} dir="ltr">
+              {view !== "preview" && (
+                <div className="pane codePane">
+                  <div className="paneTitle">
+                    <FileCode2 />
+                    {files[chosen]}
                     <button
-                      aria-label={
-                        paused ? t("تشغيل", "Play") : t("إيقاف مؤقت", "Pause")
-                      }
-                      onClick={() => setPaused(!paused)}
+                      aria-label={t("تكبير الكود", "Expand code")}
+                      onClick={() => setModal({ item: chosen, code: true })}
                     >
-                      {paused ? <Play /> : <Pause />}
+                      <Maximize />
                     </button>
-                  )}
-                  <button
-                    aria-label={t("تكبير المعاينة", "Expand preview")}
-                    onClick={() => setModal({ item: chosen, code: false })}
-                  >
-                    <Maximize />
-                  </button>
+                  </div>
+                  <div className="codebox" key={chosen}>
+                    <Source text={sources[chosen]} />
+                  </div>
                 </div>
-                <div className="live">
-                  <Demo
-                    item={chosen}
-                    en={en}
-                    sources={sources}
-                    paused={paused || !!modal}
-                  />
+              )}
+              {view !== "code" && (
+                <div className="pane previewPane">
+                  <div className="paneTitle">
+                    <i className="traffic">
+                      <i />
+                      <i />
+                      <i />
+                    </i>
+                    <span>
+                      arab.code / {files[chosen].split(".")[0].toLowerCase()}
+                    </span>
+                    {chosen === 0 && (
+                      <button
+                        aria-label={
+                          paused ? t("تشغيل", "Play") : t("إيقاف مؤقت", "Pause")
+                        }
+                        onClick={() => setPaused(!paused)}
+                      >
+                        {paused ? <Play /> : <Pause />}
+                      </button>
+                    )}
+                    <button
+                      aria-label={t("تكبير المعاينة", "Expand preview")}
+                      onClick={() => setModal({ item: chosen, code: false })}
+                    >
+                      <Maximize />
+                    </button>
+                  </div>
+                  <div className="live">
+                    <Demo
+                      item={chosen}
+                      en={en}
+                      sources={sources}
+                      paused={paused || !!modal}
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
+      )}
+      <div className="tourSwitch">
+        <button
+          onClick={() => {
+            setInteractive(!interactive);
+            document.getElementById("explore")?.scrollIntoView();
+          }}
+        >
+          {interactive ? <Play /> : <CodeXml />}
+          {interactive
+            ? t("العودة للفيديو", "Back to video")
+            : t("جرّب المثال بنفسك", "Try the live example")}
+        </button>
       </div>
       <div className="steps wrap">
         <button onClick={focusSearch}>
@@ -648,5 +669,11 @@ export function useExamples({ en, sources }: Props) {
       )}
     </dialog>
   );
-  return { search, gallery, popup, focusSearch };
+  return {
+    search,
+    gallery,
+    popup,
+    focusSearch,
+    tryDemo: () => setInteractive(true),
+  };
 }

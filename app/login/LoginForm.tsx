@@ -1,4 +1,5 @@
 "use client";
+import LoadingMark from "../LoadingMark";
 import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Mark, usePreferences } from "../Preferences";
@@ -168,6 +169,7 @@ export default function LoginForm({
       dir={en ? "ltr" : "rtl"}
       className={styles.page}
     >
+      <LoadingMark en={lang === "en"} />
       <div className={styles.bar}>
         <a
           href={"/" + lang}

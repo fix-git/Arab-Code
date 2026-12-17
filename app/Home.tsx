@@ -1,4 +1,5 @@
 "use client";
+import LoadingMark from "./LoadingMark";
 import { useState, useEffect } from "react";
 import { Search, Menu, X, Plus, Check } from "lucide-react";
 import { Mark, PreferenceButtons, usePreferences } from "./Preferences";
@@ -25,7 +26,10 @@ export default function Home({
   const [menu, setMenu] = useState(false);
   const [active, setActive] = useState("home");
 
-  const { search, gallery, popup, focusSearch } = useExamples({ en, sources });
+  const { search, gallery, popup, focusSearch, tryDemo } = useExamples({
+    en,
+    sources,
+  });
   useEffect(() => {
     const sections = ["home", "explore", "platform", "plans", "questions"].map(
       (s) => document.getElementById(s)!,
@@ -137,6 +141,7 @@ export default function Home({
       dir={en ? "ltr" : "rtl"}
       lang={en ? "en" : "ar"}
     >
+      <LoadingMark en={lang === "en"} />
       <header>
         <div className="wrap bar">
           <div className="logoWrap" onClick={() => setMenu(false)}>
@@ -182,7 +187,7 @@ export default function Home({
                 ? t("حسابي", "My account")
                 : t("تسجيل الدخول", "Log in")}
             </a>
-            <a className="action start" href="#explore">
+            <a className="action start" href="#explore" onClick={tryDemo}>
               {t("ابدأ الآن", "Get started")}
             </a>
             <button
@@ -212,7 +217,7 @@ export default function Home({
               )}
             </p>
             <div className="ctas">
-              <a className="action" href="#explore">
+              <a className="action" href="#explore" onClick={tryDemo}>
                 {t("جرّب المنصة", "Try the platform")}
               </a>
               <button className="login" onClick={focusSearch}>
@@ -237,8 +242,8 @@ export default function Home({
                   <img
                     src={photo}
                     alt=""
-                    width={764}
-                    height={508}
+                    width={photo.endsWith("tools.webp") ? 764 : 1024}
+                    height={photo.endsWith("tools.webp") ? 508 : 506}
                     loading="lazy"
                     decoding="async"
                   />
@@ -271,7 +276,9 @@ export default function Home({
               <Check />
               {t("عرض الكود ونسخه", "View and copy source code")}
             </p>
-            <a href="#explore">{t("جرّب الأمثلة", "Try the examples")}</a>
+            <a href="#explore" onClick={tryDemo}>
+              {t("جرّب الأمثلة", "Try the examples")}
+            </a>
           </div>
           <div className="plan paid">
             <h3>

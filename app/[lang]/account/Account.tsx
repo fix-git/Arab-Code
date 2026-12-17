@@ -1,4 +1,5 @@
 "use client";
+import LoadingMark from "../../LoadingMark";
 import { useState } from "react";
 import { Mark, usePreferences } from "../../Preferences";
 import styles from "../../login/login.module.css";
@@ -27,6 +28,7 @@ export default function Account({ name, email, provider, verified }: Props) {
   }
   return (
     <div className={styles.page}>
+      <LoadingMark en={lang === "en"} />
       <div className={styles.bar}>
         <a
           className={styles.mark}

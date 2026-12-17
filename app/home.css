@@ -1227,3 +1227,137 @@ body:has(dialog[open]) {
   margin-left: 0;
   margin-right: auto;
 }
+.tour {
+  position: relative;
+  width: min(calc(100% - 44px), 1480px);
+  margin: auto;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--tint);
+}
+.tour video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2/1;
+  cursor: pointer;
+  object-fit: cover;
+}
+.tour video:fullscreen {
+  object-fit: contain;
+  background: black;
+}
+.tourControls {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  bottom: 12px;
+  inset-inline-end: 12px;
+}
+.tourControls button,
+.tourSwitch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 100px;
+}
+.tourControls button {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 11px;
+  background: #17110fd4;
+  color: white;
+}
+.tourControls svg {
+  width: 17px;
+}
+.tourSwitch {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+.tourSwitch button {
+  border: 1px solid var(--border);
+  padding: 8px 19px;
+  background: var(--panel);
+  font-weight: 550;
+}
+.tourSwitch button:hover {
+  background: var(--tint);
+}
+@media (max-width: 680px) {
+  .tour {
+    width: calc(100% - 20px);
+    border-radius: 12px;
+  }
+  .tourControls {
+    bottom: 5px;
+    inset-inline-end: 5px;
+    gap: 4px;
+  }
+  .tourControls button {
+    height: 32px;
+    min-width: 32px;
+    padding: 0 8px;
+  }
+  .tourControls svg {
+    width: 15px;
+  }
+}
+.loadingMark {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  animation: uncover 0s 10s forwards;
+}
+.loadingMark > div {
+  position: relative;
+  color: var(--accent);
+  width: 76px;
+  height: 76px;
+}
+.loadingMark svg {
+  width: 100%;
+  height: 100%;
+}
+.loadingMark > div:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    var(--paper) 20%,
+    transparent 50%,
+    var(--paper) 80%
+  );
+  background-size: 240% 100%;
+  opacity: 0.44;
+  animation: sweep 1.45s linear infinite;
+}
+@keyframes sweep {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+@keyframes uncover {
+  to {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadingMark > div:after {
+    display: none;
+  }
+}
+@media (scripting: none) {
+  .loadingMark {
+    display: none;
+  }
+}
