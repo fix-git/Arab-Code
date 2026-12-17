@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import { Globe, Moon, Sun } from "lucide-react";
 export function Mark() {
   return (
@@ -16,12 +17,12 @@ export function Mark() {
   );
 }
 export function usePreferences() {
-  const [en, setEn] = useState(false);
+  const lang = useParams<{ lang: string }>().lang === "en" ? "en" : "ar";
+  const en = lang === "en";
   const [dark, setDark] = useState(false);
   useEffect(() => {
     function restore() {
       try {
-        setEn(localStorage.getItem("arab-lang") === "en");
         setDark(localStorage.getItem("bmg-theme") === "dark");
       } catch {}
     }
@@ -33,15 +34,13 @@ export function usePreferences() {
       window.removeEventListener("storage", restore);
     };
   }, []);
-  useEffect(() => {
-    document.documentElement.lang = en ? "en" : "ar";
-    document.documentElement.dir = en ? "ltr" : "rtl";
-  }, [en]);
   function toggleLanguage() {
-    setEn(!en);
-    try {
-      localStorage.setItem("arab-lang", en ? "ar" : "en");
-    } catch {}
+    window.location.assign(
+      (en ? "/ar" : "/en") +
+        window.location.pathname.slice(3) +
+        window.location.search +
+        window.location.hash,
+    );
   }
   function toggleTheme() {
     setDark(!dark);
@@ -50,7 +49,7 @@ export function usePreferences() {
     } catch {}
   }
   const t = (ar: string, english: string) => (en ? english : ar);
-  return { en, dark, t, toggleLanguage, toggleTheme };
+  return { lang, en, dark, t, toggleLanguage, toggleTheme };
 }
 export function PreferenceButtons({
   preferences,
@@ -62,7 +61,6 @@ export function PreferenceButtons({
   const { en, dark, t, toggleLanguage, toggleTheme } = preferences;
   return (
     <>
-      {" "}
       <button
         className="languageButton"
         aria-label={en ? "العربية" : "English"}

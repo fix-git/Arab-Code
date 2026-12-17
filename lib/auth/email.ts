@@ -1,0 +1,59 @@
+import "server-only";
+import type { NextRequest } from "next/server";
+import { randomUUID } from "node:crypto";
+import { index, passwordHash, seal, verifyPassword } from "./crypto";
+import { issue, json, throttle } from "./session";
+import { store } from "./store";
+
+type EmailInput = { email?: unknown; username?: unknown; password?: unknown };
+export async function emailAuth(
+  req: NextRequest,
+  data: EmailInput,
+  register: boolean,
+) {
+  if (typeof data.email !== "string" || typeof data.password !== "string")
+    return json({ error: "invalid" }, 400);
+  const email = data.email.trim().toLowerCase(),
+    password = data.password;
+  if (!email || email.length > 254 || !password || password.length > 128)
+    return json({ error: "invalid" }, 400);
+  const lookup = index(email.includes("@") ? "email" : "username", email);
+  const action = register ? "register" : "login";
+  if (
+    (await throttle(req, action, register ? 8 : 35)) ||
+    (await throttle(req, action, register ? 4 : 10, lookup))
+  )
+    return json({ error: "limit" }, 429);
+  let id: string;
+  if (register) {
+    const name = typeof data.username === "string" ? data.username.trim() : "";
+    if (
+      !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/u.test(email) ||
+      !/^[\p{L}\p{N}_-]{3,32}$/u.test(name) ||
+      Array.from(password).length < 15 ||
+      !password.trim()
+    )
+      return json({ error: "invalid" }, 400);
+    const user = await store<{ id: string } | null>({
+      op: "create",
+      provider: "email",
+      id: randomUUID(),
+      subject: lookup,
+      username: index("username", name.toLowerCase()),
+      password: await passwordHash(password),
+      profile: seal("profile", { name, email }),
+      verified: 0,
+    });
+    if (!user) return json({ error: "unavailable" }, 409);
+    id = user.id;
+  } else {
+    const user = await store<{ id: string; password_hash: string } | null>({
+      op: "lookup",
+      key: lookup,
+    });
+    if (!(await verifyPassword(password, user?.password_hash)) || !user)
+      return json({ error: "credentials" }, 401);
+    id = user.id;
+  }
+  return issue(req, json({ ok: true }), id);
+}

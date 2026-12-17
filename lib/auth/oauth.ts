@@ -1,0 +1,200 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { NextRequest, NextResponse } from "next/server";
+import { digest, index, random, seal, open } from "./crypto";
+import { origin, flags, throttle, issue, json, noStore } from "./session";
+import { store } from "./store";
+
+type Provider = "github" | "google";
+type Attempt = {
+  provider: Provider;
+  state: string;
+  verifier: string;
+  nonce: string;
+  lang: "ar" | "en";
+  expires: number;
+};
+const attemptCookie = "__Host-arab-oauth";
+const jwks = createRemoteJWKSet(
+  new URL("https://www.googleapis.com/oauth2/v3/certs"),
+);
+function config(provider: Provider) {
+  return provider === "google"
+    ? {
+        id: process.env.GOOGLE_CLIENT_ID,
+        secret: process.env.GOOGLE_CLIENT_SECRET,
+        authorize: "https://accounts.google.com/o/oauth2/v2/auth",
+        token: "https://oauth2.googleapis.com/token",
+        scope: "openid email profile",
+      }
+    : {
+        id: process.env.GITHUB_CLIENT_ID,
+        secret: process.env.GITHUB_CLIENT_SECRET,
+        authorize: "https://github.com/login/oauth/authorize",
+        token: "https://github.com/login/oauth/access_token",
+        scope: "read:user user:email",
+      };
+}
+function callback(provider: Provider) {
+  return origin + "/api/auth/callback/" + provider;
+}
+export function configured(provider: Provider) {
+  const { id, secret } = config(provider);
+  return !!(id && secret);
+}
+export async function begin(
+  req: NextRequest,
+  provider: Provider,
+  lang: "ar" | "en",
+) {
+  const settings = config(provider);
+  if (!settings.id || !settings.secret) return json({ error: "provider" }, 503);
+  if (await throttle(req, "oauth", 25)) return json({ error: "limit" }, 429);
+  const attempt: Attempt = {
+    provider,
+    lang,
+    state: random(),
+    verifier: random(),
+    nonce: random(),
+    expires: Date.now() + 600000,
+  };
+  const params = new URLSearchParams({
+    client_id: settings.id,
+    scope: settings.scope,
+    redirect_uri: callback(provider),
+    state: attempt.state,
+    response_type: "code",
+    code_challenge: digest(attempt.verifier),
+    code_challenge_method: "S256",
+  });
+  if (provider === "google") params.set("nonce", attempt.nonce);
+  const result = json({ url: settings.authorize + "?" + params });
+  result.cookies.set(attemptCookie, seal("oauth", attempt), {
+    ...flags,
+    maxAge: 600,
+  });
+  return result;
+}
+async function request<T>(url: string, opts: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    ...opts,
+    signal: AbortSignal.timeout(8000),
+    redirect: "error",
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Provider rejected request");
+  return res.json();
+}
+async function identity(attempt: Attempt, code: string) {
+  const { provider, verifier, nonce } = attempt;
+  const settings = config(provider);
+  if (!settings.secret || !settings.id) throw new Error("Provider disabled");
+  const token = await request<{ access_token?: string; id_token?: string }>(
+    settings.token,
+    {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: new URLSearchParams({
+        client_id: settings.id,
+        client_secret: settings.secret,
+        code,
+        redirect_uri: callback(provider),
+        grant_type: "authorization_code",
+        code_verifier: verifier,
+      }),
+    },
+  );
+  if (provider === "google") {
+    if (!token.id_token) throw new Error("Missing ID token");
+    const { payload } = await jwtVerify(token.id_token, jwks, {
+      algorithms: ["RS256"],
+      issuer: ["https://accounts.google.com", "accounts.google.com"],
+      audience: settings.id,
+      requiredClaims: ["exp", "iat", "sub", "nonce"],
+      maxTokenAge: "10m",
+    });
+    if (
+      !payload.sub ||
+      payload.nonce !== nonce ||
+      payload.email_verified !== true ||
+      typeof payload.email !== "string" ||
+      !payload.email ||
+      (payload.azp && payload.azp !== settings.id)
+    )
+      throw new Error("Invalid identity");
+    return {
+      subject: payload.sub,
+      email: payload.email,
+      name: typeof payload.name === "string" ? payload.name : "Google",
+    };
+  }
+  if (!token.access_token) throw new Error("Missing provider token");
+  const headers = {
+    Authorization: "Bearer " + token.access_token,
+    Accept: "application/vnd.github+json",
+    "User-Agent": "Arab-code-auth",
+  };
+  const [user, emails] = await Promise.all([
+    request<{ id: number; login: string }>("https://api.github.com/user", {
+      headers,
+    }),
+    request<Array<{ email: string; verified: boolean; primary: boolean }>>(
+      "https://api.github.com/user/emails",
+      { headers },
+    ),
+  ]);
+  const email = emails.find((x) => x.primary && x.verified)?.email;
+  if (
+    !email ||
+    typeof email !== "string" ||
+    !Number.isSafeInteger(user.id) ||
+    !user.login
+  )
+    throw new Error("Missing verified identity");
+  return { subject: String(user.id), email, name: user.login };
+}
+export async function complete(req: NextRequest, provider: Provider) {
+  const params = req.nextUrl.searchParams;
+  let lang = "ar";
+  function finish(ok: boolean) {
+    const destination = "/" + lang + (ok ? "/account" : "/login?error=oauth");
+    const response = NextResponse.redirect(new URL(destination, origin), {
+      status: 303,
+      headers: noStore,
+    });
+    response.cookies.set(attemptCookie, "", { ...flags, maxAge: 0 });
+    return response;
+  }
+  try {
+    const a = open<Attempt>(
+      "oauth",
+      req.cookies.get(attemptCookie)?.value || "",
+    );
+    lang = a.lang === "en" ? "en" : "ar";
+    const code = params.get("code");
+    if (
+      !code ||
+      code.length > 2048 ||
+      a.expires < Date.now() ||
+      provider !== a.provider ||
+      params.get("state") !== a.state ||
+      params.has("error")
+    )
+      return finish(false);
+    const { subject, email, name } = await identity(a, code);
+    const user = await store<{ id: string }>({
+      op: "create",
+      id: randomUUID(),
+      provider,
+      subject: index(provider, subject),
+      username: null,
+      profile: seal("profile", { email, name: name.slice(0, 80) }),
+      password: null,
+      verified: 1,
+    });
+    return await issue(req, finish(true), user.id);
+  } catch {
+    return finish(false);
+  }
+}

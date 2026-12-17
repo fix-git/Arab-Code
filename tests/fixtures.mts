@@ -1,0 +1,117 @@
+// Preload only into a local Next test process. Never use deployment credentials.
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { generateKeyPairSync, randomBytes, createHash } from "node:crypto";
+import { SignJWT } from "jose";
+import worker from "../db/worker.ts";
+import assert from "node:assert/strict";
+
+if (
+  process.env.VERCEL ||
+  process.env.ARAB_AUTH_KEY ||
+  process.env.ARAB_DB_SIGNING_KEY
+)
+  throw Error("Use an isolated test environment");
+const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+Object.assign(process.env, {
+  ARAB_AUTH_KEY: randomBytes(32).toString("base64"),
+  ARAB_DB_SIGNING_KEY: ec.privateKey
+    .export({ format: "der", type: "pkcs8" })
+    .toString("base64"),
+  GOOGLE_CLIENT_ID: "google-test",
+  GOOGLE_CLIENT_SECRET: "test-only",
+  GITHUB_CLIENT_ID: "github-test",
+  GITHUB_CLIENT_SECRET: "test-only",
+});
+const db = new DatabaseSync(":memory:");
+db.exec(readFileSync("db/schema.sql", "utf8"));
+const env = {
+  VERIFY_KEY: ec.publicKey
+    .export({ format: "der", type: "spki" })
+    .toString("base64"),
+  DB: {
+    prepare(q: string) {
+      const st = db.prepare(q);
+      let args: (string | number | null)[] = [];
+      return {
+        bind(...values: typeof args) {
+          args = values;
+          return this;
+        },
+        async first() {
+          return st.get(...args) ?? null;
+        },
+        async run() {
+          st.run(...args);
+        },
+      };
+    },
+    async batch(statements: { run(): Promise<void> }[]) {
+      for (const stmt of statements) await stmt.run();
+    },
+  },
+};
+const native = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const req = new Request(input, init);
+  const url = req.url;
+  if (url === "https://arab-code-store.arab-code-bmg.workers.dev/v1") {
+    req.headers.set(
+      "content-length",
+      String((await req.clone().arrayBuffer()).byteLength),
+    );
+    return worker.fetch(req, env);
+  }
+  if (url === "https://www.googleapis.com/oauth2/v3/certs")
+    return Response.json({
+      keys: [
+        {
+          ...rsa.publicKey.export({ format: "jwk" }),
+          kid: "test",
+          alg: "RS256",
+        },
+      ],
+    });
+  if (
+    url === "https://oauth2.googleapis.com/token" ||
+    url === "https://github.com/login/oauth/access_token"
+  ) {
+    const params = new URLSearchParams(await req.text());
+    const [challenge, nonce] = params.get("code")!.split(".");
+    assert.equal(
+      createHash("sha256")
+        .update(params.get("code_verifier")!)
+        .digest("base64url"),
+      challenge,
+    );
+    if (url.includes("github.com"))
+      return Response.json({ access_token: "fixture" });
+    const jwt = await new SignJWT({
+      nonce,
+      email_verified: true,
+      email: "qa@example.invalid",
+      name: "Example",
+    })
+      .setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setIssuedAt()
+      .setExpirationTime("2m")
+      .setAudience("google-test")
+      .setIssuer("https://accounts.google.com")
+      .setSubject("fixture")
+      .sign(rsa.privateKey);
+    return Response.json({ id_token: jwt });
+  }
+  if (url === "https://api.github.com/user")
+    return Response.json({ id: 123456, login: "fixture" });
+  if (url === "https://api.github.com/user/emails")
+    return Response.json([
+      { email: "qa@example.invalid", primary: true, verified: true },
+    ]);
+  if (
+    req.url.startsWith("http://localhost:") ||
+    req.url.startsWith("http://127.0.0.1:")
+  )
+    return native(input, init);
+  throw Error("Unexpected remote call in auth test");
+};

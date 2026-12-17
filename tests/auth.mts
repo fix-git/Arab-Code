@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+
+const base = "http://localhost:3281";
+const post = (route: string, data: object, cookie = "", origin = base) =>
+  fetch(base + "/api/auth/" + route, {
+    method: "POST",
+    body: JSON.stringify(data),
+    headers: { Origin: origin, "Content-Type": "application/json", cookie },
+    redirect: "manual",
+  });
+const get = (route: string, cookie = "") =>
+  fetch(base + route, { redirect: "manual", headers: { cookie } });
+function session(res: Response, name = "session") {
+  const s = res.headers
+    .getSetCookie()
+    .find((s) => s.startsWith("__Host-arab-" + name + "="));
+  assert(
+    s && /HttpOnly/i.test(s) && /Secure/i.test(s) && /SameSite=lax/i.test(s),
+  );
+  return s.split(";")[0];
+}
+const credentials = {
+  email: "qa@example.invalid",
+  username: "qa_test",
+  password: randomBytes(20).toString("hex"),
+};
+assert.equal(
+  new URL((await get("/")).headers.get("location")!, base).pathname,
+  "/ar",
+);
+assert.equal(
+  new URL((await get("/login", "arab-lang=en")).headers.get("location")!, base)
+    .pathname,
+  "/en/login",
+);
+for (const lang of ["ar", "en"]) {
+  const res = await get("/" + lang + "/login");
+  assert.match(await res.text(), new RegExp('<html lang="' + lang + '"'));
+  assert.match(res.headers.get("set-cookie")!, new RegExp("arab-lang=" + lang));
+}
+console.log("PASS locales");
+assert.equal(
+  (await post("register", credentials, "", "https://example.invalid")).status,
+  403,
+);
+assert.equal(
+  (await post("register", { ...credentials, password: "weak" })).status,
+  400,
+);
+const signup = await post("register", credentials);
+assert.equal(signup.status, 200);
+const cookie = session(signup);
+assert.match(
+  await (await get("/en/account", cookie)).text(),
+  /qa@example.invalid/,
+);
+assert.equal((await post("register", credentials)).status, 409);
+assert.equal((await post("logout", {}, cookie)).status, 200);
+assert.equal((await get("/en/account", cookie)).status, 307);
+assert.equal(
+  (await post("login", { ...credentials, password: "wrong" })).status,
+  401,
+);
+const login = await post("login", credentials);
+assert.equal(login.status, 200);
+const rotated = await post(
+  "login",
+  { ...credentials, email: "QA_Test" },
+  session(login),
+);
+assert.equal(rotated.status, 200);
+assert.equal((await get("/en/account", session(login))).status, 307);
+assert.match(
+  await (await get("/ar/account", session(rotated))).text(),
+  /qa_test/,
+);
+console.log("PASS email, validation, session rotation and logout");
+for (const provider of ["github", "google"]) {
+  for (const mode of ["bad-state", "create", "return"]) {
+    const start = await post("start/" + provider, { lang: "en" });
+    assert.equal(start.status, 200);
+    const url = new URL((await start.json()).url);
+    const params = url.searchParams;
+    const code =
+      params.get("code_challenge") + "." + (params.get("nonce") || "");
+    const state = mode === "bad-state" ? "bad" : params.get("state");
+    const cb = await get(
+      "/api/auth/callback/" + provider + "?code=" + code + "&state=" + state,
+      session(start, "oauth"),
+    );
+    assert.equal(cb.status, 303);
+    assert.equal(
+      cb.headers.get("location"),
+      "https://arab-code-beta.vercel.app/en/" +
+        (mode === "bad-state" ? "login?error=oauth" : "account"),
+    );
+    if (mode !== "bad-state") {
+      const profile = await (await get("/en/account", session(cb))).text();
+      assert.match(profile, provider === "github" ? />GitHub</ : />Google</);
+      assert.doesNotMatch(profile, /Your email is unverified/);
+    }
+  }
+  console.log(
+    "PASS " +
+      provider +
+      " simulated signup, sign-in, invalid state and provider isolation",
+  );
+}
+for (let i = 0; i < 5; i++) {
+  const r = await post("register", {
+    ...credentials,
+    email: "limit@example.invalid",
+    password: "short",
+  });
+  assert.equal(r.status, i === 4 ? 429 : 400);
+}
+console.log("PASS throttling");

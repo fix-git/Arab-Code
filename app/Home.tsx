@@ -23,9 +23,15 @@ function Brand() {
   );
 }
 
-export default function Home({ sources }: { sources: string[] }) {
+export default function Home({
+  sources,
+  signedIn,
+}: {
+  sources: string[];
+  signedIn: boolean;
+}) {
   const preferences = usePreferences();
-  const { en, dark, t } = preferences;
+  const { lang, en, dark, t } = preferences;
   const [menu, setMenu] = useState(false);
   const [active, setActive] = useState("home");
 
@@ -178,8 +184,13 @@ export default function Home({ sources }: { sources: string[] }) {
               preferences={preferences}
               onLanguageChange={() => setMenu(false)}
             />
-            <a className="login" href="/login">
-              {t("تسجيل الدخول", "Log in")}
+            <a
+              className="login"
+              href={`/${lang}/${signedIn ? "account" : "login"}`}
+            >
+              {signedIn
+                ? t("حسابي", "My account")
+                : t("تسجيل الدخول", "Log in")}
             </a>
             <a className="action start" href="#explore">
               {t("ابدأ الآن", "Get started")}

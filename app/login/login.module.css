@@ -43,25 +43,6 @@
   width: 40px;
   height: 40px;
 }
-.settings {
-  position: absolute;
-  inset-inline-end: 0;
-  display: flex;
-  gap: 8px;
-}
-.settings button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  min-width: 40px;
-  padding: 0 9px;
-  font-size: 0.9rem;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-}
-.settings svg,
 .providers svg,
 .passkey svg,
 .reveal svg {
@@ -113,7 +94,7 @@
   font-weight: 550;
   padding: 7px 8px;
 }
-.settings button:hover,
+
 .providers button:hover,
 .passkey:hover {
   background: var(--hover);
@@ -252,17 +233,6 @@
   .card {
     padding: 24px 20px 21px;
   }
-  .settings button {
-    padding: 0 6px;
-    min-width: 35px;
-    min-height: 36px;
-  }
-  .settings {
-    gap: 5px;
-  }
-  .settings button:first-child svg {
-    display: none;
-  }
   .bar {
     min-height: 44px;
     margin-bottom: 12px;
@@ -283,4 +253,22 @@
   .page {
     padding-inline: 12px;
   }
+}
+
+.card button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.profile {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.profile span {
+  color: var(--sub);
+  margin-top: 12px;
+  font-size: 0.9rem;
+}
+.profile strong {
+  font-weight: 600;
 }
