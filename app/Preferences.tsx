@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { Globe, Moon, Sun } from "lucide-react";
 export function Mark() {
@@ -16,22 +16,61 @@ export function Mark() {
     </svg>
   );
 }
+type Theme = "light" | "dark";
+function applyTheme(theme: Theme) {
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  try {
+    document.cookie =
+      "bmg-theme=" +
+      theme +
+      "; Path=/; Max-Age=31536000; SameSite=Lax" +
+      secure;
+  } catch {}
+}
+function toggleTheme() {
+  const next = document.documentElement.classList.contains("dark")
+    ? "light"
+    : "dark";
+  applyTheme(next);
+  try {
+    localStorage.setItem("bmg-theme", next);
+  } catch {}
+}
 export function usePreferences() {
   const lang = useParams<{ lang: string }>().lang === "en" ? "en" : "ar";
   const en = lang === "en";
-  const [dark, setDark] = useState(false);
   useEffect(() => {
     function restore() {
       try {
-        setDark(localStorage.getItem("bmg-theme") === "dark");
+        const theme = document.cookie.match(
+          /(?:^|; )bmg-theme=(dark|light)(?:;|$)/,
+        )?.[1];
+        if (theme) {
+          document.documentElement.classList.toggle("dark", theme === "dark");
+          return;
+        }
+        const stored = localStorage.getItem("bmg-theme");
+        if (stored === "dark" || stored === "light") applyTheme(stored);
       } catch {}
+    }
+    function sync(event: StorageEvent) {
+      if (
+        event.key === "bmg-theme" &&
+        (event.newValue === "dark" || event.newValue === "light")
+      ) {
+        document.documentElement.classList.toggle(
+          "dark",
+          event.newValue === "dark",
+        );
+      }
     }
     restore();
     window.addEventListener("pageshow", restore);
-    window.addEventListener("storage", restore);
+    window.addEventListener("storage", sync);
     return () => {
       window.removeEventListener("pageshow", restore);
-      window.removeEventListener("storage", restore);
+      window.removeEventListener("storage", sync);
     };
   }, []);
   function toggleLanguage() {
@@ -42,14 +81,8 @@ export function usePreferences() {
         window.location.hash,
     );
   }
-  function toggleTheme() {
-    setDark(!dark);
-    try {
-      localStorage.setItem("bmg-theme", dark ? "light" : "dark");
-    } catch {}
-  }
   const t = (ar: string, english: string) => (en ? english : ar);
-  return { lang, en, dark, t, toggleLanguage, toggleTheme };
+  return { lang, en, t, toggleLanguage, toggleTheme };
 }
 export function PreferenceButtons({
   preferences,
@@ -58,7 +91,7 @@ export function PreferenceButtons({
   preferences: ReturnType<typeof usePreferences>;
   onLanguageChange?: () => void;
 }) {
-  const { en, dark, t, toggleLanguage, toggleTheme } = preferences;
+  const { en, t, toggleLanguage, toggleTheme } = preferences;
   return (
     <>
       <button
@@ -74,14 +107,14 @@ export function PreferenceButtons({
       </button>
       <button
         className="theme"
-        aria-label={
-          dark
-            ? t("الوضع الفاتح", "Light mode")
-            : t("الوضع الداكن", "Dark mode")
-        }
+        aria-label={t(
+          "تبديل الوضع الفاتح والداكن",
+          "Toggle light and dark mode",
+        )}
         onClick={toggleTheme}
       >
-        {dark ? <Sun /> : <Moon />}
+        <Sun className="sun" />
+        <Moon className="moon" />
       </button>
     </>
   );

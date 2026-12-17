@@ -9,7 +9,7 @@ type Props = {
   verified: boolean;
 };
 export default function Account({ name, email, provider, verified }: Props) {
-  const { lang, dark, t } = usePreferences();
+  const { lang, t } = usePreferences();
   const [status, setStatus] = useState<"idle" | "pending" | "failed">("idle");
   async function logout() {
     setStatus("pending");
@@ -26,7 +26,7 @@ export default function Account({ name, email, provider, verified }: Props) {
     }
   }
   return (
-    <div className={styles.page + (dark ? " dark" : "")}>
+    <div className={styles.page}>
       <div className={styles.bar}>
         <a
           className={styles.mark}

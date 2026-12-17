@@ -1,16 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import {
-  Search,
-  Menu,
-  X,
-  Layers3,
-  MessagesSquare,
-  Store,
-  BrainCircuit,
-  Plus,
-  Check,
-} from "lucide-react";
+import { Search, Menu, X, Plus, Check } from "lucide-react";
 import { Mark, PreferenceButtons, usePreferences } from "./Preferences";
 import { useExamples } from "./Showcase";
 
@@ -31,7 +21,7 @@ export default function Home({
   signedIn: boolean;
 }) {
   const preferences = usePreferences();
-  const { lang, en, dark, t } = preferences;
+  const { lang, en, t } = preferences;
   const [menu, setMenu] = useState(false);
   const [active, setActive] = useState("home");
 
@@ -75,7 +65,7 @@ export default function Home({
   ];
   const features = [
     {
-      Icon: Layers3,
+      photo: "/services/publish.webp",
       title: t("انشر أعمالك", "Publish your work"),
       body: t(
         "من سكربت JavaScript صغير إلى مشروع كامل، اعرض الكود مع النتيجة واشرح طريقة تشغيله.",
@@ -83,7 +73,7 @@ export default function Home({
       ),
     },
     {
-      Icon: MessagesSquare,
+      photo: "/services/community.webp",
       title: t("تعلّم مع المجتمع", "Learn together"),
       body: t(
         "اسأل عن جزء حيّرك في الكود، وناقش مع مطورين عرب طرقًا مختلفة لحل المشكلة نفسها.",
@@ -91,7 +81,7 @@ export default function Home({
       ),
     },
     {
-      Icon: Store,
+      photo: "/services/marketplace.webp",
       title: t("اعرض مشاريعك للبيع", "Sell your projects"),
       body: t(
         "شارك أعمالك مجانًا أو اعرض قوالبك ومشاريعك للبيع مع شرح لما يحصل عليه المشتري.",
@@ -99,7 +89,7 @@ export default function Home({
       ),
     },
     {
-      Icon: BrainCircuit,
+      photo: "/services/tools.webp",
       title: t("أدوات للمطوّرين", "Developer tools"),
       body: t(
         "عاين الصفحات وانسخ المقتطفات، واستعن بأدوات الذكاء الاصطناعي لفهم الكود وتطويره.",
@@ -143,7 +133,7 @@ export default function Home({
   return (
     <div
       id="home"
-      className={dark ? "site dark" : "site"}
+      className="site"
       dir={en ? "ltr" : "rtl"}
       lang={en ? "en" : "ar"}
     >
@@ -242,18 +232,20 @@ export default function Home({
               )}
             </h2>
             <div className="features">
-              {features.map(({ Icon, title, body }, i) => (
+              {features.map(({ photo, title, body }) => (
                 <div key={title} className="service">
-                  <div className={"diagram diagram" + i} aria-hidden="true">
-                    <div className="mini">
-                      <Icon />
-                      <strong dir="ltr">
-                        {["index.tsx", "</>", "Store", "AI"][i]}
-                      </strong>
-                    </div>
+                  <img
+                    src={photo}
+                    alt=""
+                    width={764}
+                    height={508}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <div className="serviceCopy">
+                    <h3>{title}</h3>
+                    <p>{body}</p>
                   </div>
-                  <h3>{title}</h3>
-                  <p>{body}</p>
                 </div>
               ))}
             </div>

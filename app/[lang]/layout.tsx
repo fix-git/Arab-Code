@@ -1,8 +1,17 @@
 import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/vazirmatn";
 import "../home.css";
+
+// Existing visitors may only have a localStorage preference. Apply it before
+// the browser can paint the body, even if the React bundle is still loading.
+const restoreTheme = `try {
+  if (localStorage.getItem("bmg-theme") === "dark") {
+    document.documentElement.classList.add("dark");
+  }
+} catch {}`;
 
 type Props = { params: Promise<{ lang: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -23,8 +32,23 @@ export default async function Layout({
 }: Props & { children: React.ReactNode }) {
   const { lang } = await params;
   if (lang !== "ar" && lang !== "en") notFound();
+  const theme = (await cookies()).get("bmg-theme")?.value;
+  const nonce = (await headers()).get("x-theme-nonce") ?? undefined;
   return (
-    <html lang={lang} dir={lang === "en" ? "ltr" : "rtl"}>
+    <html
+      lang={lang}
+      dir={lang === "en" ? "ltr" : "rtl"}
+      className={theme === "dark" ? "dark" : undefined}
+      suppressHydrationWarning
+    >
+      <head>
+        {theme !== "dark" && theme !== "light" && (
+          <script
+            nonce={nonce}
+            dangerouslySetInnerHTML={{ __html: restoreTheme }}
+          />
+        )}
+      </head>
       <body>{children}</body>
     </html>
   );

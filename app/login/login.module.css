@@ -15,7 +15,7 @@
   padding: max(18px, env(safe-area-inset-top)) 16px
     max(22px, env(safe-area-inset-bottom));
 }
-.page:global(.dark) {
+:global(html.dark) .page {
   --paper: #0e0e0c;
   --panel: #1a1a17;
   --border: #3c3b36;

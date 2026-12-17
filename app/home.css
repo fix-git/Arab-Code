@@ -298,7 +298,8 @@ footer span {
   color: var(--sub);
   font-size: 0.94rem;
 }
-.site {
+:root {
+  color-scheme: light;
   --paper: #fff;
   --panel: white;
   --tint: #f7f7f7;
@@ -311,9 +312,8 @@ footer span {
   --shade: #00000009;
   color: var(--ink);
   background: var(--paper);
-  min-height: 100dvh;
 }
-.dark {
+:root.dark {
   color-scheme: dark;
   --paper: #101010;
   --panel: #191919;
@@ -325,6 +325,13 @@ footer span {
   --dots: #444;
   --fog: #151515;
   --shade: #0004;
+}
+.site {
+  min-height: 100dvh;
+}
+:root.dark .theme .moon,
+:root:not(.dark) .theme .sun {
+  display: none;
 }
 .wrap {
   width: min(90%, 1140px);
@@ -366,7 +373,6 @@ nav,
 .field,
 .result,
 .more,
-.mini,
 footer .wrap {
   display: flex;
   align-items: center;
@@ -809,78 +815,18 @@ h3 {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 13px;
-  padding: 0 28px 28px;
 }
-.diagram {
-  height: 155px;
-  margin: 0 -28px 24px;
-  background: radial-gradient(var(--dots) 0.85px, transparent 1.1px) center/14px
-    14px;
-  display: grid;
-  place-items: center;
-  position: relative;
-  isolation: isolate;
+.service img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  object-position: 50% 40%;
+  background: var(--tint);
 }
-.diagram:before,
-.diagram:after {
-  content: "";
-  position: absolute;
-  width: 142px;
-  height: 69px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  transform: rotate(-8deg) translate(-14px, -7px);
-  background: var(--fog);
-  z-index: -1;
-}
-.diagram:after {
-  transform: rotate(6deg) translate(16px, 1px);
-}
-.diagram1:before,
-.diagram1:after {
-  height: 44px;
-  width: 165px;
-  transform: translate(28px, -25px);
-}
-.diagram1:after {
-  transform: translate(-24px, 23px);
-}
-.diagram2:before,
-.diagram2:after {
-  transform: rotate(12deg) translate(60px, -9px);
-  width: 90px;
-  height: 90px;
-}
-.diagram2:after {
-  transform: rotate(-12deg) translate(-60px, -9px);
-}
-.diagram3:before,
-.diagram3:after {
-  background: transparent;
-  border-radius: 100%;
-  width: 256px;
-  height: 90px;
-  transform: rotate(15deg);
-}
-.diagram3:after {
-  transform: rotate(-15deg);
-}
-.mini {
-  gap: 10px;
-  background: var(--panel);
-  padding: 15px 25px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 4px 14px #0001;
-  direction: ltr;
-}
-.mini svg {
-  color: var(--accent);
-  width: 24px;
-  height: 24px;
-}
-.mini strong {
-  font-weight: 600;
+.serviceCopy {
+  padding: clamp(18px, 2vw, 28px);
 }
 .faq h2 {
   font-size: clamp(1.8rem, 2.5vw, 2.5rem);
@@ -1188,6 +1134,9 @@ body:has(dialog[open]) {
   .features {
     grid-template-columns: 1fr;
     gap: 18px;
+  }
+  .service img {
+    aspect-ratio: 16 / 9;
   }
   .steps {
     padding: 26px 0 42px;

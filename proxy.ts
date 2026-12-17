@@ -25,6 +25,7 @@ export function proxy(req: NextRequest) {
   const protectedPage = /^\/(ar|en)\/(account|login)\/?$/.test(path);
   const headers = new Headers(req.headers);
   const nonce = btoa(crypto.randomUUID());
+  headers.set("x-theme-nonce", nonce);
   const policy = [
     "default-src 'self'",
     "script-src 'self' 'nonce-" +

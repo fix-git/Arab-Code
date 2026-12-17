@@ -78,7 +78,7 @@ export default function LoginForm({
   github: boolean;
 }) {
   const preferences = usePreferences();
-  const { lang, en, dark, t } = preferences;
+  const { lang, en, t } = preferences;
   const [register, setRegister] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(error ? "oauth" : null);
   const [busy, setBusy] = useState(false);
@@ -166,7 +166,7 @@ export default function LoginForm({
     <div
       lang={en ? "en" : "ar"}
       dir={en ? "ltr" : "rtl"}
-      className={styles.page + (dark ? " dark" : "")}
+      className={styles.page}
     >
       <div className={styles.bar}>
         <a
