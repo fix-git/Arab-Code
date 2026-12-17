@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Log in to Bmg</title>
+  <meta name="description" content="Log in or create your Bmg account.">
+
+  <!-- منع وميض الثيم قبل الرسم -->
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem('bmg-theme');
+        var theme = stored || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+
+  <style>
+    /* ==========================================================================
+       1. المتغيرات اللونية والخطوط
+       ========================================================================== */
+    :root {
+      --bg: #FAF9F6;
+      --card-bg: #FAF9F6;
+      --border: #DAD8D4;
+      --input-bg: #FFFFFF;
+      --social-bg: #FFFFFF;
+      --social-hover: #F1EFE4;
+
+      --text-primary: #1a1a1a;
+      --text-secondary: #595959;
+      --placeholder: #9b9890;
+
+      --accent: #CC785C;
+      --accent-hover: #b8664b;
+
+      --card-shadow: 0 14px 34px rgba(20, 20, 19, 0.10), 0 1px 2px 0 rgb(0 0 0 / 0.05);
+      --primary-shadow: 0 2px 5px rgba(204, 120, 92, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+
+      --font-serif: 'AnthropicSerif-Regular-Web', Georgia, 'Times New Roman', serif;
+      --font-sans: 'AnthropicSans-Regular-Web', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0E0E0C;
+      --card-bg: #0E0E0C;
+      --border: rgba(218, 216, 212, 0.18);
+      --input-bg: #1A1A17;
+      --social-bg: #1A1A17;
+      --social-hover: #222220;
+
+      --text-primary: #F2F1EC;
+      --text-secondary: #A8A5A0;
+      --placeholder: #6B6862;
+
+      --accent: #CC785C;
+      --accent-hover: #D98A6E;
+
+      --card-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+      --primary-shadow: 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    @font-face {
+      font-family: 'AnthropicSerif-Regular-Web';
+      font-display: swap; font-weight: 400; font-style: normal;
+      src: url('https://support.claude.com/assets/font/943402');
+    }
+    @font-face {
+      font-family: 'AnthropicSerif-Regular-Web';
+      font-display: swap; font-weight: 500; font-style: normal;
+      src: url('https://support.claude.com/assets/font/943401');
+    }
+    @font-face {
+      font-family: 'AnthropicSerif-Regular-Web';
+      font-display: swap; font-weight: 600; font-style: normal;
+      src: url('https://support.claude.com/assets/font/943403');
+    }
+    @font-face {
+      font-family: 'AnthropicSans-Regular-Web';
+      font-display: swap; font-weight: 400; font-style: normal;
+      src: url('https://support.claude.com/assets/font/943399');
+    }
+    @font-face {
+      font-family: 'AnthropicSans-Regular-Web';
+      font-display: swap; font-weight: 500; font-style: normal;
+      src: url('https://support.claude.com/assets/font/943398');
+    }
+    @font-face {
+      font-family: 'AnthropicSans-Regular-Web';
+      font-display: swap; font-weight: 600; font-style: normal;
+      src: url('https://support.claude.com/assets/font/943400');
+    }
+    @font-face {
+      font-family: 'AnthropicSans-Regular-Web';
+      font-display: swap; font-weight: 700; font-style: normal;
+      src: url('https://support.claude.com/assets/font/943396');
+    }
+
+    /* ==========================================================================
+       2. القواعد العامة والخلفية
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      overflow-x: clip;
+      height: 100%;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background-color: var(--bg);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      padding: max(18px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom));
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button, input { font-family: inherit; }
+
+    /* ==========================================================================
+       3. زر تبديل الوضع الداكن
+       ========================================================================== */
+    .theme-toggle {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top));
+      right: 16px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background-color: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      transition: background-color 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .theme-toggle:hover { background-color: var(--social-hover); }
+
+    .theme-toggle .icon-sun { display: none; }
+    .theme-toggle .icon-moon { display: block; }
+    [data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+    [data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+    /* ==========================================================================
+       4. الشعار العلوي
+       ========================================================================== */
+    .brand-top {
+      padding-top: 12px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+    }
+
+    .brand-mark-wrap {
+      width: 48px;
+      height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      /* border و background محذوفان */
+    }
+
+    .brand-mark-svg {
+      width: 40px;
+      height: 40px;
+      display: block;
+    }
+
+    /* لون الحرف فقط — حسب الثيم */
+    .brand-svg-fg { fill: #0E0E0C; }
+    [data-theme="dark"] .brand-svg-fg { fill: #FAF9F6; }
+
+    /* ==========================================================================
+       5. بطاقة تسجيل الدخول / إنشاء الحساب
+       ========================================================================== */
+    .auth-wrapper {
+      width: 100%;
+      max-width: 430px;
+      margin: auto 0;
+      z-index: 2;
+    }
+
+    .auth-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--card-shadow);
+      padding: 28px 22px 22px;
+      width: 100%;
+    }
+
+    .auth-view { display: none; }
+    .auth-view.active { display: block; }
+
+    .auth-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .auth-title {
+      font-family: var(--font-serif);
+      font-size: clamp(22px, 5vw, 26px);
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+      margin-bottom: 8px;
+    }
+
+    .auth-subtitle {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .social-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .social-btn {
+      width: 100%;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background-color: var(--social-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .social-btn:hover { background-color: var(--social-hover); }
+
+    .social-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 16px 0 18px;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background-color: var(--border);
+    }
+
+    .form-group { margin-bottom: 16px; }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+      gap: 8px;
+    }
+
+    .field-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .forgot-link {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .text-input {
+      width: 100%;
+      height: 45px;
+      padding: 0 14px;
+      background-color: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15.5px;
+      color: var(--text-primary);
+      outline: none;
+      box-shadow: none;
+      transition: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .text-input:hover,
+    .text-input:focus,
+    .text-input:active,
+    .text-input:valid,
+    .text-input:invalid {
+      border-color: var(--border);
+      outline: none;
+      box-shadow: none;
+      background-color: var(--input-bg);
+    }
+
+    .text-input::placeholder { color: var(--placeholder); }
+
+    .primary-btn {
+      width: 100%;
+      height: 45px;
+      margin-top: 4px;
+      background-color: var(--accent);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--primary-shadow);
+      transition: background-color 0.15s ease, transform 0.1s ease;
+      touch-action: manipulation;
+    }
+
+    .primary-btn:hover { background-color: var(--accent-hover); }
+    .primary-btn:active { transform: translateY(1px); }
+
+    .secondary-btn {
+      width: 100%;
+      height: 44px;
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background-color: var(--social-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-size: 14.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .secondary-btn:hover { background-color: var(--social-hover); }
+
+    .passkey-icon {
+      width: 16px;
+      height: 16px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .card-footer-box {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 14.5px;
+      color: var(--text-secondary);
+    }
+
+    .switch-link {
+      font-weight: 600;
+      color: var(--text-primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      margin-left: 4px;
+      cursor: pointer;
+      background: none;
+      border: none;
+      font-size: inherit;
+    }
+
+    .switch-link:hover { color: var(--accent); }
+
+    /* ==========================================================================
+       6. الشروط والحقوق
+       ========================================================================== */
+    .bottom-area {
+      width: 100%;
+      max-width: 430px;
+      text-align: center;
+      padding-top: 16px;
+      z-index: 2;
+    }
+
+    .terms-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    .terms-text a {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .copyright-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    @media (min-width: 520px) {
+      .auth-card { padding: 34px 30px 26px; }
+    }
+
+    @media (max-width: 360px) {
+      .auth-card { padding: 22px 16px 18px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- زر تبديل الوضع الداكن -->
+  <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
+    <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+    </svg>
+    <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+    </svg>
+  </button>
+
+  <!-- الشعار العلوي -->
+  <header class="brand-top">
+    <a href="#" class="brand-mark-wrap" aria-label="Bmg Home">
+      <svg class="brand-mark-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+        <g class="brand-svg-fg" transform="translate(256 256) scale(1.7) translate(-256 -256)">
+          <polygon points="113,372 165,372 255,140 203,140"/>
+          <path fill-rule="evenodd" d="M 267 140 L 357 372 L 305 372 L 283 316 L 199 316 Z M 241 206 L 216 272 L 266 272 Z"/>
+          <polygon points="283,140 309,140 399,372 373,372"/>
+        </g>
+      </svg>
+    </a>
+  </header>
+
+  <main class="auth-wrapper">
+    <section class="auth-card">
+
+      <!-- ====================================================================
+           صفحة تسجيل الدخول
+           ==================================================================== -->
+      <div class="auth-view active" id="login-view">
+        <div class="auth-header">
+          <h1 class="auth-title">Log in to Bmg</h1>
+          <p class="auth-subtitle">Welcome back. Enter your details to continue.</p>
+        </div>
+
+        <div class="social-buttons">
+          <button type="button" class="social-btn">
+            <svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+
+          <button type="button" class="social-btn">
+            <svg class="social-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+            </svg>
+            <span>Continue with GitHub</span>
+          </button>
+        </div>
+
+        <div class="divider" role="separator">or</div>
+
+        <form id="login-form" novalidate>
+          <div class="form-group">
+            <div class="label-row">
+              <label class="field-label" for="login-email">Email or username</label>
+            </div>
+            <input
+              type="text"
+              id="login-email"
+              class="text-input"
+              placeholder="you@example.com"
+              autocomplete="username"
+            >
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <label class="field-label" for="login-password">Password</label>
+              <a href="#" class="forgot-link">Forgot password?</a>
+            </div>
+            <input
+              type="password"
+              id="login-password"
+              class="text-input"
+              placeholder="••••••••"
+              autocomplete="current-password"
+            >
+          </div>
+
+          <button type="submit" class="primary-btn">Log in</button>
+        </form>
+
+        <button type="button" class="secondary-btn">
+          <svg class="passkey-icon" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+            <path d="M3 2.5C3 2.22386 3.22386 2 3.5 2H9.08579C9.21839 2 9.34557 2.05268 9.43934 2.14645L11.8536 4.56066C11.9473 4.65443 12 4.78161 12 4.91421V12.5C12 12.7761 11.7761 13 11.5 13H3.5C3.22386 13 3 12.7761 3 12.5V2.5ZM3.5 1C2.67157 1 2 1.67157 2 2.5V12.5C2 13.3284 2.67157 14 3.5 14H11.5C12.3284 14 13 13.3284 13 12.5V4.91421C13 4.51639 12.842 4.13486 12.5607 3.85355L10.1464 1.43934C9.86514 1.15804 9.48361 1 9.08579 1H3.5ZM4.5 4C4.22386 4 4 4.22386 4 4.5C4 4.77614 4.22386 5 4.5 5H7.5C7.77614 5 8 4.77614 8 4.5C8 4.22386 7.77614 4 7.5 4H4.5ZM4.5 7C4.22386 7 4 7.22386 4 7.5C4 7.77614 4.22386 8 4.5 8H10.5C10.7761 8 11 7.77614 11 7.5C11 7.22386 10.7761 7 10.5 7H4.5ZM4.5 10C4.22386 10 4 10.2239 4 10.5C4 10.7761 4.22386 11 4.5 11H10.5C10.7761 11 11 10.7761 11 10.5C11 10.2239 10.7761 10 10.5 10H4.5Z" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"/>
+          </svg>
+          <span>Sign in with a passkey</span>
+        </button>
+
+        <div class="card-footer-box">
+          Don't have an account?
+          <button type="button" class="switch-link" id="show-register-btn">Create one</button>
+        </div>
+      </div>
+
+      <!-- ====================================================================
+           صفحة إنشاء حساب
+           ==================================================================== -->
+      <div class="auth-view" id="register-view">
+        <div class="auth-header">
+          <h1 class="auth-title">Create your Bmg account</h1>
+          <p class="auth-subtitle">Get started in a few seconds.</p>
+        </div>
+
+        <form id="register-form" novalidate>
+          <div class="form-group">
+            <div class="label-row">
+              <label class="field-label" for="reg-email">Email</label>
+            </div>
+            <input
+              type="email"
+              id="reg-email"
+              class="text-input"
+              placeholder="you@example.com"
+              autocomplete="email"
+            >
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <label class="field-label" for="reg-username">Username</label>
+            </div>
+            <input
+              type="text"
+              id="reg-username"
+              class="text-input"
+              placeholder="coolhandle"
+              autocomplete="username"
+            >
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <label class="field-label" for="reg-password">Password</label>
+            </div>
+            <input
+              type="password"
+              id="reg-password"
+              class="text-input"
+              placeholder="At least 8 characters"
+              autocomplete="new-password"
+            >
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <label class="field-label" for="reg-confirm">Confirm password</label>
+            </div>
+            <input
+              type="password"
+              id="reg-confirm"
+              class="text-input"
+              placeholder=""
+              autocomplete="new-password"
+            >
+          </div>
+
+          <button type="submit" class="primary-btn">Send verification code</button>
+        </form>
+
+        <div class="card-footer-box">
+          Already have an account?
+          <button type="button" class="switch-link" id="show-login-btn">Log in</button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- الشروط والحقوق -->
+  <footer class="bottom-area">
+    <p class="terms-text">
+      By continuing, you agree to our <a href="#">Terms</a> and <a href="#">Privacy policy</a>.
+    </p>
+    <p class="copyright-text">© 2026 Bmg</p>
+  </footer>
+
+  <script>
+    /* ============ تبديل الوضع الداكن ============ */
+    const themeToggle = document.getElementById('theme-toggle');
+    const rootEl = document.documentElement;
+
+    themeToggle.addEventListener('click', () => {
+      const next = rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      rootEl.setAttribute('data-theme', next);
+      try { localStorage.setItem('bmg-theme', next); } catch (e) {}
+    });
+
+    /* ============ تبديل بين تسجيل الدخول / إنشاء الحساب ============ */
+    const loginView = document.getElementById('login-view');
+    const registerView = document.getElementById('register-view');
+    const showRegisterBtn = document.getElementById('show-register-btn');
+    const showLoginBtn = document.getElementById('show-login-btn');
+    const loginForm = document.getElementById('login-form');
+    const registerForm = document.getElementById('register-form');
+
+    showRegisterBtn.addEventListener('click', () => {
+      loginView.classList.remove('active');
+      registerView.classList.add('active');
+      document.title = 'Create your Bmg account';
+    });
+
+    showLoginBtn.addEventListener('click', () => {
+      registerView.classList.remove('active');
+      loginView.classList.add('active');
+      document.title = 'Log in to Bmg';
+    });
+
+    loginForm.addEventListener('submit', (e) => e.preventDefault());
+    registerForm.addEventListener('submit', (e) => e.preventDefault());
+  </script>
+</body>
+</html>
