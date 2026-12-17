@@ -82,6 +82,10 @@ for (const provider of ["github", "google"]) {
     assert.equal(start.status, 200);
     const url = new URL((await start.json()).url);
     const params = url.searchParams;
+    assert.equal(
+      params.get("redirect_uri"),
+      "https://arabcode.bmg.nx.kg/api/auth/callback/" + provider,
+    );
     const code =
       params.get("code_challenge") + "." + (params.get("nonce") || "");
     const state = mode === "bad-state" ? "bad" : params.get("state");
@@ -92,7 +96,7 @@ for (const provider of ["github", "google"]) {
     assert.equal(cb.status, 303);
     assert.equal(
       cb.headers.get("location"),
-      "https://arab-code-beta.vercel.app/en/" +
+      "https://arabcode.bmg.nx.kg/en/" +
         (mode === "bad-state" ? "login?error=oauth" : "account"),
     );
     if (mode !== "bad-state") {

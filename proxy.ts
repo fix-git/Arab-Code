@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import { gatewayAddress } from "./lib/gateway";
+import { siteHost } from "./lib/site";
 
 export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   const url = req.nextUrl.clone();
   if (
     process.env.VERCEL_ENV === "production" &&
-    url.hostname !== "arab-code-beta.vercel.app"
+    url.hostname !== siteHost &&
+    !gatewayAddress(req)
   ) {
-    url.host = "arab-code-beta.vercel.app";
+    url.host = siteHost;
+    url.port = "";
     url.protocol = "https:";
     return NextResponse.redirect(url, 307);
   }

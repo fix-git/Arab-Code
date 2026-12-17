@@ -2,9 +2,10 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { digest, index, open, random } from "./crypto";
+import { gatewayAddress } from "../gateway";
 import { store } from "./store";
 
-export const origin = "https://arab-code-beta.vercel.app";
+export { siteOrigin as origin } from "../site";
 export const sessionName = "__Host-arab-session";
 export const flags = {
   httpOnly: true,
@@ -26,6 +27,7 @@ export async function throttle(
   identifier?: string,
 ) {
   const ip =
+    gatewayAddress(req) ||
     req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
     "unknown";
   const key = identifier ? "user:" + identifier : "ip:" + ip;
