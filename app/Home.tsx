@@ -2,9 +2,6 @@
 import { useState, useEffect } from "react";
 import {
   Search,
-  Globe,
-  Sun,
-  Moon,
   Menu,
   X,
   Layers3,
@@ -14,38 +11,26 @@ import {
   Plus,
   Check,
 } from "lucide-react";
+import { Mark, PreferenceButtons, usePreferences } from "./Preferences";
 import { useExamples } from "./Showcase";
 
 function Brand() {
   return (
     <a href="#home" className="brand" dir="ltr" aria-label="Arab code">
-      <svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">
-        <g transform="translate(256 256) scale(1.7) translate(-256 -256)">
-          <polygon points="113,372 165,372 255,140 203,140" />
-          <path
-            fillRule="evenodd"
-            d="M 267 140 L 357 372 L 305 372 L 283 316 L 199 316 Z M 241 206 L 216 272 L 266 272 Z"
-          />
-          <polygon points="283,140 309,140 399,372 373,372" />
-        </g>
-      </svg>
+      <Mark />
       Arab code
     </a>
   );
 }
 
 export default function Home({ sources }: { sources: string[] }) {
-  const [en, setEn] = useState(false);
-  const [dark, setDark] = useState(false);
+  const preferences = usePreferences();
+  const { en, dark, t } = preferences;
   const [menu, setMenu] = useState(false);
   const [active, setActive] = useState("home");
-  const t = (ar: string, english: string) => (en ? english : ar);
+
   const { search, gallery, popup, focusSearch } = useExamples({ en, sources });
   useEffect(() => {
-    try {
-      setEn(localStorage.getItem("arab-lang") === "en");
-      setDark(localStorage.getItem("bmg-theme") === "dark");
-    } catch {}
     const sections = ["home", "explore", "platform", "plans", "questions"].map(
       (s) => document.getElementById(s)!,
     );
@@ -72,25 +57,10 @@ export default function Home({ sources }: { sources: string[] }) {
     };
   }, []);
   useEffect(() => {
-    document.documentElement.lang = en ? "en" : "ar";
-    document.documentElement.dir = en ? "ltr" : "rtl";
     document.title = en
       ? "Arab code | Arab developer community"
       : "Arab code | مجتمع المطورين العرب";
   }, [en]);
-  function toggleLanguage() {
-    setEn(!en);
-    setMenu(false);
-    try {
-      localStorage.setItem("arab-lang", !en ? "en" : "ar");
-    } catch {}
-  }
-  function toggleTheme() {
-    setDark(!dark);
-    try {
-      localStorage.setItem("bmg-theme", !dark ? "dark" : "light");
-    } catch {}
-  }
   const nav = [
     ["explore", t("كيف تعمل؟", "How it works")],
     ["platform", t("الخدمات", "Services")],
@@ -204,26 +174,11 @@ export default function Home({ sources }: { sources: string[] }) {
               {t("بحث…", "Search…")}
               <kbd dir="ltr">Ctrl K</kbd>
             </button>
-            <button
-              className="languageButton"
-              aria-label={en ? "العربية" : "English"}
-              onClick={toggleLanguage}
-            >
-              <Globe />
-              {t("EN", "عربي")}
-            </button>
-            <button
-              className="theme"
-              aria-label={
-                dark
-                  ? t("الوضع الفاتح", "Light mode")
-                  : t("الوضع الداكن", "Dark mode")
-              }
-              onClick={toggleTheme}
-            >
-              {dark ? <Sun /> : <Moon />}
-            </button>
-            <a className="login" href="/login.html">
+            <PreferenceButtons
+              preferences={preferences}
+              onLanguageChange={() => setMenu(false)}
+            />
+            <a className="login" href="/login">
               {t("تسجيل الدخول", "Log in")}
             </a>
             <a className="action start" href="#explore">
