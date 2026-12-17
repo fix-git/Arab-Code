@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orbit — Beyond Earth</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: white;
+      background: #111124;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+    main {
+      height: 100dvh;
+      position: relative;
+      isolation: isolate;
+      text-align: center;
+      background: radial-gradient(
+        ellipse at 50% 90%,
+        #b895ff 1%,
+        #4b3c9e 45%,
+        #151639 72%,
+        #090c19
+      );
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4.5vw 6vw;
+      font-weight: bold;
+      font-size: 3vw;
+    }
+    nav span {
+      font-size: 2.1vw;
+      letter-spacing: 0.25em;
+    }
+    h1 {
+      margin: 5vw 0 0;
+      font-size: min(13vw, 23vh);
+      letter-spacing: -0.065em;
+      font-weight: 500;
+    }
+    main:before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background-image:
+        radial-gradient(white 0.6px, transparent 1px),
+        radial-gradient(#ddd 0.5px, transparent 1px);
+      background-size:
+        43px 52px,
+        73px 41px;
+      background-position:
+        12px 17px,
+        0 12px;
+      opacity: 0.48;
+    }
+    main:after {
+      content: "";
+      position: absolute;
+      inset: 66% -25% auto;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #08091c;
+      box-shadow:
+        0 -1px 2px 1px white,
+        0 -5px 14px #ecc9ff,
+        0 -12px 22px #a48dff,
+        inset 0 6px 14px #a490fc,
+        inset 0 18px 36px #493e89;
+      z-index: -1;
+    }
+  </style>
+  <main>
+    <nav>◉ Orbit<span>SPACE JOURNAL</span></nav>
+    <h1>Beyond Earth</h1>
+  </main>
+</html>
