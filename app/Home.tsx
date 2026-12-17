@@ -1,20 +1,17 @@
 "use client";
 import { useState, useEffect } from "react";
 import {
-  CodeXml,
+  Search,
   Globe,
   Sun,
   Moon,
   Menu,
   X,
-  Compass,
   Layers3,
   MessagesSquare,
   Store,
   BrainCircuit,
   Plus,
-  Terminal,
-  UsersRound,
   Check,
 } from "lucide-react";
 import { useExamples } from "./Showcase";
@@ -43,7 +40,7 @@ export default function Home({ sources }: { sources: string[] }) {
   const [menu, setMenu] = useState(false);
   const [active, setActive] = useState("home");
   const t = (ar: string, english: string) => (en ? english : ar);
-  const { hero, gallery, popup } = useExamples({ en, sources });
+  const { search, gallery, popup, focusSearch } = useExamples({ en, sources });
   useEffect(() => {
     try {
       setEn(localStorage.getItem("arab-lang") === "en");
@@ -95,9 +92,8 @@ export default function Home({ sources }: { sources: string[] }) {
     } catch {}
   }
   const nav = [
-    ["home", t("الرئيسية", "Home")],
-    ["explore", t("المشاريع", "Projects")],
-    ["platform", t("عن المنصة", "Platform")],
+    ["explore", t("كيف تعمل؟", "How it works")],
+    ["platform", t("الخدمات", "Services")],
     ["plans", t("الاشتراكات", "Plans")],
     ["questions", t("الأسئلة الشائعة", "FAQ")],
   ];
@@ -137,9 +133,9 @@ export default function Home({ sources }: { sources: string[] }) {
   ];
   const questions = [
     [
-      t("ماذا يمكنني نشره على Arab code؟", "What can I share on Arab code?"),
+      t("ماذا سأتمكن من نشره على Arab code؟", "What can I share on Arab code?"),
       t(
-        "تقدر تنشر مشروعًا كاملًا، أو صفحة HTML وCSS، أو سكربت JavaScript، أو مقتطفًا صغيرًا يشرح فكرة برمجية.",
+        "ستتمكن من نشر مشروع كامل، أو صفحة HTML وCSS، أو سكربت JavaScript، أو مقتطفًا صغيرًا يشرح فكرة برمجية.",
         "Publish a complete project, an HTML and CSS page, a JavaScript file, or a small snippet illustrating a programming concept.",
       ),
     ],
@@ -149,8 +145,8 @@ export default function Home({ sources }: { sources: string[] }) {
         "Do I need an account to try the examples?",
       ),
       t(
-        "لا. افتح أي مثال من قسم المشاريع، وبدّل بين المعاينة والكود. يمكنك نسخ الكود مباشرة من المتصفح.",
-        "No. Open any example under Projects, switch between Preview and Code, and copy its source straight from your browser.",
+        "لا. افتح أي مثال من عرض المنصة، وبدّل بين المعاينة والكود. يمكنك نسخ الكود مباشرة من المتصفح.",
+        "No. Open any example in the live demo, switch between Preview and Code, and copy its source straight from your browser.",
       ),
     ],
     [
@@ -198,6 +194,17 @@ export default function Home({ sources }: { sources: string[] }) {
           </nav>
           <div className="tools">
             <button
+              className="quickSearch"
+              onClick={() => {
+                setMenu(false);
+                focusSearch();
+              }}
+            >
+              <Search />
+              {t("بحث…", "Search…")}
+              <kbd dir="ltr">Ctrl K</kbd>
+            </button>
+            <button
               className="languageButton"
               aria-label={en ? "العربية" : "English"}
               onClick={toggleLanguage}
@@ -219,6 +226,9 @@ export default function Home({ sources }: { sources: string[] }) {
             <a className="login" href="/login.html">
               {t("تسجيل الدخول", "Log in")}
             </a>
+            <a className="action start" href="#explore">
+              {t("ابدأ الآن", "Get started")}
+            </a>
             <button
               className="menu"
               aria-expanded={menu}
@@ -233,44 +243,32 @@ export default function Home({ sources }: { sources: string[] }) {
       </header>
       <main onClick={() => setMenu(false)}>
         <section className="intro">
-          <div className="wrap hero">
-            <div className="pitch">
-              <div className="eyebrow">
-                <CodeXml aria-hidden />
-                {t("مجتمع المطوّرين العرب", "The Arab developer community")}
-              </div>
-              <h1>
-                {t("شارك كودك.", "Share your code.")}
-                <br />
-                <span>{t("وابنِ مع مجتمعك.", "Build together.")}</span>
-              </h1>
-              <p>
-                {t(
-                  "انشر مشاريعك، واكتشف صفحات ويب وسكربتات جاهزة، وتعلّم من تجارب مطوّرين عرب في مكان واحد.",
-                  "Publish your projects, explore web pages and reusable scripts, and learn from fellow Arab developers in one place.",
-                )}
-              </p>
-              <div className="buttons">
-                <a className="button primary" href="#explore">
-                  <Compass />
-                  {t("استكشف المشاريع", "Explore projects")}
-                </a>
-                <a className="button secondary" href="#platform">
-                  <UsersRound />
-                  {t("تعرّف على المنصة", "About Arab code")}
-                </a>
-              </div>
+          <div className="center">
+            <h1>
+              {t("شارك مشاريعك مع", "Share your work with")}
+              <br />
+              {t("مجتمع المطوّرين العرب", "the Arab developer community")}
+            </h1>
+            <p>
+              {t(
+                "من مقتطف كود إلى مشروع كامل. انشر أعمالك، وجرّب مشاريع الآخرين، وتعلّم من الكود مباشرةً.",
+                "From a small snippet to a full application. Publish your work, try projects in your browser and learn from the source.",
+              )}
+            </p>
+            <div className="ctas">
+              <a className="action" href="#explore">
+                {t("جرّب المنصة", "Try the platform")}
+              </a>
+              <button className="login" onClick={focusSearch}>
+                {t("تصفّح المشاريع", "Browse projects")}
+              </button>
             </div>
-            {hero}
           </div>
         </section>
         {gallery}
         <div className="featureBand">
           <section id="platform" className="wrap block">
-            <div className="eyebrow">
-              <Terminal />
-              Arab code
-            </div>
+            <div className="eyebrow">{t("خدمات المنصة", "Services")}</div>{" "}
             <h2>
               {t(
                 "من أول سطر إلى مشروع كامل",
@@ -278,9 +276,16 @@ export default function Home({ sources }: { sources: string[] }) {
               )}
             </h2>
             <div className="features">
-              {features.map(({ Icon, title, body }) => (
-                <div key={title}>
-                  <Icon />
+              {features.map(({ Icon, title, body }, i) => (
+                <div key={title} className="service">
+                  <div className={"diagram diagram" + i} aria-hidden="true">
+                    <div className="mini">
+                      <Icon />
+                      <strong dir="ltr">
+                        {["index.tsx", "</>", "Store", "AI"][i]}
+                      </strong>
+                    </div>
+                  </div>
                   <h3>{title}</h3>
                   <p>{body}</p>
                 </div>
@@ -344,6 +349,7 @@ export default function Home({ sources }: { sources: string[] }) {
           <span dir="ltr">© 2026 Bmg, Inc.</span>
         </div>
       </footer>
+      {search}
       {popup}
     </div>
   );
