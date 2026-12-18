@@ -540,7 +540,12 @@ export default function Chat({ storageKey }: { storageKey: string }) {
                       {turn.phase === "waiting" && (
                         <div role="status" className="talk-phase">
                           <Dots />
-                          {t("جارٍ تحضير الرد", "Preparing response")}
+                          {clock < 15000
+                            ? t("جارٍ تحضير الرد", "Preparing response")
+                            : t(
+                                "النموذج اتأخّر. تقدر توقف الطلب وتجرّب نموذج تاني.",
+                                "Still waiting for the model. You can stop and retry with another model.",
+                              )}
                         </div>
                       )}
                       {turn.phase === "thinking" && (

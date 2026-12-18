@@ -41,7 +41,10 @@ for (const lang of ["ar", "en"]) {
   assert.equal(home.status, 200);
   const markup = await home.text();
   assert.ok(markup.includes(link));
-  assert.doesNotMatch(markup.slice(0, markup.indexOf(link)), /<div hidden id="S:/);
+  assert.doesNotMatch(
+    markup.slice(0, markup.indexOf(link)),
+    /<div hidden id="S:/,
+  );
   const policy = await get(policyPath);
   assert.equal(policy.status, 200);
   const html = await policy.text();
@@ -66,6 +69,43 @@ assert.equal(
 const signup = await post("register", credentials);
 assert.equal(signup.status, 200);
 const cookie = session(signup);
+for (const lang of ["ar", "en"]) {
+  for (const path of ["tools", "learn"])
+    assert.equal((await get("/" + lang + "/" + path, cookie)).status, 404);
+  assert.equal((await get("/" + lang + "/ai")).status, 307);
+  assert.equal((await get("/" + lang + "/ai", cookie)).status, 200);
+}
+const chat = async (data: object, sessionCookie = "", origin = base) =>
+  (
+    await fetch(base + "/api/chat", {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        cookie: sessionCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    })
+  ).status;
+const valid = {
+  model: "z-ai/glm-5.3-flash",
+  mode: "low",
+  messages: [{ role: "user", content: "test" }],
+};
+assert.equal(await chat(valid), 401);
+assert.equal(await chat(valid, cookie, "https://other.invalid"), 403);
+assert.equal(await chat({ ...valid, model: "unknown" }, cookie), 400);
+assert.equal(
+  await chat(
+    { ...valid, messages: [{ role: "system", content: "test" }] },
+    cookie,
+  ),
+  400,
+);
+assert.equal(await chat({ ...valid, mode: "unknown" }, cookie), 400);
+console.log(
+  "PASS removed routes, chat sessions, origin, model, mode and role validation",
+);
 assert.match(
   await (await get("/en/account", cookie)).text(),
   /qa@example.invalid/,
