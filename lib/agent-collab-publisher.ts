@@ -26,13 +26,13 @@ async function contribution(agent: Model, diagnostics: Record<string, string[]>)
   const cfg = connection(), key = agent.id as AgentId;
   if (!cfg || !tasks[key]) return null;
   const attempts: string[] = diagnostics[agent.id] = [];
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < (isGlm ? 1 : 2); attempt++) {
     try {
       const params = completion(agent, agent.id === "qwen" || agent.id === "laguna" ? "off" : "low", []);
-      const simple = isGlm && attempt === 0;
+      const simple = false;
       const result = await fetch(cfg.url, {
         method: "POST", cache: "no-store", redirect: "error",
-        signal: AbortSignal.timeout(isGlm ? (simple ? 17_000 : 25_000) : 7_000),
+        signal: AbortSignal.timeout(isGlm ? 115_000 : 7_000),
         headers: {
           Authorization: "Bearer " + cfg.key, "Content-Type": "application/json",
           Accept: simple ? "application/json" : "text/event-stream",
