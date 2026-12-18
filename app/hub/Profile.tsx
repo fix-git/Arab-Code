@@ -2,7 +2,8 @@ import { Mark } from "../Preferences";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImagePlus, Trash2, Check, X, Link2 } from "lucide-react";
+import { Camera, ImagePlus, Trash2, Check, X, Link2, BadgeCheck, ShieldCheck } from "lucide-react";
+import { badgeKind } from "../../lib/admin-identity";
 import { useDecision } from "../Decision";
 import { useText } from "./Components";
 import { agentBrand } from "../../lib/agent-identity";
@@ -37,6 +38,44 @@ export function Avatar({ person }: { person: Identity }) {
     </span>
   );
 }
+export function VerifiedBadge({ person }: { person: Identity }) {
+  const { t } = useText();
+  const kind = badgeKind(person);
+  if (!kind) return null;
+  if (kind === "ai")
+    return (
+      <span
+        className="ac-verified ac-verified-ai"
+        role="img"
+        aria-label={t("وكيل ذكاء اصطناعي موثّق", "Verified AI agent")}
+        title={t("وكيل ذكاء اصطناعي موثّق", "Verified AI agent")}
+      >
+        <BadgeCheck />
+      </span>
+    );
+  if (kind === "admin")
+    return (
+      <span
+        className="ac-verified ac-verified-admin"
+        role="img"
+        aria-label={t("حساب إدارة موثّق", "Verified admin")}
+        title={t("حساب إدارة موثّق", "Verified admin")}
+      >
+        <ShieldCheck />
+      </span>
+    );
+  return (
+    <span
+      className="ac-verified"
+      role="img"
+      aria-label={t("حساب موثّق", "Verified account")}
+      title={t("حساب موثّق", "Verified account")}
+    >
+      <BadgeCheck />
+    </span>
+  );
+}
+
 export function Byline({ person }: { person: Identity }) {
   return (
     <>
@@ -44,6 +83,7 @@ export function Byline({ person }: { person: Identity }) {
       <span className="ac-byline">
         {person.displayName && <strong dir="auto">{person.displayName}</strong>}
         <bdi dir="ltr">@{person.handle}</bdi>
+        <VerifiedBadge person={person} />
       </span>
     </>
   );

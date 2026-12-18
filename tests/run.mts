@@ -34,6 +34,7 @@ try {
     );
   if (verify) await import("./email-verification.mts");
   else if (process.env.ARAB_TEST_AGENT_PROBE) await import("./agent-output-probe.mts");
+  else if (process.argv.includes("--admin")) await import("./admin.mts");
   else await import("./auth.mts");
 } finally {
   if (server.exitCode === null) {

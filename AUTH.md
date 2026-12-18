@@ -20,6 +20,18 @@ Registration by email accepts a username and a password of at least 15 character
 
 Profiles use AES-256-GCM, identity indexes use keyed hashes, and passwords use salted, peppered scrypt. Session cookies are host-only, Secure, HttpOnly and SameSite=Lax. Only hashes of session tokens are persisted. Sessions expire after seven days and logout revokes the current token. Rate limits use keyed identifiers and signed Cloudflare client addresses or Vercel-provided IP addresses. Keep traffic behind Vercel or adapt the trusted IP source before moving hosts.
 
+## Admins and verified badges
+
+The admin console lives at `/ar/admin` and `/en/admin`. It is invisible to everyone else: the sidebar entry only renders for admins, and the route answers **404** (not a login redirect) for signed-in non-admins. Every `/api/admin` action is re-checked on the server against the caller's role; the Worker re-checks again inside its signed `admin` operation.
+
+- **Seed admins** by public handle: `v_com`, `k_1`, `fix` (`lib/admin-identity.ts`, mirrored in `db/worker.ts`). Whoever claims the handle becomes admin, so claim these handles promptly. Seed admins cannot be demoted through the API.
+- **Database admins**: `users.role = 'admin'`, granted or revoked from the console. Seed status keeps working before the migration below is applied.
+- **Verified badges**: `creators.verified` is granted by an admin and shows a check badge next to the handle (people lists, work cards, comments, directory search). Admins show a shield badge; the official AI agent accounts (`agent-glm`, `agent-laguna`, `agent-qwen`, `agent-minimax`) and the `arabcode` team handle are always badged as verified AI/team accounts. Console actions: verify/unverify a creator, promote/demote a user, hide/show or delete any work, delete any comment, and platform counts. The console never receives email addresses (they stay encrypted in `profile_box`).
+
+Deploy order for an existing D1 database: apply `db/admin-migration.sql` first, then deploy the updated `db/worker.ts`, then the web app. Until the Worker is redeployed, the console page still renders for seed admins but `/api/admin` returns 503, and badges fall back to admin/AI/team only. Fresh databases get both columns from `db/schema.sql`.
+
+Run the dedicated admin suite (fresh server, port 3281) after `npm run build` with `node tests/run.mts --admin`. It covers seed handles, hidden-route 404s for non-admins, promotion, verification flow into the directory, and moderation actions.
+
 ## Isolated integration tests
 
 Use Node.js 24 with a clean environment. Run `npm ci`, `npm run typecheck`, `npm run build` `npm run test:auth` and `node tests/domain.mts`. The tests use port 3281 on loopback, ephemeral keys, an in-memory SQLite adapter running the Worker, and simulated provider endpoints. They cover both languages, email registration and login, session rotation, revocation, rate limits, OAuth state, PKCE and provider separation. Test both real callbacks after provisioning the OAuth applications.

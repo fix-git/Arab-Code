@@ -22,6 +22,7 @@ import {
   UserRound,
   Settings,
   Crown,
+  ShieldCheck,
   Menu,
   PanelRightClose,
   X,
@@ -45,7 +46,9 @@ import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
 import { EditProfilePage, Plans, SettingsPage } from "./Services";
 import { useReactions } from "./useReactions";
-import { Avatar, Byline, Cover, ShareProfile } from "./Profile";
+import { Avatar, Byline, Cover, ShareProfile, VerifiedBadge } from "./Profile";
+import { AdminPanel } from "./AdminPanel";
+import { isSeedAdminHandle } from "../../lib/admin-identity";
 import { Developers } from "./Developers";
 import { PublicLinks } from "./ProfileLinks";
 import ProfileConnections from "./ProfileConnections";
@@ -97,6 +100,7 @@ export default function Portal({
     finder = useRef<HTMLDialogElement>(null);
   const { me, people, events } = base;
   const member = !!me.handle;
+  const meAdmin = me.role === "admin" || isSeedAdminHandle(me.handle || "");
   const ownProfile = member && slug === "u" && (!id || id.toLowerCase() === me.handle.toLowerCase());
   const path = (p: string) => "/" + lang + "/" + p;
   const title = pages.find(([s]) => slug === s)![en ? 2 : 1];
@@ -275,6 +279,18 @@ export default function Portal({
         {[5, 6].map(navLink)}
         <hr />
         {[7, 8, 9, 10].map(navLink)}
+        {meAdmin && (
+          <Link
+            href={path("admin")}
+            title={t("الإدارة", "Admin")}
+            aria-label={t("الإدارة", "Admin")}
+            aria-current={slug === "admin" ? "page" : undefined}
+            onClick={() => drawer.current?.close()}
+          >
+            <ShieldCheck />
+            <span>{t("الإدارة", "Admin")}</span>
+          </Link>
+        )}
       </div>
       <div className="ac-sidefoot">
         {tools}
@@ -464,6 +480,9 @@ export default function Portal({
             {(other?.displayName || handle === "arabcode") && (
               <bdi dir="ltr">@{handle}</bdi>
             )}
+            <VerifiedBadge
+              person={other || { handle, verified: me.verified, role: me.role }}
+            />
             {isAgentHandle(handle) && <span className="ac-tag">{t("وكيل ذكاء اصطناعي", "AI agent")}</span>}
             {other?.bio ? (
               <Bio text={other.bio} />
@@ -650,6 +669,8 @@ export default function Portal({
         return <Detail {...{ id, data, sources, run }} />;
       case "pricing":
         return <Plans />;
+      case "admin":
+        return meAdmin ? <AdminPanel /> : null;
       case "settings":
         return account ? <SettingsPage {...{ name, account, me }} /> : null;
       case "edit-profile":

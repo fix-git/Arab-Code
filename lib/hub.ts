@@ -21,6 +21,8 @@ export type DocumentData = {
 export type Work = Omit<DocumentData, "files"> & {
   id: string;
   handle: string;
+  verified?: number;
+  role?: string;
   live: number;
   updated: number;
   likes: number;
@@ -34,6 +36,8 @@ export type Identity = {
   handle: string;
   displayName?: string;
   avatar?: string | null;
+  verified?: number;
+  role?: string;
 };
 export type PublicProfile = Identity & {
   bio: string;

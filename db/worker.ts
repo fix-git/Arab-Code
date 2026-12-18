@@ -12,6 +12,8 @@ type Bindings = {
   };
   VERIFY_KEY: string;
 };
+// Seed administrators by public handle. Keep lib/admin-identity.ts in sync.
+const ADMIN_HANDLES: string[] = ["v_com", "k_1", "fix"];
 type HubAction =
   | { type: "list"; item: string; person: string }
   | {
@@ -73,7 +75,8 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
   if (a.type === "list") {
     const identity = `c.handle,c.bio,c.display_name AS displayName,
       (SELECT url FROM profile_images WHERE uid=c.uid AND slot='avatar') avatar,
-      (SELECT url FROM profile_images WHERE uid=c.uid AND slot='cover') cover`;
+      (SELECT url FROM profile_images WHERE uid=c.uid AND slot='cover') cover,
+      c.verified verified,(SELECT role FROM users u WHERE u.id=c.uid) role`;
     const counts = `(SELECT count(*) FROM follows WHERE target=c.uid) followers,
       ((SELECT count(*) FROM follows WHERE uid=c.uid)
        + EXISTS(SELECT 1 FROM team_followers WHERE uid=c.uid)) followingCount`;
@@ -93,6 +96,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
      )
      SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,
        COALESCE(c.handle,'arabcode') handle, COALESCE(w.uid=?,0) mine,
+       COALESCE(c.verified,0) verified,(SELECT role FROM users u WHERE u.id=w.uid) role,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='like') likes,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='save') saves,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='comment') replies,
@@ -429,7 +433,18 @@ export type Command =
   | { op: "deviceSessions" | "passwordRecord"; hash: string }
   | { op: "revokeDevice"; hash: string; target?: string }
   | { op: "changePassword"; hash: string; previousPassword: string; password: string; replacement: string; device: string }
-  | { op: "session" | "revoke"; hash: string };
+  | { op: "session" | "revoke"; hash: string }
+  | {
+      op: "admin";
+      uid: string;
+      action:
+        | { type: "overview" }
+        | { type: "verify"; handle: string; on: boolean }
+        | { type: "setRole"; handle: string; admin: boolean }
+        | { type: "setLive"; item: string; live: boolean }
+        | { type: "deleteWork"; item: string }
+        | { type: "deleteComment"; key: string };
+    };
 
 const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const response = (data: unknown, status = 200) =>
@@ -437,6 +452,17 @@ const response = (data: unknown, status = 200) =>
 async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
+  const adminCaller = async (uid: string) => {
+    if (!uid) return false;
+    const row = await sql(
+      "SELECT u.role role,c.handle handle FROM users u LEFT JOIN creators c ON c.uid=u.id WHERE u.id=?",
+      uid,
+    ).first();
+    return (
+      !!row &&
+      (row.role === "admin" || ADMIN_HANDLES.includes(String(row.handle || "")))
+    );
+  };
   switch (cmd.op) {
     case "memberSettings": {
       if (cmd.patch !== undefined) {
@@ -574,6 +600,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         sql(
           `${subtree ? descendants("?") : ""}
           SELECT i.id,i.message,i.stamp,c.handle,c.display_name displayName,p.url avatar,
+          c.verified verified,(SELECT role FROM users u WHERE u.id=i.uid) role,
           (SELECT count(*) FROM comment_hearts h WHERE h.comment=i.id) hearts,
           EXISTS(SELECT 1 FROM comment_hearts h WHERE h.comment=i.id AND h.uid=(
             SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>unixepoch())) liked,
@@ -605,7 +632,8 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         if (cmd.term.length > 60 || (cmd.after && !/^[a-z][a-z0-9_-]{2,23}$/.test(cmd.after)))
           throw Error("Invalid directory page");
         const page = (await sql(
-          `SELECT c.handle, c.display_name displayName, p.url avatar
+          `SELECT c.handle, c.display_name displayName, p.url avatar,
+           c.verified verified,(SELECT role FROM users u WHERE u.id=c.uid) role
            FROM creators c LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
            WHERE c.handle>? AND (instr(c.handle,?) OR instr(lower(c.display_name),?))
            ORDER BY c.handle LIMIT 25`,
@@ -615,7 +643,8 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         return { rows, next: page.results.length > 24 ? rows.at(-1)!.handle : null };
       }
       const rows = (await sql(
-        `SELECT c.handle, c.display_name displayName, p.url avatar
+        `SELECT c.handle, c.display_name displayName, p.url avatar,
+       c.verified verified,(SELECT role FROM users u WHERE u.id=c.uid) role
        FROM creators c LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
        WHERE instr(c.handle,?) OR instr(lower(c.display_name),?)
        ORDER BY c.handle=? DESC, c.handle LIMIT 25`,
@@ -681,7 +710,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     case "view": {
       // Validate the session on every read. Only an authenticated user can load private rows.
       const user = await sql(
-        `SELECT users.id,provider,profile_box,email_verified,creators.handle
+        `SELECT users.id,provider,profile_box,email_verified,creators.handle,users.role,creators.verified
        FROM sessions JOIN users ON users.id=sessions.user_id LEFT JOIN creators ON creators.uid=users.id
        WHERE token_hash=? AND expires_at>unixepoch()`,
         cmd.hash,
@@ -838,10 +867,75 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       ])) as { results: unknown[] }[];
       return created.results.length ? { ok: true } : null;
     }
+    case "admin": {
+      if (!(await adminCaller(cmd.uid))) return { error: "forbidden" };
+      const a = cmd.action;
+      if (a.type === "overview") {
+        const [counts, users, works, comments] = (await db.batch([
+          sql(
+            `SELECT (SELECT count(*) FROM users) users,
+            (SELECT count(*) FROM users u LEFT JOIN creators c ON c.uid=u.id
+              WHERE u.role='admin' OR c.handle IN (${ADMIN_HANDLES.map(() => "?").join(",")})) admins,
+            (SELECT count(*) FROM creators WHERE verified=1) verifiedCreators,
+            (SELECT count(*) FROM works) works,
+            (SELECT count(*) FROM works WHERE live=1) liveWorks,
+            (SELECT count(*) FROM interactions WHERE kind='comment') comments`,
+            ...ADMIN_HANDLES,
+          ),
+          sql(
+            `SELECT u.id,u.provider,u.role,u.email_verified emailVerified,u.created_at,
+            c.handle,c.display_name displayName,COALESCE(c.verified,0) verified
+            FROM users u LEFT JOIN creators c ON c.uid=u.id ORDER BY u.created_at DESC LIMIT 200`,
+          ),
+          sql(
+            `SELECT w.id,w.title,w.kind,w.live,w.price,w.updated,COALESCE(c.handle,'arabcode') handle
+            FROM works w LEFT JOIN creators c ON c.uid=w.uid ORDER BY w.updated DESC LIMIT 50`,
+          ),
+          sql(
+            `SELECT i.id,i.message,i.stamp,i.target,c.handle FROM interactions i JOIN creators c ON c.uid=i.uid
+            WHERE i.kind='comment' ORDER BY i.stamp DESC LIMIT 30`,
+          ),
+        ])) as { results: Record<string, unknown>[] }[];
+        return {
+          counts: counts.results[0],
+          users: users.results,
+          works: works.results,
+          comments: comments.results,
+        };
+      }
+      if (a.type === "verify")
+        return sql(
+          "UPDATE creators SET verified=? WHERE handle=? RETURNING handle,verified",
+          a.on ? 1 : 0,
+          a.handle,
+        ).first();
+      if (a.type === "setRole") {
+        if (ADMIN_HANDLES.includes(a.handle) && !a.admin)
+          return { error: "seed_admin" };
+        return sql(
+          "UPDATE users SET role=? WHERE id=(SELECT uid FROM creators WHERE handle=?) RETURNING id,role",
+          a.admin ? "admin" : "user",
+          a.handle,
+        ).first();
+      }
+      if (a.type === "setLive")
+        return sql(
+          "UPDATE works SET live=? WHERE id=? RETURNING id,live",
+          a.live ? 1 : 0,
+          a.item,
+        ).first();
+      if (a.type === "deleteWork")
+        return sql("DELETE FROM works WHERE id=? RETURNING id", a.item).first();
+      return sql(
+        "DELETE FROM interactions WHERE id=? AND kind='comment' RETURNING id",
+        a.key,
+      ).first();
+    }
     case "session":
       return sql(
-        `SELECT users.id,provider,profile_box,email_verified FROM sessions
-     JOIN users ON users.id=sessions.user_id WHERE token_hash=? AND expires_at>unixepoch()`,
+        `SELECT users.id,provider,profile_box,email_verified,users.role,creators.handle,creators.verified FROM sessions
+     JOIN users ON users.id=sessions.user_id LEFT JOIN creators ON creators.uid=users.id
+     WHERE token_hash=? AND expires_at>unixepoch()`,
         cmd.hash,
       ).first();
     case "revoke":

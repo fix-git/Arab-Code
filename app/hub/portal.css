@@ -1875,3 +1875,51 @@
     padding-inline: 3px;
   }
 }
+
+/* Verified badges and the admin console */
+.ac-verified {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-inline-start: 4px;
+  color: #0b76c9;
+}
+.ac-verified svg {
+  width: 15px;
+  height: 15px;
+}
+.ac-verified-admin {
+  color: #b45309;
+}
+.ac-verified-ai {
+  color: #7c3aed;
+}
+.ac-admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-block: 14px;
+}
+.ac-admin-stat {
+  text-align: center;
+  padding: 14px 10px;
+}
+.ac-admin-stat b {
+  display: block;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.ac-admin section {
+  margin-block: 16px;
+  padding: 16px;
+}
+.ac-admin-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.ac-admin-row .sp {
+  flex: 1;
+}
