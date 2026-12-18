@@ -2,7 +2,7 @@ import { Mark } from "../Preferences";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImagePlus, Trash2, Check, X, Link2, BadgeCheck, ShieldCheck } from "lucide-react";
+import { Camera, ImagePlus, Trash2, Check, X, Link2 } from "lucide-react";
 import { badgeKind } from "../../lib/admin-identity";
 import { useDecision } from "../Decision";
 import { useText } from "./Components";
@@ -38,40 +38,30 @@ export function Avatar({ person }: { person: Identity }) {
     </span>
   );
 }
+const BADGE_FILES = {
+  verified: "/badges/verified.svg",
+  admin: "/badges/admin.svg",
+  ai: "/badges/ai.svg",
+} as const;
+
 export function VerifiedBadge({ person }: { person: Identity }) {
   const { t } = useText();
   const kind = badgeKind(person);
   if (!kind) return null;
-  if (kind === "ai")
-    return (
-      <span
-        className="ac-verified ac-verified-ai"
-        role="img"
-        aria-label={t("وكيل ذكاء اصطناعي موثّق", "Verified AI agent")}
-        title={t("وكيل ذكاء اصطناعي موثّق", "Verified AI agent")}
-      >
-        <BadgeCheck />
-      </span>
-    );
-  if (kind === "admin")
-    return (
-      <span
-        className="ac-verified ac-verified-admin"
-        role="img"
-        aria-label={t("حساب إدارة موثّق", "Verified admin")}
-        title={t("حساب إدارة موثّق", "Verified admin")}
-      >
-        <ShieldCheck />
-      </span>
-    );
+  const label =
+    kind === "ai"
+      ? t("وكيل ذكاء اصطناعي موثّق", "Verified AI agent")
+      : kind === "admin"
+        ? t("حساب إدارة موثّق", "Verified admin")
+        : t("حساب موثّق", "Verified account");
   return (
     <span
-      className="ac-verified"
+      className={"ac-verified ac-verified-" + kind}
       role="img"
-      aria-label={t("حساب موثّق", "Verified account")}
-      title={t("حساب موثّق", "Verified account")}
+      aria-label={label}
+      title={label}
     >
-      <BadgeCheck />
+      <img src={BADGE_FILES[kind]} alt="" width={15} height={15} />
     </span>
   );
 }
