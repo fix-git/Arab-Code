@@ -1,62 +1,30 @@
-/* A focused settings surface; the site's normal navigation is unchanged elsewhere. */
-.ac[data-settings-screen] {
-  padding-inline-start: 0;
+/* Only the settings content uses these colors and controls.
+   The surrounding Arab Code navigation is the normal portal layout. */
+.ac-prefs-screen {
   --prefs-base: #f8f6f3;
   --prefs-surface: #fefcf9;
   --prefs-border: #e7e0d8;
   --prefs-tint: #faeee5;
   --prefs-clay: #a54f34;
-  background: var(--prefs-base);
+  width: min(100%, 716px);
+  min-width: 0;
 }
-.dark .ac[data-settings-screen] {
+.dark .ac-prefs-screen {
   --prefs-base: #161412;
   --prefs-surface: #201d19;
   --prefs-border: #383129;
   --prefs-tint: #3a2920;
   --prefs-clay: #eda588;
 }
-.ac[data-settings-screen] > :is(.ac-side, .ac-top, .ac-dock),
-.ac[data-settings-screen] .ac-main > .ac-heading {
-  display: none;
-}
-.ac[data-settings-screen] .ac-main {
-  display: block;
-  max-width: 716px;
-  padding: 0 clamp(15px, 3.8vw, 31px) max(32px, env(safe-area-inset-bottom));
-}
-.ac-prefs-screen {
-  min-width: 0;
-  width: 100%;
-}
-.ac-prefs-toolbar {
+.ac-prefs-section-top {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
-  min-height: 68px;
-  align-items: center;
-  border-bottom: 1px solid var(--prefs-border);
-  padding-block: 6px;
-  gap: 6px;
+  gap: 12px;
+  justify-items: start;
 }
-.ac .ac-prefs-toolbar h1 {
-  font-size: clamp(20px, 3vw, 25px);
-  line-height: 1.35;
-  margin: 0;
-  font-weight: 670;
-  text-align: center;
-}
-.ac .ac-prefs-back {
-  inline-size: 44px;
-  block-size: 44px;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--prefs-surface);
-  border: 1px solid var(--prefs-border);
-}
-.ac-prefs-back:hover { background: var(--prefs-tint); color: var(--prefs-clay); }
+.ac-profile-settings-link { justify-self: start; width: fit-content; }
 .ac-prefs-overview {
   display: grid;
   gap: 21px;
-  padding-block-start: 20px;
 }
 .ac .ac-prefs-overview h2 {
   margin: 0 2px 7px;
@@ -224,7 +192,7 @@
 .ac-theme-content > b:nth-child(2) { width: 43%; }
 .ac-theme-content > b:nth-child(3) { width: 51%; }
 .ac-prefs-detail, .ac-public-edit .ac-profile-editor { padding-block-start: 16px; }
-.ac-prefs-section-note { margin: 0 1px 13px; font-size: .9rem; }
+.ac-prefs-section-note { margin: 2px 0 0; font-size: .9rem; }
 .ac-pref-list {
   background: var(--prefs-surface);
   border: 1px solid var(--prefs-border);

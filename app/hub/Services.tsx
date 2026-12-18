@@ -7,12 +7,11 @@ import {
 import { PhotoEditor } from "./Profile";
 import { Bio } from "./Bio";
 import { useState } from "react";
-import { Check, Crown, CodeXml } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Crown, CodeXml } from "lucide-react";
 import Link from "next/link";
 import { maxBioLength, type Snapshot } from "../../lib/hub";
 import type { Run } from "./pages";
 import { useText } from "./Components";
-import { SettingsBar } from "./SettingsPage";
 export function EditProfilePage({
   me,
   run,
@@ -20,7 +19,7 @@ export function EditProfilePage({
   me: Snapshot["me"];
   run: Run;
 }) {
-  const { t, path } = useText();
+  const { t, path, en } = useText();
   const [handle, H] = useState(me.handle),
     [bio, B] = useState(me.bio),
     [displayName, D] = useState(me.displayName || ""),
@@ -33,7 +32,9 @@ export function EditProfilePage({
     [savedHandle, setSavedHandle] = useState("");
   return (
     <div className="ac-prefs-screen ac-public-edit">
-      <SettingsBar title={t("تعديل الملف الشخصي", "Edit public profile")} backHref={path("settings")} backLabel={t("كل الإعدادات", "All settings")} />
+      <Link className="ac-soft ac-profile-settings-link" href={path("settings")}>
+        {en ? <ArrowLeft size={17} /> : <ArrowRight size={17} />} {t("كل الإعدادات", "All settings")}
+      </Link>
       <form
         className="ac-profile-editor ac-stack"
         onSubmit={async (e) => {

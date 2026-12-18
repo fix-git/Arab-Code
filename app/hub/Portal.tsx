@@ -715,7 +715,6 @@ export default function Portal({
   return (
     <div
       className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest")}
-      data-settings-screen={slug === "settings" || slug === "edit-profile" ? true : undefined}
     >
       <CommentHost data={data} run={run} workId={slug==="work"?id:""}>
       {member && <aside className="ac-side">{side}</aside>}

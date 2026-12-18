@@ -22,19 +22,6 @@ const groups = (t: Localizer) => [
   { id: "security", icon: ShieldCheck, name: t("الحساب والأمان", "Account & security"), sub: t("كلمة السر والجلسات المسجّلة", "Password and active sessions") },
 ] as const;
 
-export function SettingsBar({ title, backHref, goBack, backLabel, heading }: {
-  title: string; backHref?: string; goBack?: () => void; backLabel: string;
-  heading?: React.RefObject<HTMLHeadingElement | null>;
-}) {
-  const { en } = useText();
-  const Back = en ? ArrowLeft : ArrowRight;
-  return <header className="ac-prefs-toolbar">
-    {goBack ? <button type="button" className="ac-prefs-back" aria-label={backLabel} onClick={goBack}><Back /></button>
-      : <Link className="ac-prefs-back" aria-label={backLabel} href={backHref ?? "/"}><Back /></Link>}
-    <h1 tabIndex={-1} ref={heading}>{title}</h1>
-  </header>;
-}
-
 function ModePreview({ mode }: { mode: "system" | "light" | "dark" }) {
   return <span className="ac-theme-sample" data-mode={mode} aria-hidden="true">
     <span className="ac-theme-window">
@@ -67,6 +54,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"error" | "saved" | "logout" | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const overviewHeading = useRef<HTMLHeadingElement>(null);
   const controls = groups(t);
   const current = controls.find(s => s.id === section);
   const Arrow = en ? ChevronRight : ChevronLeft;
@@ -103,7 +91,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
     window.history.replaceState(window.history.state, "", location);
     select(null);
     window.scrollTo({ top: 0 });
-    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => overviewHeading.current?.focus({ preventScroll: true }));
   }
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -255,15 +243,19 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
   }
 
   if (current) return <div className="ac-prefs-screen">
-    <SettingsBar title={current.name} goBack={mainSettings} backLabel={t("كل الإعدادات", "All settings")} heading={heading} />
-    <div className="ac-prefs-detail">
-      <p className="ac-prefs-section-note">{current.sub}</p>
-      {detail}
+    <div className="ac-prefs-section-top">
+      <button type="button" className="ac-soft" onClick={mainSettings}>
+        {en ? <ArrowLeft size={17} /> : <ArrowRight size={17} />} {t("كل الإعدادات", "All settings")}
+      </button>
+      <div>
+        <h2 ref={heading} tabIndex={-1}>{current.name}</h2>
+        <p className="ac-prefs-section-note">{current.sub}</p>
+      </div>
     </div>
+    <div className="ac-prefs-detail">{detail}</div>
   </div>;
 
   return <div className="ac-prefs-screen">
-    <SettingsBar title={t("الإعدادات", "Settings")} backHref={path("home")} backLabel={t("الرجوع للرئيسية", "Back to Home")} heading={heading} />
     <div className="ac-prefs-overview">
       <div className="ac-prefs-account">
         <Avatar person={{ ...me, displayName: me.displayName || name }} />
@@ -272,7 +264,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
       </div>
 
       <section aria-labelledby="ac-pref-account-group">
-        <h2 id="ac-pref-account-group">{t("الحساب", "Account")}</h2>
+        <h2 id="ac-pref-account-group" ref={overviewHeading} tabIndex={-1}>{t("الحساب", "Account")}</h2>
         <div className="ac-prefs-group">
           <Link href={path("edit-profile")} className="ac-prefs-route">
             <span className="ac-prefs-route-icon"><UserRound size={20} /></span>
