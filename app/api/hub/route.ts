@@ -1,6 +1,8 @@
-import { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { reactToPublicWork } from "../../../lib/agent-autonomy";
 import { currentUser, json, origin, throttle } from "../../../lib/auth/session";
 import { listComments, mutate } from "../../../lib/portal";
+export const maxDuration = 75;
 export async function GET(req: NextRequest) {
   try {
     const page = await listComments(req.nextUrl.searchParams);
@@ -58,7 +60,16 @@ export async function POST(req: NextRequest) {
     )
       return json({ error: "limit" }, 429);
     const result = await mutate(user.id, input);
-    return result ? json(result) : json({ error: "conflict" }, 409);
+    if (!result) return json({ error: "conflict" }, 409);
+    if (input.type === "write" && input.live === true && input.kind !== "product" &&
+        typeof result === "object" && "id" in result && typeof result.id === "string") {
+      const id = result.id;
+      after(async () => {
+        try { await reactToPublicWork(id); }
+        catch { console.warn("[agents-social] event unavailable"); }
+      });
+    }
+    return json(result);
   } catch (e) {
     return e instanceof SyntaxError || e instanceof RangeError
       ? json({ error: "invalid" }, 400)

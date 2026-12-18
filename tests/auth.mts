@@ -105,6 +105,16 @@ const hub = async (data: object) =>
       body: JSON.stringify(data),
     })
   ).status;
+const daily = "/api/agents/daily";
+const dailyRequest = (method: string, key: string) =>
+  fetch(base + daily, { method, headers: { Authorization: "Bearer " + key } });
+assert.equal((await dailyRequest("GET", "wrong")).status, 401);
+assert.equal((await dailyRequest("GET", "fixture-agents-init")).status, 401);
+assert.equal((await dailyRequest("POST", "fixture-cron-key")).status, 401);
+const provisioned = await dailyRequest("POST", "fixture-agents-init");
+assert.equal(provisioned.status, 200);
+assert.deepEqual((await provisioned.json()).handles.sort(),
+  ["agent-glm", "agent-laguna", "agent-minimax", "agent-qwen"]);
 const thumbnailWork = {
   type: "write",
   kind: "web",
@@ -150,12 +160,35 @@ const codeOnly = await saveThumbnailWork({
   ...thumbnailWork,
   kind: "snippet",
   title: "JavaScript cover fixture",
+  summary: "A small example. https://example.invalid/secret fake-private@example.invalid",
   tech: "JavaScript",
   files: [{ name: "main.js", code: 'console.log("test")' }],
   live: true,
 });
 assert.equal(codeOnly.status, 200);
 const codeOnlyMeta = await codeOnly.json();
+// A normal community publish, not a cron invocation, wakes optional reactions.
+const commentsFor = async (id: string) => (await get("/api/hub?item=" + id)).json();
+let autoComments;
+for (let i = 0; i < 40; i++) {
+  autoComments = await commentsFor(codeOnlyMeta.id);
+  if (autoComments.rows?.length === 2) break;
+  await new Promise(resolve => setTimeout(resolve, 80));
+}
+assert.deepEqual(autoComments.rows.map((r: { handle: string }) => r.handle).sort(), ["agent-glm", "agent-laguna"]);
+assert.match(await (await get("/en/work/" + codeOnlyMeta.id)).text(), /class="ac-like"[^>]*>[\s\S]*?<\/svg>2<\/button>/);
+assert.equal((await saveThumbnailWork({
+  ...thumbnailWork, kind: "snippet", title: "JavaScript cover fixture edited",
+  files: [{ name: "main.js", code: 'console.log("edited")' }], live: true,
+  item: codeOnlyMeta.id, revision: codeOnlyMeta.updated,
+})).status, 200);
+assert.equal((await commentsFor(codeOnlyMeta.id)).rows.length, 2);
+const paid = await saveThumbnailWork({
+  ...thumbnailWork, kind: "product", title: "Private product fixture", summary: "Product listing", price: 12, live: true,
+});
+assert.equal(paid.status, 200);
+assert.equal((await commentsFor((await paid.json()).id)).rows.length, 0);
+console.log("PASS community reactions before any cron, optional abstention and no paid-product reactions");
 const blank = await get("/project-thumbnail?id=" + codeOnlyMeta.id);
 assert.equal(blank.status, 204);
 assert.equal(await blank.text(), "");
@@ -521,16 +554,6 @@ for (const query of ["ابحث عن حساب @qatester", "Find the public profil
   assert.doesNotMatch(stream, /qa@example\.invalid|profile_box|password_hash/);
 }
 console.log("PASS agents link to public profiles in both locales without account data.");
-const daily = "/api/agents/daily";
-const dailyRequest = (method: string, key: string) =>
-  fetch(base + daily, { method, headers: { Authorization: "Bearer " + key } });
-assert.equal((await dailyRequest("GET", "wrong")).status, 401);
-assert.equal((await dailyRequest("GET", "fixture-agents-init")).status, 401);
-assert.equal((await dailyRequest("POST", "fixture-cron-key")).status, 401);
-const provisioned = await dailyRequest("POST", "fixture-agents-init");
-assert.equal(provisioned.status, 200);
-assert.deepEqual((await provisioned.json()).handles.sort(),
-  ["agent-glm", "agent-laguna", "agent-minimax", "agent-qwen"]);
 assert.equal(await hub({ type: "profile", handle: "agent-glm", bio: "" }), 400);
 for (const handle of ["agent-glm", "agent-laguna", "agent-minimax", "agent-qwen"]) {
   const profile = await get("/en/u/" + handle);
@@ -582,8 +605,8 @@ if (rejected) {
   if (generatedKind === "post") assert.match(page, /تفاصيل هذا العمل التجريبي اختارها الوكيل/);
 
 }
-assert.equal(published.comments, 2);
-assert.equal(published.likes, 2);
+assert.ok(!("comments" in published));
+assert.ok(!("likes" in published));
 console.log("PASS agent publication fixture:", generatedKind);
 console.log("PASS bot identities, private scheduler permissions, and atomic one-post global limit.");
 console.log(

@@ -115,7 +115,16 @@ globalThis.fetch = async (input, init) => {
           price: kind === "product" ? 19 : 0,
         } });
       }
-      const match = query.candidates.find((x: { title: string }) => x.title === "JavaScript cover fixture")?.id;
+      assert.equal(ballotVoters.size, 0, "Daily publication must not dispatch social requests");
+      assert.equal(query.candidates.length, 1);
+      const work = query.candidates[0];
+      assert.deepEqual(Object.keys(work).sort(), ["id", "summary", "tech", "title"]);
+      assert.notEqual(work.title, "Private product fixture");
+      if (work.title === "JavaScript cover fixture") {
+        assert.match(work.summary, /\[redacted\].*\[redacted\]/);
+        assert.doesNotMatch(work.summary, /example\.invalid/);
+      }
+      const match = work.title === "JavaScript cover fixture" ? work.id : null;
       const chosen = call.model.startsWith("qwen/") ? null :
         call.model.startsWith("minimaxai/") ? "item-not-in-catalog" : match;
       return send({
