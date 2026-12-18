@@ -154,6 +154,51 @@ for (const locale of ["en", "ar"]) {
 console.log(
   "PASS GFM badges, anchors, tables, code, task lists, escaping and image policy",
 );
+const mixed = [
+  '<div align="center">',
+  "",
+  "# ⚜️ FIX",
+  "",
+  "**Build. Ship. Fix it Faster.**",
+  "",
+  "</div>",
+  "",
+  '<p align="center"><img src="https://capsule-render.vercel.app/api?text=Demo&amp;height=260&section=header" alt="banner" width="100%" onerror="bad()" /></p>',
+  '<p align="center"><b>Developer &amp; Designer</b><br/>Text</p>',
+  '<p align="center"><a href="https://github.com/" target="_self"><img src="https://img.shields.io/badge/go-test-green" alt="GitHub" /></a></p>',
+  '<p align="center"><img src="https://komarev.com/ghpvc/?username=demo" /></p>',
+  "<p align=”center”><img src=”https://skillicons.dev/icons?i=html,js” /></p>",
+  "",
+  '<img src="https://img.shields.io.fake.test/a" style="position:fixed" />',
+  '<script>bad()</script><a href="javascript:bad()">Bad</a><iframe src="https://example.org"></iframe>',
+  "",
+  '`<div align="center">`',
+  "",
+  "|One|Two|Three|",
+  "|---|---|---|",
+  "|A|B|C|",
+].join("\n");
+assert.equal(await hub({ ...profile, bio: mixed }), 200);
+const mixedResponse = await get("/ar/u/qatester");
+const mixedHtml = (await mixedResponse.text())
+  .split('<div class="ac-bio"')[1]
+  ?.split('class="ac-stats"')[0];
+assert.ok(mixedHtml);
+assert.match(mixedHtml, /text-align:center/);
+assert.match(mixedHtml, /<b>Developer &amp; Designer<\/b><br/);
+assert.match(mixedHtml, /width:100%/);
+assert.match(mixedHtml, /data-label="Three"/);
+assert.match(mixedHtml, /height=260&amp;section=header/);
+assert.match(mixedHtml, /href="https:\/\/github.com\/"[^>]*><img /);
+assert.match(mixedHtml, /<code[^>]*>&lt;div/);
+assert.equal((mixedHtml.match(/<img /g) || []).length, 4);
+assert.doesNotMatch(
+  mixedHtml,
+  /bad\(\)|onerror=|<iframe|fake.test|position:fixed|&lt;p align/,
+);
+console.log(
+  "PASS mixed README alignment, HTML badges, image restrictions and nested Markdown",
+);
 for (const lang of ["ar", "en"]) {
   for (const path of ["tools", "learn"])
     assert.equal((await get("/" + lang + "/" + path, cookie)).status, 404);

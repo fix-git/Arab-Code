@@ -1330,20 +1330,32 @@
 }
 .ac-bio {
   line-height: 1.75;
-  max-width: min(100%, 74ch);
+  max-width: 100%;
+  container-type: inline-size;
   min-width: 0;
   overflow-wrap: anywhere;
   margin-top: 16px;
   color: var(--ink);
   text-align: start;
 }
-.ac-bio :is(p, ol, ul, blockquote, pre, hr, .ac-bio-table, .ac-bio-heading) {
+.ac-bio
+  :is(
+    .ac-bio-p,
+    .ac-bio-group,
+    ol,
+    ul,
+    blockquote,
+    pre,
+    hr,
+    .ac-bio-table,
+    .ac-bio-heading
+  ) {
   margin: 0 0 14px;
 }
 .ac-bio :last-child {
   margin-bottom: 0;
 }
-.ac-bio p {
+.ac-bio .ac-bio-p {
   line-height: inherit;
   color: inherit;
 }
@@ -1452,6 +1464,7 @@
   font-size: inherit;
 }
 .ac-bio-table table {
+  width: 100%;
   border-collapse: collapse;
   min-width: 100%;
   font-size: 0.94em;
@@ -1459,8 +1472,29 @@
 .ac-bio-table :is(td, th) {
   padding: 7px 12px;
   border-inline-end: 1px solid var(--border);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
   text-align: start;
+}
+.ac-bio a:has(img) {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.ac-bio img {
+  max-height: 640px;
+  object-fit: contain;
+}
+.ac-bio summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ac-bio details {
+  margin-bottom: 14px;
+}
+.ac-bio .ac-bio-group:has(> .ac-bio-heading:first-child) {
+  margin-top: 0;
 }
 .ac-bio-table tr > :last-child {
   border-inline-end: 0;
@@ -1471,6 +1505,35 @@
 .ac-bio-table th,
 .ac-bio-table tr:nth-child(even) {
   background: var(--paper);
+}
+@container (max-width: 580px) {
+  .ac-bio-table[data-wide] :is(table, tbody, tfoot, tr, td) {
+    display: block;
+  }
+  .ac-bio-table[data-wide] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ac-bio-table[data-wide] td {
+    border-inline-end: 0;
+    padding: 10px 12px;
+  }
+  .ac-bio-table[data-wide] tbody:first-of-type tr:first-child td:first-child {
+    border-top: 0;
+  }
+  .ac-bio-table[data-wide] td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-weight: 680;
+    margin-bottom: 2px;
+  }
+  .ac-bio-table :is(td, th) {
+    padding: 8px;
+    font-size: 13px;
+  }
 }
 .ac-bio-preview {
   border: 1px solid var(--border);
