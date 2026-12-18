@@ -65,6 +65,15 @@ function boot(app: string) {
         "body{overflow-wrap:anywhere}*{-webkit-tap-highlight-color:transparent}\n" +
         css.replace(/<\/style/gi, "<\\/style");
       doc.head.prepend(style);
+      // Enforce the same limits inside the srcdoc document itself instead of
+      // relying on every browser inheriting the runner document's CSP.
+      const policy = doc.createElement("meta");
+      policy.setAttribute("http-equiv", "Content-Security-Policy");
+      policy.setAttribute(
+        "content",
+        "default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'; object-src 'none'; worker-src 'none'",
+      );
+      doc.head.prepend(policy);
       const frame = document.createElement("iframe");
       frame.title = "Project";
       frame.sandbox.add("allow-scripts");

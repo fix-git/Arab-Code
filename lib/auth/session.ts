@@ -1,6 +1,7 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { isIP } from "node:net";
 import { digest, index, open, random } from "./crypto";
 import { gatewayAddress } from "../gateway";
 import { store } from "./store";
@@ -26,9 +27,15 @@ export async function throttle(
   max: number,
   identifier?: string,
 ) {
+  // x-vercel-forwarded-for is only trustworthy when Vercel terminates the
+  // request. Anywhere else a client can spoof it to rotate limit buckets, so
+  // fall back to the shared "unknown" bucket instead of trusting the header.
+  const forwarded = process.env.VERCEL
+    ? req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
+    : undefined;
   const ip =
     gatewayAddress(req) ||
-    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    (forwarded && isIP(forwarded) ? forwarded : undefined) ||
     "unknown";
   const key = identifier ? "user:" + identifier : "ip:" + ip;
   const result = await store<{ hits: number }>({

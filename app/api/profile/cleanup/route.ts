@@ -1,9 +1,16 @@
+import { timingSafeEqual } from "node:crypto";
 import { json } from "../../../../lib/auth/session";
 import { drainImages } from "../../../../lib/profile-images";
 export const maxDuration = 60;
 export async function GET(req: Request) {
   const key = process.env.CRON_SECRET;
-  if (!key || req.headers.get("authorization") !== "Bearer " + key)
+  const actual = Buffer.from(req.headers.get("authorization") ?? "");
+  const expected = Buffer.from("Bearer " + (key ?? ""));
+  if (
+    !key ||
+    actual.length !== expected.length ||
+    !timingSafeEqual(actual, expected)
+  )
     return json({}, 401);
   try {
     const pending = await drainImages();

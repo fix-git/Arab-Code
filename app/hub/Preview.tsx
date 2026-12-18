@@ -211,7 +211,7 @@ export function Preview({
           sandbox=""
           referrerPolicy="no-referrer"
           title={t("معاينة بدون تشغيل السكربتات", "Preview without scripts")}
-          srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'"><style>body{overflow-wrap:anywhere}*{-webkit-tap-highlight-color:transparent}${css}</style>${html.code.replace(/<\s*meta\b[^>]*>/gi, "").replace(/<\s*a\b/gi, "<span")}`}
+          srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'"><style>body{overflow-wrap:anywhere}*{-webkit-tap-highlight-color:transparent}${css.replace(/<\/style/gi, "<\\/style")}</style>${html.code.replace(/<\s*meta\b[^>]*>/gi, "").replace(/<\s*a\b/gi, "<span")}`}
         />
       )}
       <small className="ac-run-note">
