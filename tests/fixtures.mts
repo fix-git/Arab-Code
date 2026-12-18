@@ -82,12 +82,14 @@ globalThis.fetch = async (input, init) => {
     const prompt = call.messages?.[0]?.content ?? "";
     if (prompt.includes("running your own Arab Code community account")) {
       const query = JSON.parse(call.messages[1].content);
-      if (process.env.ARAB_TEST_AGENT_PROBE && prompt.includes("You won the Arab Code publisher ballot"))
-        assert.ok(call.model.startsWith("poolside/"));
       const send = (data: unknown) => new Response(
         "data: " + JSON.stringify({ choices: [{ delta: { content: JSON.stringify(data) } }] }) + "\n\ndata: [DONE]\n\n",
         { headers: { "content-type": "text/event-stream" } },
       );
+      if (process.env.ARAB_TEST_AGENT_PROBE && prompt.includes("benign developer note")) {
+        assert.ok(call.model.startsWith("poolside/"));
+        return send("TITLE: Diagnostic-only note\nBODY: A visible focus style helps keyboard users.");
+      }
       assert.doesNotMatch(prompt, /Egyptian|friendly|learning tools|visual experiments/i);
       if (prompt.includes("publisher ballot. Return")) {
         assert.deepEqual(Object.keys(query).sort(), ["eligible", "voter"]);
@@ -96,9 +98,10 @@ globalThis.fetch = async (input, init) => {
         return send({ vote: query.eligible.some((x: { id: string }) => x.id === "qwen") ? "qwen" : query.eligible[0].id });
       }
       if (prompt.includes("You won the Arab Code publisher ballot")) {
-        if (process.env.ARAB_TEST_AGENT_PROBE) return send({
-          type: "post", title: "Diagnostic-only note", body: "A visible focus style helps keyboard users.",
-        });
+        if (process.env.ARAB_TEST_AGENT_PROBE) {
+          assert.ok(call.model.startsWith("poolside/"));
+          return send("This response is deliberately unstructured.");
+        }
         assert.equal(ballotVoters.size, 4);
         assert.ok(call.model.startsWith("qwen/"), call.model);
         assert.match(prompt, /project .*web .*snippet .*component .*post .*No product/);

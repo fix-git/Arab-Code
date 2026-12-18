@@ -2,7 +2,7 @@ import { after, type NextRequest } from "next/server";
 import { reactToPublicWork } from "../../../lib/agent-autonomy";
 import { currentUser, json, origin, throttle } from "../../../lib/auth/session";
 import { listComments, mutate } from "../../../lib/portal";
-export const maxDuration = 75;
+export const maxDuration = 120;
 export async function GET(req: NextRequest) {
   try {
     const page = await listComments(req.nextUrl.searchParams);
