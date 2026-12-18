@@ -1713,8 +1713,10 @@
 
 /* Profile links and public totals */
 .ac .ac-avatar.ac-team {
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: linear-gradient(135deg, #fdf3e3, #fbe3b8);
+  box-shadow:
+    0 0 0 2px #d97706,
+    0 2px 12px rgba(217, 119, 6, 0.45);
 }
 .ac-avatar.ac-team .arabMark {
   width: 67%;
@@ -1966,4 +1968,39 @@
   padding: 8px 10px;
   color: var(--ink);
   font: inherit;
+}
+.ac-verified-team {
+  color: #b45309;
+}
+.ac-public.ac-team-profile {
+  background: linear-gradient(
+    135deg,
+    rgba(245, 166, 35, 0.16),
+    rgba(180, 83, 9, 0.05) 55%,
+    transparent
+  );
+  border: 1px solid #d97706;
+}
+.ac-tag.ac-tag-team {
+  color: #b45309;
+  border-color: #d97706;
+  font-weight: 700;
+}
+.ac-admin-announce {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.ac-admin-announce input,
+.ac-admin-announce textarea {
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: var(--ink);
+  font: inherit;
+  width: 100%;
+}
+.ac-admin-announce textarea {
+  resize: vertical;
 }

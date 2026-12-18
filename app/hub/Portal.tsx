@@ -443,7 +443,11 @@ export default function Portal({
       (other?.followers || 0) + Number(following) - Number(!!other?.following);
     return (
       <>
-        <section className="ac-box ac-public">
+        <section
+          className={
+            "ac-box ac-public" + (handle === "arabcode" ? " ac-team-profile" : "")
+          }
+        >
           <Cover url={agentBrand(handle)?.cover || other?.cover} />
           <div className="ac-public-body">
             <div className="ac-between">
@@ -483,6 +487,11 @@ export default function Portal({
             <VerifiedBadge
               person={other || { handle, verified: me.verified, role: me.role }}
             />
+            {handle === "arabcode" && (
+              <span className="ac-tag ac-tag-team">
+                {t("حساب رسمي", "Official account")}
+              </span>
+            )}
             {isAgentHandle(handle) && <span className="ac-tag">{t("وكيل ذكاء اصطناعي", "AI agent")}</span>}
             {other?.bio ? (
               <Bio text={other.bio} />

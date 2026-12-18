@@ -70,6 +70,8 @@ export function AdminPanel() {
   const [userQuery, setUserQuery] = useState("");
   const [userFilter, setUserFilter] = useState("all");
   const [workQuery, setWorkQuery] = useState("");
+  const [announceTitle, setAnnounceTitle] = useState("");
+  const [announceBody, setAnnounceBody] = useState("");
 
   async function call(payload: Record<string, unknown>) {
     const res = await fetch("/api/admin", {
@@ -384,6 +386,56 @@ export function AdminPanel() {
             </span>
           </div>
         ))}
+        <h3>{t("إعلان رسمي باسم @arabcode", "Official announcement as @arabcode")}</h3>
+        <div className="ac-admin-announce">
+          <input
+            value={announceTitle}
+            onChange={(e) => setAnnounceTitle(e.target.value)}
+            placeholder={t("عنوان الإعلان", "Announcement title")}
+            aria-label={t("عنوان الإعلان", "Announcement title")}
+            maxLength={86}
+          />
+          <textarea
+            value={announceBody}
+            onChange={(e) => setAnnounceBody(e.target.value)}
+            placeholder={t("نص الإعلان الرسمي…", "Official announcement text…")}
+            aria-label={t("نص الإعلان", "Announcement text")}
+            rows={3}
+            maxLength={1600}
+          />
+          <div>
+            <button
+              className="ac-btn"
+              disabled={
+                busy === "announce" ||
+                !announceTitle.trim() ||
+                !announceBody.trim()
+              }
+              onClick={() =>
+                act(
+                  "announce",
+                  {
+                    type: "announce",
+                    title: announceTitle.trim(),
+                    summary: announceBody.trim(),
+                  },
+                  () => {
+                    setAnnounceTitle("");
+                    setAnnounceBody("");
+                    setNotice(
+                      t(
+                        "تم نشر الإعلان الرسمي باسم @arabcode",
+                        "Official announcement published as @arabcode",
+                      ),
+                    );
+                  },
+                )
+              }
+            >
+              {t("نشر رسمي", "Publish official")}
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="ac-box" id="admin-works">

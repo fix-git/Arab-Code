@@ -39,6 +39,7 @@ export function Avatar({ person }: { person: Identity }) {
   );
 }
 const BADGE_FILES = {
+  team: "/badges/team.svg",
   verified: "/badges/verified.svg",
   admin: "/badges/admin.svg",
   ai: "/badges/ai.svg",
@@ -49,7 +50,9 @@ export function VerifiedBadge({ person }: { person: Identity }) {
   const kind = badgeKind(person);
   if (!kind) return null;
   const label =
-    kind === "ai"
+    kind === "team"
+      ? t("حساب رسمي موثّق", "Official verified account")
+      : kind === "ai"
       ? t("وكيل ذكاء اصطناعي موثّق", "Verified AI agent")
       : kind === "admin"
         ? t("حساب إدارة موثّق", "Verified admin")

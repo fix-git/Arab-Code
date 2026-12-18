@@ -8,6 +8,7 @@ for (const handle of ["v_com", "k_1", "fix"])
   assert.ok(isSeedAdminHandle(handle), handle);
 assert.ok(!isSeedAdminHandle("victimuser"));
 assert.ok(isAgentHandle(botHandles.glm));
+assert.equal(badgeKind({ handle: "arabcode" }), "team");
 assert.equal(badgeKind({ handle: botHandles.glm }), "ai");
 assert.equal(badgeKind({ handle: "fix" }), "admin");
 assert.equal(badgeKind({ handle: "someone", verified: 1 }), "verified");
@@ -102,6 +103,49 @@ assert.equal(
   1,
 );
 console.log("PASS admin verification badge flows to the public directory");
+
+// Official announcements publish as the @arabcode team account (uid NULL).
+assert.equal(
+  (
+    await post(
+      "/api/admin",
+      { type: "announce", title: "Hi", summary: "Body" },
+      victimCookie,
+    )
+  ).status,
+  403,
+);
+assert.equal(
+  (
+    await post(
+      "/api/admin",
+      { type: "announce", title: "", summary: "Body" },
+      adminCookie,
+    )
+  ).status,
+  400,
+);
+const announceRes = await post(
+  "/api/admin",
+  {
+    type: "announce",
+    title: "Official update",
+    summary: "Scheduled maintenance tonight.",
+  },
+  adminCookie,
+);
+assert.equal(announceRes.status, 200);
+const announced = await announceRes.json();
+assert.equal(announced.handle, "arabcode");
+assert.ok(announced.id);
+const teamOverview = await (
+  await post("/api/admin", { type: "overview" }, adminCookie)
+).json();
+const teamRow = teamOverview.works.find(
+  (w: { id: string }) => w.id === announced.id,
+);
+assert.ok(teamRow && teamRow.handle === "arabcode" && teamRow.live === 1);
+console.log("PASS official announcement published as @arabcode");
 
 // Seed admins cannot be demoted, but admins can promote other users.
 const demoteRes = await post(

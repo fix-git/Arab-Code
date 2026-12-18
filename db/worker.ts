@@ -443,7 +443,8 @@ export type Command =
         | { type: "setRole"; handle: string; admin: boolean }
         | { type: "setLive"; item: string; live: boolean }
         | { type: "deleteWork"; item: string }
-        | { type: "deleteComment"; key: string };
+        | { type: "deleteComment"; key: string }
+        | { type: "announce"; title: string; summary: string };
     };
 
 const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -929,6 +930,19 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         ).first();
       if (a.type === "deleteWork")
         return sql("DELETE FROM works WHERE id=? RETURNING id", a.item).first();
+      if (a.type === "announce") {
+        const id = crypto.randomUUID();
+        await sql(
+          "INSERT INTO works(id,uid,kind,title,summary,tech,source,price,live,updated) VALUES(?,NULL,'post',?,?,?,?,0,1,?)",
+          id,
+          a.title,
+          a.summary,
+          "Arab Code",
+          '[{"name":"post.txt","code":""}]',
+          Date.now(),
+        ).run();
+        return { id, handle: "arabcode", title: a.title, kind: "post", live: 1 };
+      }
       return sql(
         "DELETE FROM interactions WHERE id=? AND kind='comment' RETURNING id",
         a.key,

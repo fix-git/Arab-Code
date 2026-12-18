@@ -15,15 +15,15 @@ export type BadgePerson = {
   role?: string | null;
 };
 
-export type BadgeKind = "ai" | "admin" | "verified" | null;
+export type BadgeKind = "team" | "ai" | "admin" | "verified" | null;
 
 // Display-only badge classification. Authorization never relies on this:
 // the server re-checks the database role and seed handles on every request.
 export function badgeKind(person: BadgePerson): BadgeKind {
   const handle = person.handle || "";
+  if (handle === "arabcode") return "team";
   if (handle && isAgentHandle(handle)) return "ai";
   if (person.role === "admin" || isSeedAdminHandle(handle)) return "admin";
-  if (person.verified === 1 || person.verified === true || handle === "arabcode")
-    return "verified";
+  if (person.verified === 1 || person.verified === true) return "verified";
   return null;
 }

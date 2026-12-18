@@ -32,6 +32,19 @@ function parseAction(data: Record<string, unknown>): AdminAction | null {
       return keyPattern.test(item) ? { type: "deleteWork", item } : null;
     case "deleteComment":
       return keyPattern.test(key) ? { type: "deleteComment", key } : null;
+    case "announce": {
+      const title = typeof data.title === "string" ? data.title.trim() : "";
+      const summary =
+        typeof data.summary === "string" ? data.summary.trim() : "";
+      return title &&
+        summary &&
+        title.length <= 86 &&
+        summary.length <= 1600 &&
+        !title.includes("\0") &&
+        !summary.includes("\0")
+        ? { type: "announce", title, summary }
+        : null;
+    }
     default:
       return null;
   }
