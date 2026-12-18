@@ -72,17 +72,19 @@ assert.equal(overviewRes.status, 200);
 const overview = await overviewRes.json();
 assert.ok(overview.counts.users >= 2);
 assert.ok(overview.users.some((u: { handle: string }) => u.handle === "victim"));
-// Demo developer seeds are present, two verified and two awaiting review.
-for (const handle of ["nour-dev", "omar-khaled", "sara-mahmoud", "youssef-dev"])
-  assert.ok(
-    overview.users.some((u: { handle: string }) => u.handle === handle),
-    handle,
-  );
-const demoOf = (h: string) =>
-  overview.users.find((u: { handle: string }) => u.handle === h);
-assert.equal(demoOf("nour-dev").verified, 1);
-assert.equal(demoOf("sara-mahmoud").verified, 0);
-assert.equal(typeof demoOf("victim").followers, "number");
+// No demo or fake accounts are seeded on the platform.
+assert.ok(
+  !overview.users.some((u: { handle: string }) =>
+    ["nour-dev", "omar-khaled", "sara-mahmoud", "youssef-dev"].includes(
+      u.handle || "",
+    ),
+  ),
+);
+assert.equal(
+  typeof overview.users.find((u: { handle: string }) => u.handle === "victim")
+    ?.followers,
+  "number",
+);
 console.log("PASS admin console hidden from non-admins, overview for admins");
 
 // Verification grants the public badge through the directory.
