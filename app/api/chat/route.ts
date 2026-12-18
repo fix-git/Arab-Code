@@ -10,6 +10,7 @@ import { models, type StreamEvent, type Line } from "../../../lib/models";
 import { readCompletion } from "../../../lib/stream";
 import {
   agentTurn,
+  requestedSearch,
   completion,
   connection,
   budget,
@@ -104,8 +105,23 @@ export async function POST(req: NextRequest) {
           // Return headers immediately and keep the connection open during queueing.
           send({ phase: "waiting" });
           const ping = setInterval(() => send({ phase: "waiting" }), 15000);
+          async function lookup(query: string): Promise<Result[]> {
+            signal.throwIfAborted();
+            send({ phase: "search" });
+            const results = await publicCatalog(query);
+            signal.throwIfAborted();
+            send({
+              phase: "sources",
+              sources: results.map(({ title, path }) => ({ title, path })),
+            });
+
+            return results;
+          }
           async function run() {
-            let results: Result[] | undefined;
+            const direct = requestedSearch(lines[lines.length - 1].content);
+            let results: Result[] | undefined = direct
+              ? await lookup(direct)
+              : undefined;
             for (let round = 0; round < 2; round++) {
               const upstream = await fetch(url, {
                 method: "POST",
@@ -126,7 +142,7 @@ export async function POST(req: NextRequest) {
               }
               const events = agentTurn(
                 readCompletion(upstream.body),
-                round === 0,
+                results === undefined,
               );
               let query: string | undefined;
               try {
@@ -142,14 +158,7 @@ export async function POST(req: NextRequest) {
                 await events.return(undefined);
               }
               if (!query) return;
-              signal.throwIfAborted();
-              send({ phase: "search" });
-              results = await publicCatalog(query);
-              signal.throwIfAborted();
-              send({
-                phase: "sources",
-                sources: results.map(({ title, path }) => ({ title, path })),
-              });
+              results = await lookup(query);
             }
           }
           void run()

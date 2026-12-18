@@ -12,6 +12,7 @@ import type { Reference } from "../../lib/models";
 import { usePreferences } from "../Preferences";
 
 type Props = {
+  model: string;
   phase: string;
   mode: string;
   duration?: number;
@@ -19,6 +20,9 @@ type Props = {
   searching?: boolean;
   sources?: Reference[];
   clock: number;
+  contextPairs?: number;
+  question: string;
+  answer: string;
 };
 function duration(ms: number, en: boolean) {
   const s = Math.max(1, Math.floor(ms / 1000));
@@ -27,12 +31,16 @@ function duration(ms: number, en: boolean) {
     : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 export function Activity({
+  model,
   phase,
   mode,
   summary,
   searching,
   sources,
   clock,
+  contextPairs,
+  question,
+  answer,
   duration: elapsed,
 }: Props) {
   const { t, en, lang } = usePreferences(false);
@@ -42,15 +50,29 @@ export function Activity({
   const thinking = phase === "thinking";
   const details = Boolean(elapsed || summary || sources);
   if (!active && !details) return null;
+  const fenced = question.includes("\x60\x60\x60");
+  const languages =
+    phase === "done"
+      ? [
+          ...new Set(
+            Array.from(
+              answer.matchAll(/(?:^|\n)\x60\x60\x60([\w#+.-]{1,20})\s*\n/g),
+              (m) => m[1],
+            ),
+          ),
+        ].slice(0, 4)
+      : [];
   const title = searching
     ? t("بيدوّر في الأعمال المنشورة", "Searching public works")
-    : active
-      ? thinking
-        ? t("بيفكّر", "Thinking")
-        : t("في انتظار الرد", "Waiting for a response")
-      : elapsed
-        ? t("فكّر لمدة", "Thought for")
-        : t("خطوات التنفيذ", "Activity");
+    : active && summary
+      ? t("ملخّص الحل", "Approach")
+      : active
+        ? thinking
+          ? t("بيفكّر", "Thinking")
+          : t("في انتظار الرد", "Waiting for a response")
+        : elapsed
+          ? t("فكّر لمدة", "Thought for")
+          : t("خطوات التنفيذ", "Activity");
   return (
     <>
       <div className={"agent-trace" + (active ? " live" : "")}>
@@ -79,6 +101,26 @@ export function Activity({
         </button>
         {open && (
           <div className="agent-path">
+            {!!contextPairs && (
+              <div className="agent-step">
+                <Check />
+                <span>
+                  {t("الرسائل السابقة المرفقة", "Prior messages included")} ·{" "}
+                  {contextPairs * 2}
+                </span>
+              </div>
+            )}
+            {fenced && (
+              <div className="agent-step">
+                <Check />
+                <span>
+                  {t(
+                    "تم إرفاق الكود مع الطلب",
+                    "Included the code in the request",
+                  )}
+                </span>
+              </div>
+            )}
             {sources && (
               <div className="agent-step">
                 <Search />
@@ -121,11 +163,24 @@ export function Activity({
                 <span>{mode}</span>
               </div>
             )}
+            {!!languages.length && (
+              <div className="agent-step">
+                <Check />
+                <span>
+                  {t("الكود المقترح", "Suggested code")} ·{" "}
+                  <bdi>{languages.join(" · ")}</bdi>
+                </span>
+              </div>
+            )}
             {active && clock >= 15000 && !thinking && (
               <small>
                 {t(
-                  "تقدر توقف الطلب وتجرّب وكيل تاني.",
-                  "You can stop and retry with another agent.",
+                  model === "glm"
+                    ? "مهلة GLM خمس دقايق. تقدر توقف الطلب وتجرّب وكيل تاني."
+                    : "تقدر توقف الطلب وتجرّب وكيل تاني.",
+                  model === "glm"
+                    ? "GLM can take up to 5 minutes. You can stop and retry with another agent."
+                    : "You can stop and retry with another agent.",
                 )}
               </small>
             )}

@@ -48,9 +48,10 @@ export const Answer = memo(function Answer({
   complete: boolean;
   en: boolean;
 }) {
+  const blocks = value.split("\x60\x60\x60");
   return (
     <div className="talk-answer">
-      {value.split("\x60\x60\x60").map((block, i) => {
+      {blocks.map((block, i) => {
         if (i % 2) {
           const n = block.indexOf("\n");
           const lang =
@@ -70,7 +71,9 @@ export const Answer = memo(function Answer({
               <pre>
                 <code>{code}</code>
               </pre>
-              {complete && <Draft code={code} language={lang} />}
+              {complete && i < blocks.length - 1 && (
+                <Draft code={code} language={lang} />
+              )}
             </div>
           );
         }

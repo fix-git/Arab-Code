@@ -45,6 +45,7 @@ type Reply = {
     "waiting" | "thinking" | "answer" | "done" | "error" | "stopped" | "length";
   duration?: number;
   summary?: string;
+  contextPairs?: number;
   searching?: boolean;
   sources?: Reference[];
   error?: number;
@@ -282,7 +283,9 @@ export default function Chat({ storageKey }: { storageKey: string }) {
     if (!text || text.length > MAX || controller.current || !loaded) return;
     const session = active || crypto.randomUUID();
     const previous = repeat ? current?.turns.slice(0, -1) : current?.turns;
+    const messages = pack({ id: session, turns: previous || [] }, text);
     const reply: Reply = {
+      contextPairs: (messages.length - 1) / 2,
       question: text,
       id: crypto.randomUUID(),
       model: model.id,
@@ -322,7 +325,7 @@ export default function Chat({ storageKey }: { storageKey: string }) {
         body: JSON.stringify({
           model: model.id,
           mode,
-          messages: pack({ id: session, turns: previous || [] }, text),
+          messages,
         }),
       });
       if (!res.ok || !res.body) {
@@ -579,7 +582,7 @@ export default function Chat({ storageKey }: { storageKey: string }) {
                       <Activity
                         {...turn}
                         mode={labels[turn.mode]}
-                        clock={clock}
+                        clock={i === current.turns.length - 1 ? clock : 0}
                       />
                       {!!turn.answer && (
                         <Answer

@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { completion, routes, budget, agentTurn } from "../lib/agents.ts";
+import {
+  completion,
+  routes,
+  budget,
+  agentTurn,
+  requestedSearch,
+} from "../lib/agents.ts";
 import { models } from "../lib/models.ts";
 import { readCompletion } from "../lib/stream.ts";
 const test = [{ role: "user", content: "Hi" }] as const;
@@ -77,3 +83,35 @@ assert.equal(
 );
 assert.equal(shown.at(-1)?.phase, "done");
 console.log("PASS agent loop, summary framing, timeouts and model modes");
+assert.equal(
+  requestedSearch(
+    "ابحث في أعمال Arab code المنشورة عن مشاريع ويب وورّيني الأنسب للمبتدئين.",
+  ),
+  "مشاريع ويب",
+);
+assert.equal(
+  requestedSearch(
+    "Search the public Arab code catalog for web projects suitable for beginners.",
+  ),
+  "web projects",
+);
+assert.equal(requestedSearch("explain this function"), undefined);
+const progressive = await Array.fromAsync(
+  agentTurn(
+    output(
+      "<summary>Use the project index to find a relevant example.</summary>Done.",
+    ),
+    true,
+  ),
+);
+const parts = progressive.filter((e) => e.phase === "summary");
+assert.ok(parts.length > 1);
+assert.ok(parts.every((e) => !e.text!.includes("<")));
+assert.equal(
+  parts.at(-1)?.text,
+  "Use the project index to find a relevant example.",
+);
+const empty = await Array.fromAsync(
+  agentTurn(output("<summary>Preview only</summary>"), true),
+);
+assert.equal(empty.at(-1)?.phase, "error");
