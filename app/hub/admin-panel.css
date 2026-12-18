@@ -70,3 +70,101 @@
   .ac-admin-control { grid-template-columns: minmax(0, 1fr); }
   .ac-admin-control > button { justify-self: start; }
 }
+.ac-admin-nav,
+.ac-admin-actions,
+.ac-admin-audience {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ac-admin-nav {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.ac .ac-admin-nav button {
+  min-height: 44px;
+  flex: 1 0 auto;
+}
+.ac-admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 12px;
+}
+.ac-admin-metric {
+  display: grid;
+  gap: 6px;
+}
+.ac-admin-metric span {
+  color: var(--sub);
+  font-size: 14px;
+}
+.ac-admin-metric strong {
+  font-size: clamp(24px, 3vw, 36px);
+  line-height: 1;
+}
+.ac-admin-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.ac .ac-admin-field :is(input, select) {
+  min-height: 44px;
+  width: 100%;
+}
+.ac .ac-admin-field textarea {
+  width: 100%;
+  min-height: 72px;
+}
+.ac-admin-expand {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 8px;
+}
+.ac-admin-expand summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 7px;
+}
+.ac-admin-expand summary small {
+  margin-inline-start: 7px;
+}
+.ac-admin-expand > div { padding-block-start: 8px; }
+.ac .ac-admin-confirm {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+}
+.ac .ac-admin-confirm input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-block-start: 3px;
+}
+.ac .ac-admin-account-top > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ac-admin-mail-preview {
+  border-color: var(--accent);
+  scroll-margin-block: 88px;
+}
+.ac-admin-mail-text,
+.ac-private-notice p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ac-private-notice {
+  padding-block: 10px;
+  border-block-start: 1px solid var(--border);
+}
+.ac-private-notice time {
+  font-size: .875em;
+  color: var(--sub);
+}
+@media (max-width: 430px) {
+  .ac .ac-admin-nav button { padding-inline: 9px; }
+  .ac-admin-nav svg { display: none; }
+  .ac .ac-admin-pill { padding-inline: 7px; }
+}

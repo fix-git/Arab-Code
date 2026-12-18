@@ -1,3 +1,4 @@
+import { moderationId, parseModeration, views, type ModerationView, type ModerationPatch } from "../lib/safety-moderation.ts";
 import { photoId, photoIdPattern, photoPath } from "../lib/profile-photo-path.ts";
 import { legacyPhotoPattern } from "../lib/profile-photo-path.ts";
 import { defaultMemberSettings, parseMemberSettingsPatch, type MemberSettings, type CommentPolicy, type FollowingVisibility } from "../lib/member-settings.ts";
@@ -70,11 +71,12 @@ const ownerSql = (u: string, session?: string) => `(${u}.email_verified=1 AND (
     WHERE proof.uid=${u}.id AND proof.owner_key=(SELECT owner_key FROM config)
     ${session ? "AND proof.token_hash=" + session : ""}))
 ))`;
+const notBanned = (id:string) => `NOT EXISTS(SELECT 1 FROM account_bans b WHERE b.uid=${id} AND (b.until_ms=0 OR b.until_ms>unixepoch()*1000))`;
 const actorSql = `SELECT u.id,
   CASE WHEN ${ownerSql("u", "s.token_hash")} THEN 'owner' ELSE m.role END role
   FROM sessions s JOIN users u ON u.id=s.user_id CROSS JOIN config
   LEFT JOIN moderation_access m ON m.uid=u.id
-  WHERE s.token_hash=config.hash AND s.expires_at>unixepoch()
+  WHERE s.token_hash=config.hash AND s.expires_at>unixepoch() AND ${notBanned("u.id")}
     AND (${ownerSql("u", "s.token_hash")} OR (m.role='moderator' AND u.email_verified=1))`;
 const badgeSql = (uid: string) => `COALESCE((SELECT verification FROM moderation_access WHERE uid=${uid}),'none')`;
 
@@ -119,7 +121,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
        EXISTS(SELECT 1 FROM interactions WHERE target=w.id AND uid=? AND kind='like') liked,
        EXISTS(SELECT 1 FROM interactions WHERE target=w.id AND uid=? AND kind='save') saved
      FROM pool JOIN works w ON pool.id=w.id LEFT JOIN creators c ON c.uid=w.uid
-     WHERE w.live=1 OR w.uid=? ORDER BY w.updated DESC, w.rowid`,
+     WHERE (w.live=1 OR w.uid=?) AND NOT EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=w.id AND r.state='deleted') ORDER BY w.updated DESC, w.rowid`,
         uid,
         uid,
         item,
@@ -168,7 +170,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         uid,
       ),
       sql(
-        "SELECT source FROM works WHERE id=? AND (uid=? OR (live=1 AND price=0))",
+        "SELECT source FROM works WHERE id=? AND (uid=? OR (live=1 AND price=0)) AND NOT EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=works.id AND r.state IN ('hidden','deleted'))",
         item,
         uid,
       ),
@@ -202,6 +204,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
     };
   }
   if (!uid) throw new Error("Session required");
+  if (!(await sql(`SELECT 1 AS ok WHERE ${notBanned("?")}`,uid).first())) return { banned: true };
   if (a.type !== "mark" || alias) await setup.run();
   switch (a.type) {
     case "profile":
@@ -227,27 +230,21 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         a.live,
         now,
       ];
-      if (!a.revision)
-        return sql(
-          `INSERT OR IGNORE INTO works(title,summary,kind,tech,price,source,live,updated,id,uid)
-     SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM works WHERE uid=?)<100 RETURNING id,updated`,
-          ...fields,
-          a.item,
-          uid,
-          uid,
-        ).first();
-      return sql(
-        `UPDATE works SET title=?,summary=?,kind=?,tech=?,price=?,source=?,live=?,updated=?
-    WHERE id=? AND uid=? AND updated=? RETURNING id,updated`,
-        ...fields,
-        a.item,
-        uid,
-        a.revision,
-      ).first();
+      const saved = !a.revision
+        ? await sql(`INSERT OR IGNORE INTO works(title,summary,kind,tech,price,source,live,updated,id,uid)
+          SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM works WHERE uid=?)<100 AND ${notBanned("?")} RETURNING id,updated`,
+          ...fields,a.item,uid,uid,uid).first()
+        : await sql(`UPDATE works SET title=?,summary=?,kind=?,tech=?,price=?,source=?,live=?,updated=?
+          WHERE id=? AND uid=? AND updated=? AND ${notBanned("works.uid")}
+            AND NOT EXISTS(SELECT 1 FROM work_reviews WHERE item=works.id AND (state IN ('hidden','deleted') OR (state='pending' AND ?=0)))
+          RETURNING id,updated`, ...fields,a.item,uid,a.revision,a.live).first();
+      if (!saved) return null;
+      const review=await sql("SELECT state FROM work_reviews WHERE item=?",a.item).first();
+      return review?.state==="pending" ? {...saved,pending:true} : saved;
     }
     case "delete":
       return sql(
-        "DELETE FROM works WHERE id=? AND uid=? RETURNING id",
+        "DELETE FROM works WHERE id=? AND uid=? AND NOT EXISTS(SELECT 1 FROM work_reviews WHERE item=works.id AND state IN ('hidden','deleted')) RETURNING id",
         a.item,
         uid,
       ).first();
@@ -305,31 +302,15 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         ).first();
         if (eligible && !eligible.allowed) return { commentRestricted: true };
       }
-      if (a.kind === "comment" && a.parent && a.on) {
-        // Both statements commit together. Never turn a missing parent into a root.
-        const [created] = (await db.batch([
-          sql(
-            `INSERT INTO interactions(id,uid,target,kind,message,stamp)
-            SELECT ?,?,w.id,'comment',?,? FROM works w JOIN interactions i ON i.target=w.id
-            WHERE w.id=? AND w.live=1 AND i.kind='comment' AND i.id=? AND ${commentAllowedSql}
-            RETURNING id,stamp`,
-            a.key,
-            uid,
-            a.message,
-            now,
-            a.item,
-            a.parent,
-            uid, uid,
-          ),
-          sql(
-            "INSERT INTO comment_links(child,parent) SELECT id,? FROM interactions WHERE id=? AND target=? AND uid=? AND kind='comment'",
-            a.parent,
-            a.key,
-            a.item,
-            uid,
-          ),
-        ])) as { results: unknown[] }[];
-        return created.results[0] ?? null;
+      if (comment) {
+        const result = await sql(`INSERT INTO comment_reviews(id,uid,item,parent,message,created,state)
+          SELECT ?,?,w.id,?,?,?,CASE WHEN (SELECT premoderation FROM safety_config WHERE singleton=1)=1 THEN 'pending' ELSE 'approved' END
+          FROM works w WHERE w.id=? AND w.live=1 AND ${commentAllowedSql} AND ${notBanned("?")}
+          AND (?='' OR EXISTS(SELECT 1 FROM interactions i WHERE i.id=? AND i.target=w.id AND i.kind='comment'))
+          RETURNING id,created stamp,CASE WHEN state='pending' THEN true END pending`,
+          a.key,uid,a.parent||"",a.message,now,a.item,uid,uid,uid,a.parent||"",a.parent||"").first();
+        if (!result) return null;
+        return result.pending ? {id:result.id,stamp:result.stamp,pending:true} : {id:result.id,stamp:result.stamp};
       }
       if (a.on) {
         const created = await sql(
@@ -405,9 +386,14 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | {op:"adminMailRecipients"; hash:string; ownerKey:string; scope:"all"|"selected"; handles:string[]}
   | { op: "adminAccess" | "adminSearch" | "adminUpdate"; hash: string; ownerKey: string; term?: string;
       handle?: string; patch?: {role: "moderator"|"member"} | {verification: "none"|"standard"|"pro"} }
   | { op: "followList"; hash: string; handle: string; kind: "followers" | "following"; term: string; after: string; limit: number }
+  | {op:"moderationRead";hash:string;ownerKey:string;view:ModerationView;term:string}
+  | {op:"moderationWrite";hash:string;ownerKey:string;patch:ModerationPatch}
+  | {op:"moderationNotices";hash:string}
+  | {op:"safetyReport";source:"agent";item:string;comment?:string;reason:string}
   | { op: "memberSettings"; hash: string; patch?: Partial<MemberSettings> }
   | {
       op: "media";
@@ -466,6 +452,22 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "adminMailRecipients": {
+      const {hash,ownerKey,scope,handles}=cmd;
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(ownerKey) || !/^[a-zA-Z0-9_-]{43}$/.test(hash) ||
+          (scope!=="all" && scope!=="selected") || !Array.isArray(handles) || handles.length>100 ||
+          handles.some(h=>typeof h!=="string" || !/^[a-z][a-z0-9_-]{2,23}$/.test(h))) return null;
+      const cte = `WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql})`;
+      const checked=await sql(`${cte} SELECT role FROM actor WHERE role='owner'`,ownerKey,hash).first();
+      if (!checked) return null;
+      const {results}=await sql(`${cte}
+        SELECT u.id,u.provider,u.profile_box,u.email_verified,c.handle
+        FROM actor CROSS JOIN users u LEFT JOIN creators c ON u.id=c.uid
+        WHERE actor.role='owner' AND u.email_verified=1 AND u.id NOT LIKE 'agent:%'
+          AND (?='all' OR c.handle IN (SELECT value FROM json_each(?)))
+        ORDER BY u.id LIMIT 201`,ownerKey,hash,scope,JSON.stringify(handles)).run() as {results:unknown[]};
+      return {rows:results};
+    }
     case "adminAccess":
     case "adminSearch":
     case "adminUpdate": {
@@ -540,6 +542,108 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         cmd.ownerKey, cmd.hash, role, cmd.handle,
       ).first();
       return { error: missing ? "missing" : "forbidden" };
+    }
+    case "moderationNotices": {
+      const {results}=await sql(`SELECT n.id,n.message,n.created FROM sessions s JOIN private_warnings n ON n.uid=s.user_id
+        WHERE s.token_hash=? AND s.expires_at>unixepoch() ORDER BY n.id DESC LIMIT 50`,cmd.hash).run() as {results:unknown[]};
+      return {notices:results};
+    }
+    case "safetyReport": {
+      const comment=cmd.comment??"";
+      if (cmd.source!=="agent"||!moderationId.test(cmd.item)||(comment&&!moderationId.test(comment))||
+          typeof cmd.reason!=="string"||!cmd.reason.trim()||cmd.reason.length>600) return null;
+      return sql(`INSERT OR IGNORE INTO safety_reports(id,item,comment,reason,state,created)
+        SELECT ?,w.id,?,?,'open',? FROM works w WHERE w.id=? AND w.live=1 AND (?='' OR EXISTS(
+          SELECT 1 FROM interactions i WHERE i.id=? AND i.target=w.id AND i.kind='comment')) RETURNING id`,
+        crypto.randomUUID(),comment,cmd.reason.trim(),Date.now(),cmd.item,comment,comment).first();
+    }
+    case "moderationRead":
+    case "moderationWrite": {
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.ownerKey)||!/^[a-zA-Z0-9_-]{43}$/.test(cmd.hash)) return null;
+      const cte=`WITH config AS (SELECT ? owner_key,? hash), actor AS (${actorSql})`;
+      const context=[cmd.ownerKey,cmd.hash] as const;
+      if (cmd.op==="moderationRead") {
+        if(!views.includes(cmd.view)||typeof cmd.term!=="string"||cmd.term.length>80) return null;
+        const viewer=await sql(`${cte} SELECT role FROM actor`,...context).first();
+        if(!viewer) return null;
+        const roles=`CASE WHEN ${ownerSql("u")} THEN 'owner' ELSE COALESCE(m.role,'member') END`;
+        if(cmd.view==="overview") {
+          const row=await sql(`${cte} SELECT
+            (SELECT COUNT(*) FROM users) users,
+            (SELECT COUNT(*) FROM works WHERE live=1 OR EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=works.id AND r.state IN ('hidden','pending'))) works,
+            (SELECT COUNT(*) FROM works WHERE live=1) live,
+            (SELECT COUNT(*) FROM work_reviews WHERE state='pending')+(SELECT COUNT(*) FROM comment_reviews WHERE state='pending') pending,
+            (SELECT COUNT(*) FROM safety_reports WHERE state='open') reports,
+            (SELECT COUNT(*) FROM account_bans WHERE until_ms=0 OR until_ms>unixepoch()*1000) banned,
+            COALESCE((SELECT premoderation FROM safety_config WHERE singleton=1),0) premoderation FROM actor`,...context).first();
+          return row ? {role:viewer.role,overview:{...row,premoderation:!!row.premoderation}} : null;
+        }
+        const projections={
+          accounts:`SELECT c.handle,c.display_name displayName,${roles} role,b.until_ms banUntil FROM actor CROSS JOIN creators c
+            JOIN users u ON u.id=c.uid LEFT JOIN moderation_access m ON m.uid=c.uid
+            LEFT JOIN account_bans b ON b.uid=c.uid AND (b.until_ms=0 OR b.until_ms>unixepoch()*1000)
+            WHERE (?='' OR instr(c.handle,?) OR instr(lower(c.display_name),?)) ORDER BY c.handle LIMIT 30`,
+          works:`SELECT w.id,w.title,substr(w.summary,1,1000) summary,COALESCE(c.handle,'arabcode') handle,w.kind,COALESCE(NULLIF(r.state,'approved'),'live') state,w.updated
+            FROM actor CROSS JOIN works w LEFT JOIN work_reviews r ON r.item=w.id LEFT JOIN creators c ON c.uid=w.uid
+            WHERE (w.live=1 OR r.state IN ('pending','hidden','deleted')) AND (?='' OR instr(lower(w.title),?) OR instr(c.handle,?))
+            ORDER BY (r.state='pending') DESC,w.updated DESC LIMIT 60`,
+          reports:`SELECT r.id,r.item,NULLIF(r.comment,'') comment,r.reason,r.state,r.created,
+            COALESCE(CASE WHEN r.comment<>'' THEN cc.handle ELSE c.handle END,'') handle,
+            COALESCE(CASE WHEN r.comment<>'' THEN cc.display_name ELSE c.display_name END,'') displayName
+            FROM actor CROSS JOIN safety_reports r
+            LEFT JOIN works w ON w.id=r.item LEFT JOIN creators c ON c.uid=w.uid
+            LEFT JOIN interactions i ON i.id=NULLIF(r.comment,'') AND i.target=r.item AND i.kind='comment'
+            LEFT JOIN creators cc ON cc.uid=i.uid
+            WHERE (?='' OR instr(lower(r.reason),?) OR instr(r.item||' '||COALESCE(CASE WHEN r.comment<>'' THEN cc.handle ELSE c.handle END,''),?))
+            ORDER BY (r.state='open') DESC,r.created DESC LIMIT 60`,
+          comments:`SELECT p.id,p.item,c.handle,p.message,p.created
+            FROM actor CROSS JOIN comment_reviews p JOIN creators c ON c.uid=p.uid WHERE p.state='pending'
+            AND (?='' OR instr(lower(p.message),?) OR instr(c.handle,?)) ORDER BY p.created DESC LIMIT 60`,
+        };
+        const {results}=await sql(`${cte} ${projections[cmd.view]}`,...context,cmd.term,cmd.term,cmd.term).run() as {results:unknown[]};
+        return {role:viewer.role,[cmd.view]:results};
+      }
+
+      const p=parseModeration(cmd.patch);
+      if(!p) return null;
+      const protectedTarget=`NOT ${ownerSql("u")} AND (actor.role='owner' OR NOT EXISTS(
+          SELECT 1 FROM moderation_access WHERE uid=u.id AND role='moderator'))`;
+      if(p.type==="ban"||p.type==="warn") {
+        const eligible=`SELECT u.id FROM actor CROSS JOIN creators c JOIN users u ON u.id=c.uid
+          WHERE c.handle=? AND u.id<>actor.id AND ${protectedTarget}`;
+        if(p.type==="warn") return sql(`${cte} INSERT INTO private_warnings(uid,message,created)
+          SELECT target.id,?,? FROM (${eligible}) target RETURNING 1 ok`,...context,p.message,Date.now(),p.handle).first();
+        if(p.until===null) return sql(`${cte} DELETE FROM account_bans WHERE uid IN (${eligible}) RETURNING 1 ok`,...context,p.handle).first();
+        return sql(`${cte} INSERT INTO account_bans(uid,until_ms) SELECT target.id,? FROM (${eligible}) target
+          WHERE 1 ON CONFLICT(uid) DO UPDATE SET until_ms=excluded.until_ms RETURNING 1 ok`,...context,p.until,p.handle).first();
+      }
+      if(p.type==="premoderation") return sql(`${cte} INSERT INTO safety_config(singleton,premoderation)
+        SELECT 1,? FROM actor WHERE role='owner'
+        ON CONFLICT(singleton) DO UPDATE SET premoderation=excluded.premoderation RETURNING 1 ok`,...context,Number(p.enabled)).first();
+      if(p.type==="report") return sql(`${cte} UPDATE OR IGNORE safety_reports SET state=?
+        WHERE id=? AND EXISTS(SELECT 1 FROM actor) RETURNING 1 ok`,...context,p.action==="close"?"closed":"open",p.id).first();
+      if(p.type==="comment") {
+        if(p.action==="delete") return sql(`${cte} DELETE FROM comment_reviews WHERE id=? AND EXISTS(SELECT 1 FROM actor)
+          RETURNING 1 ok`,...context,p.id).first();
+        return sql(`${cte} UPDATE comment_reviews SET state='approved' WHERE id=? AND state='pending'
+          AND ${notBanned("comment_reviews.uid")} AND EXISTS(SELECT 1 FROM actor)
+          AND EXISTS(SELECT 1 FROM works w WHERE w.id=comment_reviews.item AND w.live=1
+            AND ${commentAllowedSql.replaceAll("?", "comment_reviews.uid")})
+          AND (parent='' OR EXISTS(SELECT 1 FROM interactions WHERE id=comment_reviews.parent AND target=comment_reviews.item AND kind='comment'))
+          RETURNING 1 ok`,...context,p.id).first();
+      }
+      const staffCan=`(actor.role='owner' OR (u.id IS NOT NULL AND ${protectedTarget}))`;
+      if(p.action==="approve"||p.action==="restore") return sql(`${cte} UPDATE work_reviews SET state='approved',notice=''
+        WHERE item=? AND state=? AND EXISTS(SELECT 1 FROM actor CROSS JOIN works w
+          LEFT JOIN users u ON u.id=w.uid WHERE w.id=work_reviews.item AND ${staffCan} AND ${notBanned("w.uid")})
+        RETURNING 1 ok`,...context,p.id,p.action==="approve"?"pending":"hidden").first();
+      return sql(`${cte} INSERT INTO work_reviews(item,state,notice)
+        SELECT w.id,?,? FROM actor CROSS JOIN works w LEFT JOIN users u ON u.id=w.uid
+        LEFT JOIN work_reviews r ON r.item=w.id
+        WHERE w.id=? AND (w.live=1 OR r.state IN ('pending','hidden')) AND COALESCE(r.state,'')<>'deleted' AND ${staffCan}
+        AND (?<>'hide' OR COALESCE(r.state,'')<>'pending')
+        ON CONFLICT(item) DO UPDATE SET state=excluded.state,notice=excluded.notice RETURNING 1 ok`,
+        ...context,p.action==="hide"?"hidden":"deleted",p.message??"",p.id,p.action).first();
     }
     case "memberSettings": {
       if (cmd.patch !== undefined) {
@@ -906,7 +1010,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       const [added] = (await db.batch([
         sql(
           `INSERT INTO sessions(token_hash,user_id,expires_at)
-          SELECT ?,id,unixepoch()+604800 FROM users WHERE id=?
+          SELECT ?,id,unixepoch()+604800 FROM users WHERE id=? AND ${notBanned("users.id")}
           AND (? IS NULL OR (provider='email' AND password_hash=?)) RETURNING token_hash`,
           cmd.hash, cmd.id, cmd.expectedPassword ?? null, cmd.expectedPassword ?? null,
         ),

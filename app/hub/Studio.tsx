@@ -205,7 +205,7 @@ export function Studio({
       rev.current = { item: result.id, revision: result.updated };
       set("ok");
       if (exit) {
-        router.replace(path(publish ? "work/" + result.id : "workspace"));
+        router.replace(path(publish && !result.pending ? "work/" + result.id : "workspace"));
         router.refresh();
       } else if (!existing)
         window.history.replaceState(null, "", path("studio/" + result.id));

@@ -2,10 +2,12 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Search, ShieldCheck, UsersRound } from "lucide-react";
+import { ChartNoAxesColumn, Flag, Layers3, Mail, Search, ShieldCheck, UsersRound } from "lucide-react";
 import { useText } from "./Components";
 import { Byline } from "./Profile";
 import type { AdminRole, AdminPerson as Person, AdminMutation as Change, Verification } from "../../lib/auth/admin";
+import { AccountModeration, AdminContent, AdminOverview, AdminReports, readModeration, type ModerationAccount } from "./AdminModeration";
+import { AdminMail } from "./AdminMail";
 import "./admin-panel.css";
 
 function errorMessage(status: number, en: boolean) {
@@ -16,7 +18,7 @@ function errorMessage(status: number, en: boolean) {
     (en ? "Something went wrong. Try again." : "حصلت مشكلة. حاول تاني.");
 }
 
-function AdminAccount({ person, actor, onChange }: { person: Person; actor: AdminRole; onChange: (change: Change) => void }) {
+function AdminAccount({ person, actor, access, onChange }: { person: Person; actor: AdminRole; access?: ModerationAccount; onChange: (change: Change) => void }) {
   const { en, t, path } = useText();
   const [badge, setBadge] = useState<Verification>(person.verification);
   const [role, setRole] = useState<"member" | "moderator">(person.role === "moderator" ? "moderator" : "member");
@@ -95,16 +97,19 @@ function AdminAccount({ person, actor, onChange }: { person: Person; actor: Admi
             onClick={() => void save({ role })}>{t("حفظ الصلاحية", "Save role")}</button>
         </div>
       )}
+      {access && person.role === "member" && <AccountModeration account={access} />}
       {feedback && <p className={feedback.error ? "ac-admin-error" : "ac-admin-note"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
     </li>
   );
 }
 
-export function AdminPanel({ role }: { role: AdminRole }) {
+function AdminAccounts({ role }: { role: AdminRole }) {
   const { en, t } = useText();
   const [search, setSearch] = useState("");
   const [result, setResult] = useState<{ role: AdminRole; people: Person[] }>();
   const [pending, setPending] = useState(false);
+  const [access, setAccess] = useState<ModerationAccount[]>([]);
+  const [accessError, setAccessError] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
   const term = search.trim().replace(/^@/, "").trim();
@@ -116,6 +121,8 @@ export function AdminPanel({ role }: { role: AdminRole }) {
     setPending(true);
     setError("");
     setResult(undefined);
+    setAccess([]);
+    setAccessError(false);
     try {
       const response = await fetch("/api/admin/users?" + new URLSearchParams({ q: term }));
       if (!response.ok) {
@@ -125,6 +132,12 @@ export function AdminPanel({ role }: { role: AdminRole }) {
       const data = await response.json();
       if (!Array.isArray(data.people) || !["owner", "moderator"].includes(data.role)) throw Error();
       setResult(data);
+      try {
+        const moderation = await readModeration("accounts", term);
+        setAccess(moderation.accounts ?? []);
+      } catch {
+        setAccessError(true);
+      }
     } catch {
       setError(errorMessage(0, en));
     } finally {
@@ -134,13 +147,13 @@ export function AdminPanel({ role }: { role: AdminRole }) {
   }
 
   return (
-    <section className="ac-admin-panel">
+    <>
       <div className="ac-box ac-admin-intro">
         <div className="ac-admin-intro-icon"><ShieldCheck aria-hidden /></div>
         <div>
-          <h2>{t("الشارات والصلاحيات", "Badges and permissions")}</h2>
+          <h2>{t("الحسابات والشارات", "Accounts and badges")}</h2>
           <p>{role === "owner"
-            ? t("غيّر شارات التوثيق وحدّد مين يقدر يديرها كمشرف.", "Set verification badges and choose which members can moderate them.")
+            ? t("راجع الوصول والتحذيرات، وغيّر الشارات أو صلاحيات المشرفين.", "Review account access and warnings, and update badges or moderator permissions.")
             : t("غيّر شارات التوثيق للأعضاء. صلاحيات المشرفين يديرها المالك فقط.", "Set verification badges for members. Only the owner manages moderator permissions.")}</p>
         </div>
       </div>
@@ -156,6 +169,7 @@ export function AdminPanel({ role }: { role: AdminRole }) {
       <div className="ac-admin-results" aria-busy={pending}>
         {error && <p className="ac-box ac-admin-error" role="alert">{error}</p>}
         {pending && <p className="ac-admin-note" role="status">{t("جارٍ البحث…", "Searching…")}</p>}
+        {accessError && <p className="ac-admin-error" role="alert">{t("تعذّر تحميل حالة الوصول. أعد البحث عشان تراجعها.", "Could not load account access. Search again to review it.")}</p>}
         {!pending && result && (
           <>
             <p className="ac-admin-note" role="status">
@@ -163,7 +177,7 @@ export function AdminPanel({ role }: { role: AdminRole }) {
             </p>
             {result.people.length > 0 && <ul className="ac-admin-list">
               {result.people.map(person => (
-                <AdminAccount key={person.handle} person={person} actor={result.role} onChange={change =>
+                <AdminAccount key={person.handle} person={person} actor={result.role} access={access.find(entry => entry.handle === person.handle)} onChange={change =>
                   setResult(old => old && { ...old, people: old.people.map(entry => entry.handle === person.handle ? { ...entry, ...change } : entry) })} />
               ))}
             </ul>}
@@ -171,6 +185,29 @@ export function AdminPanel({ role }: { role: AdminRole }) {
         )}
         {!pending && !error && !result && <p className="ac-admin-empty"><UsersRound aria-hidden />{t("اكتب اسمًا أو اسم مستخدم للبدء.", "Enter a display name or handle to get started.")}</p>}
       </div>
-    </section>
+    </>
   );
+}
+
+export function AdminPanel({ role }: { role: AdminRole }) {
+  const { t } = useText();
+  const [tab, select] = useState("overview");
+  const options = [
+    ["overview", t("نظرة عامة", "Overview"), ChartNoAxesColumn],
+    ["accounts", t("الحسابات", "Accounts"), UsersRound],
+    ...(role === "owner" ? [["mail", t("البريد", "Mail"), Mail] as const] : []),
+    ["reports", t("البلاغات", "Reports"), Flag],
+    ["content", t("المحتوى", "Content"), Layers3],
+  ] as const;
+  return <section className="ac-admin-panel">
+    <nav className="ac-admin-nav" aria-label={t("أقسام الإدارة", "Administration sections")}>
+      {options.map(([key, label, Icon]) => <button key={key} className="ac-soft" type="button"
+        aria-pressed={key === tab} onClick={() => select(key)}><Icon aria-hidden /> {label}</button>)}
+    </nav>
+    {tab === "overview" && <AdminOverview />}
+    {tab === "accounts" && <AdminAccounts role={role} />}
+    {tab === "mail" && role === "owner" && <AdminMail />}
+    {tab === "reports" && <AdminReports />}
+    {tab === "content" && <AdminContent />}
+  </section>;
 }

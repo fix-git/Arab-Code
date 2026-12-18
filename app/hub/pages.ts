@@ -23,6 +23,7 @@ export type Run = (
 ) => Promise<{
   id?: string;
   updated?: number;
+  pending?: boolean;
   stamp?: number;
   handle?: string;
   error?: "comments_restricted";

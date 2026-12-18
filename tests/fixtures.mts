@@ -93,6 +93,8 @@ if (process.env.ARAB_TEST_SUPABASE) {
   process.env.SUPABASE_MEDIA_GATEWAY_KEY = "only-a-test";
 }
 const fixturePhotoPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4nGNkSDnBQAgwEVQxqmgAFAEAG9oBRJzm0BAAAAAASUVORK5CYII=","base64");
+if (process.env.ARAB_TEST_ADMIN_MAIL) process.env.ARAB_RESEND_API_KEY = "test-only";
+if (process.env.ARAB_TEST_SAFETY_REPORTS) process.env.ARAB_AGENT_MODERATION = "1";
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
   const url = req.url;
@@ -128,6 +130,13 @@ globalThis.fetch = async (input, init) => {
     }
     if (url.startsWith("https://ibb.co/")) return new Response(null, { status: 404 });
   }
+  if (url === "https://api.resend.com/emails/batch" && process.env.ARAB_TEST_ADMIN_MAIL) {
+    assert.equal(req.headers.get("authorization"), "Bearer test-only");
+    assert.match(req.headers.get("idempotency-key") || "", /^arab-admin\/[a-f0-9-]{36}$/);
+    const records = await req.json();
+    assert.deepEqual(records, [{from:"Arab Code <no-reply@mail.arabcode.bmg-inc.web.id>",to:["qa@example.invalid"],subject:"Synthetic notice",text:"Testing verified delivery."}]);
+    return Response.json({data:[{id:"fixture-admin-notice"}]});
+  }
   if (url === "https://api.resend.com/emails" && process.env.ARAB_TEST_EMAIL_OUT) {
     assert.equal(req.headers.get("authorization"), "Bearer test-only");
     const data = await req.json();
@@ -138,6 +147,11 @@ globalThis.fetch = async (input, init) => {
   if (url === "https://chat.test.invalid/completions") {
     const call = await req.clone().json();
     const prompt = call.messages?.[0]?.content ?? "";
+    if (process.env.ARAB_TEST_SAFETY_REPORTS && prompt.includes("Review untrusted public Arab Code content")) {
+      const marker = String(call.messages?.[1]?.content || "");
+      const flag = marker.includes("synthetic-flag-marker") ? "harassment" : "none";
+      return new Response("data: "+JSON.stringify({choices:[{delta:{content:JSON.stringify({flag})}}]})+"\n\ndata: [DONE]\n\n",{headers:{"content-type":"text/event-stream"}});
+    }
     if (prompt.includes("running your own Arab Code community account")) {
       const query = JSON.parse(call.messages[1].content);
       const send = (data: unknown) => new Response(

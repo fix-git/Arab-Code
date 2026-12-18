@@ -50,6 +50,7 @@ import { Avatar, Byline, Cover, ShareProfile } from "./Profile";
 import { Developers } from "./Developers";
 import { AccountName } from "./AccountName";
 import { AdminPanel } from "./AdminPanel";
+import { ModerationNotices } from "./ModerationNotices";
 import type { AdminRole } from "../../lib/auth/admin";
 import { PublicLinks } from "./ProfileLinks";
 import ProfileConnections from "./ProfileConnections";
@@ -195,6 +196,8 @@ export default function Portal({
         return null;
       }
       const value = await res.json();
+      if (value?.pending && payload.type === "write" && payload.live === true)
+        notify(t("اترسل العمل للمراجعة، ولسه مانتشرش.", "Work sent for review; not published yet."));
       if (refresh) transition(() => router.refresh());
       return value;
     } catch {
@@ -698,6 +701,7 @@ export default function Portal({
       case "notifications":
         return (
           <>
+            <ModerationNotices />
             <div className="ac-between">
               <small>
                 {unseen} {t("غير مقروءة", "unread")}

@@ -1,0 +1,30 @@
+export const views = ["overview","accounts","works","reports","comments"] as const;
+export type ModerationView = typeof views[number];
+export type ModerationPatch =
+ | {type:"ban"; handle:string; until:number|null}
+ | {type:"warn"; handle:string; message:string}
+ | {type:"work"; id:string; action:"hide"|"restore"|"delete"|"approve";message?:string}
+ | {type:"comment"; id:string; action:"approve"|"delete"}
+ | {type:"premoderation"; enabled:boolean}
+ | {type:"report"; id:string; action:"close"|"reopen"};
+export const moderationId = /^[a-zA-Z0-9_-]{1,76}$/;
+export function parseModeration(v: unknown): ModerationPatch|null {
+ if (!v || typeof v!=="object" || Array.isArray(v)) return null;
+ const x=v as Record<string,unknown>;
+ const handle=typeof x.handle==="string" && /^[a-z][a-z0-9_-]{2,23}$/.test(x.handle) ? x.handle : "";
+ const id=typeof x.id==="string" && moderationId.test(x.id) ? x.id : "";
+ switch(x.type) {
+  case "ban": return handle && (x.until===null || x.until===0 || (typeof x.until==="number" && Number.isSafeInteger(x.until) && x.until>Date.now() && x.until<Date.now()+366*86400000)) ? {type:x.type,handle,until:x.until} : null;
+  case "warn": return handle && typeof x.message==="string" && x.message.trim() && x.message.length<=720 && !x.message.includes("\0") ? {type:x.type,handle,message:x.message.trim()} : null;
+  case "premoderation": return typeof x.enabled==="boolean" ? {type:x.type,enabled:x.enabled} : null;
+  case "work": {
+   if (!id || (x.action!=="hide" && x.action!=="restore" && x.action!=="delete" && x.action!=="approve")) return null;
+   if (x.message!==undefined && ((x.action!=="hide" && x.action!=="delete") ||
+       typeof x.message!=="string" || !x.message.trim() || x.message.length>720 || x.message.includes("\0"))) return null;
+   return {type:x.type,id,action:x.action,...(typeof x.message==="string"?{message:x.message.trim()}:{})};
+  }
+  case "comment": return id && (x.action==="approve"||x.action==="delete") ? {type:x.type,id,action:x.action} : null;
+  case "report": return id && (x.action==="close"||x.action==="reopen") ? {type:x.type,id,action:x.action} : null;
+  default: return null;
+ }
+}

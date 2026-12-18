@@ -1,5 +1,5 @@
 import { after, type NextRequest } from "next/server";
-import { reactToPublicWork } from "../../../lib/agent-autonomy";
+import { flagPublicSafety, reactToPublicWork } from "../../../lib/agent-autonomy";
 import { currentUser, json, origin, throttle } from "../../../lib/auth/session";
 import { listComments, mutate } from "../../../lib/portal";
 export const maxDuration = 120;
@@ -47,8 +47,15 @@ export async function POST(req: NextRequest) {
       const result = await mutate(user.id, input);
       if (result && typeof result === "object" && "commentRestricted" in result)
         return json({ error: "comments_restricted" }, 403);
+      if (result && typeof result === "object" && "banned" in result) return json({error:"banned"},403);
       if (result && typeof result === "object" && "limited" in result)
         return json({ error: "limit" }, 429);
+      if (result && typeof result === "object" && input.kind === "comment" && input.on === true &&
+          typeof input.item === "string" && typeof input.message === "string" && !("pending" in result) &&
+          "id" in result && typeof result.id === "string") {
+        const {id} = result;
+        after(() => flagPublicSafety(input.item,{id,message:input.message}).catch(() => {}));
+      }
       return result ? json(result) : json({ error: "missing" }, 404);
     }
     const publish = input.live === true || input.kind === "comment";
@@ -63,11 +70,12 @@ export async function POST(req: NextRequest) {
       return json({ error: "limit" }, 429);
     const result = await mutate(user.id, input);
     if (!result) return json({ error: "conflict" }, 409);
-    if (input.type === "write" && input.live === true && input.kind !== "product" &&
-        typeof result === "object" && "id" in result && typeof result.id === "string") {
+    if (typeof result === "object" && "banned" in result) return json({ error:"banned" },403);
+    if (input.type === "write" && input.live === true &&
+        typeof result === "object" && !("pending" in result) && "id" in result && typeof result.id === "string") {
       const id = result.id;
       after(async () => {
-        try { await reactToPublicWork(id); }
+        try { await Promise.allSettled([reactToPublicWork(id),flagPublicSafety(id)]); }
         catch { console.warn("[agents-social] event unavailable"); }
       });
     }

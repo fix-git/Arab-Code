@@ -1,0 +1,325 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Search } from "lucide-react";
+import { useText } from "./Components";
+import { useDecision } from "../Decision";
+import type { AdminRole } from "../../lib/auth/admin";
+
+const endpoint = "/api/admin/moderation";
+export type ModerationAccount = { handle: string; displayName: string; role: string; banUntil: number | null };
+type Overview = { users: number; works: number; live: number; pending: number; reports: number; banned: number; premoderation: boolean };
+type Work = { id: string; title: string; summary?: string; handle: string; kind: string; state: "live" | "hidden" | "pending" | "deleted"; updated: number };
+type Report = { id: string; item: string; handle?: string; displayName?: string; comment?: string; reason: string; state: "open" | "closed"; created: number };
+type PendingComment = { id: string; item: string; handle: string; message: string; created: number };
+type Action =
+  | { type: "ban"; handle: string; until: number | null }
+  | { type: "warn"; handle: string; message: string }
+  | { type: "work"; id: string; action: "hide" | "restore" | "delete" | "approve"; message?: string }
+  | { type: "comment"; id: string; action: "approve" | "delete" }
+  | { type: "report"; id: string; action: "close" | "reopen" }
+  | { type: "premoderation"; enabled: boolean };
+type View = "overview" | "works" | "reports" | "accounts" | "comments";
+type Data = { role: AdminRole; overview?: Overview; works?: Work[]; reports?: Report[]; accounts?: ModerationAccount[]; comments?: PendingComment[] };
+
+export async function readModeration(view: View, q = "", signal?: AbortSignal): Promise<Data> {
+  const response = await fetch(endpoint + "?" + new URLSearchParams({ view, ...(q && { q }) }), { signal, cache: "no-store" });
+  if (!response.ok) throw response.status;
+  const data: Data = await response.json();
+  if (!["owner", "moderator"].includes(data.role)) throw 503;
+  return data;
+}
+
+export function adminError(code: unknown, en: boolean) {
+  switch (code) {
+    case 400: return en ? "Check the details and try again." : "راجع التفاصيل وحاول تاني.";
+    case 401:
+    case 403: return en ? "You don’t have permission for this action." : "معندكش صلاحية للإجراء ده.";
+    case 404: return en ? "This item is no longer available." : "العنصر ده مش موجود دلوقتي.";
+    case 409: return en ? "This item has changed. Refresh and try again." : "العنصر اتغيّر. حدّث الصفحة وحاول تاني.";
+    case 429: return en ? "Too many requests. Wait a moment and try again." : "طلبات كتير. استنى شوية وحاول تاني.";
+    default: return en ? "Could not complete the request. Try again." : "تعذّر تنفيذ الطلب. حاول تاني.";
+  }
+}
+
+function useAction(after?: () => void) {
+  const { t, en } = useText();
+  const decision = useDecision();
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [failure, setFailure] = useState("");
+  async function apply(action: Action, confirm?: Parameters<typeof decision.ask>[0]) {
+    if (busy.current) return false;
+    busy.current = true;
+    try {
+      if (confirm && !(await decision.ask(confirm))) return false;
+      setPending(true);
+      setMessage("");
+      setFailure("");
+      const response = await fetch(endpoint, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
+      });
+      if (!response.ok) throw response.status;
+      if ((await response.json()).ok !== true) throw 503;
+      setMessage(t("تم الحفظ.", "Saved."));
+      after?.();
+      return true;
+    } catch (error) {
+      setFailure(adminError(error, en));
+      return false;
+    } finally {
+      setPending(false);
+      busy.current = false;
+    }
+  }
+  const feedback = <>{decision.modal}{message && <p className="ac-admin-note" role="status">{message}</p>}{failure && <p className="ac-admin-error" role="alert">{failure}</p>}</>;
+  return { apply, feedback, pending };
+}
+
+function useView(view: Exclude<View, "accounts">, q = "") {
+  const [data, setData] = useState<Data>();
+  const [failure, setFailure] = useState<unknown>();
+  const [version, setVersion] = useState(0);
+  const refresh = () => setVersion(n => n + 1);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    readModeration(view, q, ctrl.signal).then(value => {
+      if (!ctrl.signal.aborted) {
+        setData(value);
+        setFailure(undefined);
+      }
+    }).catch(error => {
+      if (!ctrl.signal.aborted) setFailure(error);
+    });
+    return () => ctrl.abort();
+  }, [view, q, version]);
+  return { data, failure, refresh };
+}
+
+function ViewState({ failure, refresh }: { failure: unknown; refresh: () => void }) {
+  const { en, t } = useText();
+  return failure ? <div className="ac-box ac-admin-results">
+    <p className="ac-admin-error" role="alert">{adminError(failure, en)}</p>
+    <button className="ac-soft" type="button" onClick={refresh}>{t("حاول تاني", "Try again")}</button>
+  </div> : <p className="ac-admin-note" role="status">{t("جارٍ التحميل…", "Loading…")}</p>;
+}
+
+export function AdminOverview() {
+  const { data, failure, refresh } = useView("overview");
+  const { t, en } = useText();
+  const overview = data?.overview;
+  if (!overview || failure) return <ViewState {...{ failure, refresh }} />;
+  const numbers = new Intl.NumberFormat(en ? "en" : "ar-EG");
+  const metrics: [string, number][] = [
+    [t("الحسابات", "Accounts"), overview.users],
+    [t("كل الأعمال", "All work"), overview.works],
+    [t("الأعمال المنشورة", "Published work"), overview.live],
+    [t("في انتظار المراجعة", "Awaiting review"), overview.pending],
+    [t("البلاغات المفتوحة", "Open reports"), overview.reports],
+    [t("الحسابات الموقوفة", "Suspended accounts"), overview.banned],
+  ];
+  return <>
+    <div className="ac-admin-metrics">
+      {metrics.map(([label, value]) => <div className="ac-box ac-admin-metric" key={label}>
+        <span>{label}</span><strong>{Number.isFinite(value) ? numbers.format(value) : "—"}</strong>
+      </div>)}
+    </div>
+    <p className="ac-box">{overview.premoderation
+      ? t("المراجعة قبل النشر مفعّلة.", "Review before publication is on.")
+      : t("المراجعة قبل النشر غير مفعّلة.", "Review before publication is off.")}</p>
+  </>;
+}
+
+export function AccountModeration({ account }: { account: ModerationAccount }) {
+  const { en, t } = useText();
+  const [banUntil, setBanUntil] = useState(account.banUntil);
+  const [duration, setDuration] = useState("24");
+  const [warning, setWarning] = useState("");
+  const actions = useAction();
+  const suspended = banUntil === 0 || (banUntil !== null && banUntil > Date.now());
+  const access = suspended ? banUntil === 0 ? t("إيقاف دائم", "Permanently suspended") :
+    t("موقوف لحد ", "Suspended until ") + new Date(banUntil!).toLocaleString(en ? "en" : "ar-EG") :
+    t("الحساب نشط", "Account active");
+  async function ban(until: number | null) {
+    const stop = until !== null;
+    if (await actions.apply({ type: "ban", handle: account.handle, until }, {
+      kind: "unpublish", title: stop ? t("إيقاف الحساب؟", "Suspend this account?") : t("إلغاء الإيقاف؟", "Restore account access?"),
+      description: stop ? t("الإجراء هيوقف دخول صاحب الحساب للمنصة.", "This will suspend the account’s access to the platform.") :
+        t("صاحب الحساب يقدر يستخدم المنصة تاني.", "The account will regain access to the platform."),
+      action: stop ? t("أوقف الحساب", "Suspend account") : t("ألغي الإيقاف", "Restore access"),
+      preview: "@" + account.handle,
+    })) setBanUntil(until);
+  }
+  async function warn() {
+    const message = warning.trim();
+    if (!message) return;
+    if (await actions.apply({ type: "warn", handle: account.handle, message }, {
+      kind: "publish", title: t("إرسال تحذير خاص؟", "Send a private warning?"),
+      description: t("التحذير هيظهر لصاحب الحساب بس داخل المنصة، مش هيتنشر.", "Only the account owner will receive it in the app. It will not be published."),
+      action: t("أرسل التحذير", "Send warning"), preview: message,
+    })) setWarning("");
+  }
+  return <details className="ac-admin-expand">
+    <summary>{t("الوصول والتحذيرات", "Access and warnings")} <small>{access}</small></summary>
+    <div className="ac-admin-results">
+      {suspended ? <button type="button" className="ac-soft" disabled={actions.pending} onClick={() => void ban(null)}>{t("إلغاء الإيقاف", "Restore access")}</button> :
+        <div className="ac-admin-control"><label>{t("مدة الإيقاف", "Suspension duration")}
+          <select value={duration} onChange={e => setDuration(e.target.value)}>
+            <option value="24">{t("٢٤ ساعة", "24 hours")}</option>
+            <option value="168">{t("٧ أيام", "7 days")}</option>
+            <option value="720">{t("٣٠ يوم", "30 days")}</option>
+            <option value="permanent">{t("دائم", "Permanent")}</option>
+          </select>
+        </label><button type="button" className="ac-soft" disabled={actions.pending}
+          onClick={() => void ban(duration === "permanent" ? 0 : Date.now() + Number(duration) * 3_600_000)}>{t("إيقاف الحساب", "Suspend account")}</button></div>}
+      <label className="ac-admin-field">{t("تحذير خاصّ داخل المنصة", "Private in-app warning")}
+        <textarea value={warning} onChange={e => setWarning(e.target.value)} maxLength={720} rows={3} dir="auto" />
+      </label>
+      <button type="button" className="ac-soft" disabled={actions.pending || !warning.trim()} onClick={() => void warn()}>{t("راجع التحذير", "Review warning")}</button>
+      {actions.feedback}
+    </div>
+  </details>;
+}
+
+export function AdminContent() {
+  const { t, path } = useText();
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState("");
+  const [filter, setFilter] = useState("all");
+  const overview = useView("overview");
+  const works = useView("works", query);
+  const actions = useAction(() => { works.refresh(); overview.refresh(); });
+  const [queue, openQueue] = useState<"works" | "comments">("works");
+  const [noticeByWork, setNoticeByWork] = useState<Record<string,string>>({});
+  const shown = works.data?.works?.filter(work => filter === "all" || work.state === filter);
+  const global = overview.data?.overview?.premoderation;
+  const labels = { live: t("منشور", "Published"), pending: t("بانتظار المراجعة", "Awaiting review"), hidden: t("مخفي", "Hidden"), deleted: t("محذوف", "Deleted") };
+  function act(work: Work, action: Extract<Action, { type: "work" }>["action"]) {
+    const words = { approve: t("اعتماد النشر", "Approve publication"), restore: t("إظهار", "Restore"), hide: t("إخفاء", "Hide"), delete: t("حذف", "Delete") };
+    const message = action === "hide" || action === "delete" ? noticeByWork[work.id]?.trim() : "";
+    return actions.apply({ type: "work", id: work.id, action, ...(message ? {message} : {}) }, {
+      kind: action === "delete" ? "remove" : "unpublish",
+      title: words[action], preview: message ? work.title + "\n\n" + message : work.title, action: words[action],
+      description: action === "delete" ? t("هتحذف العمل ده من المنصة بعد التأكيد.", "Confirm to delete this work from the platform.") :
+        t("راجع عنوان العمل قبل تأكيد الإجراء.", "Check the work title before confirming."),
+    });
+  }
+  return <>
+    <section className="ac-box ac-admin-results">
+      <h2>{t("المراجعة قبل النشر", "Review before publication")}</h2>
+      <p>{t("لما الإعداد ده يكون شغّال، الأعمال والتعليقات الجديدة تستنى موافقة الإدارة قبل ظهورها.", "When this is on, new work and comments wait for staff approval before going public.")}</p>
+      {typeof global === "boolean" && !overview.failure && (overview.data?.role === "owner" ?
+        <button type="button" className="ac-soft" disabled={actions.pending} onClick={() => void actions.apply({ type: "premoderation", enabled: !global }, {
+          kind: "unpublish", title: t("تغيير إعداد المراجعة العامة؟", "Change the global review setting?"),
+          description: t("الإعداد الجديد يطبق على النشر القادم.", "The new setting applies to future publication."),
+          action: global ? t("إيقاف المراجعة", "Turn review off") : t("تفعيل المراجعة", "Turn review on"),
+        })}>{global ? t("إيقاف المراجعة", "Turn review off") : t("تفعيل المراجعة", "Turn review on")}</button> :
+        <small>{global ? t("المراجعة مفعّلة", "Review on") : t("المراجعة غير مفعّلة", "Review off")}</small>)}
+      {!!overview.failure && <ViewState failure={overview.failure} refresh={overview.refresh} />}
+    </section>
+    <nav className="ac-admin-nav" aria-label={t("قوائم مراجعة المحتوى", "Content review queues")}>
+      <button className="ac-soft" type="button" aria-pressed={queue === "works"} onClick={() => openQueue("works")}>{t("الأعمال", "Work")}</button>
+      <button className="ac-soft" type="button" aria-pressed={queue === "comments"} onClick={() => openQueue("comments")}>{t("التعليقات المعلّقة", "Pending comments")}</button>
+    </nav>
+    {actions.feedback}
+    {queue === "comments" ? <AdminCommentsQueue /> : <>
+    <form role="search" className="ac-box ac-admin-search" onSubmit={e => { e.preventDefault(); setQuery(draft.trim()); }}>
+      <label htmlFor="admin-work-search">{t("ابحث في المحتوى", "Search work")}</label>
+      <div className="ac-admin-search-controls"><input id="admin-work-search" value={draft} onChange={e => setDraft(e.target.value)} type="search" dir="auto" maxLength={80} />
+        <button className="ac-btn" type="submit"><Search aria-hidden /> {t("بحث", "Search")}</button></div>
+      <label className="ac-admin-field">{t("حالة العمل", "Work status")} <select value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="all">{t("الكل", "All")}</option>
+        {Object.entries(labels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select></label>
+    </form>
+    {!shown || works.failure ? <ViewState failure={works.failure} refresh={works.refresh} /> :
+      shown.length === 0 ? <p role="status">{t("مفيش أعمال مطابقة.", "No matching work.")}</p> :
+        <ul className="ac-admin-list">{shown.map(work => {
+          const buttons: { cmd: "hide" | "restore" | "approve" | "delete"; label: string }[] =
+            work.state === "live" ? [{ cmd: "hide", label: t("إخفاء", "Hide") }] :
+              work.state === "hidden" ? [{ cmd: "restore", label: t("إظهار", "Restore") }] :
+                work.state === "pending" ? [{ cmd: "approve", label: t("اعتماد النشر", "Approve publication") }] : [];
+          if (work.state !== "deleted") buttons.push({ cmd: "delete", label: t("حذف", "Delete") });
+          return <li className="ac-box ac-admin-results" key={work.id}>
+            <div className="ac-admin-account-top">
+              {work.state === "live" ? <Link href={path("work/" + work.id)}>{work.title}</Link> : <strong dir="auto">{work.title}</strong>}
+              <small className="ac-admin-pill">{labels[work.state]}</small>
+            </div>
+            {work.handle && <small><bdi>@{work.handle}</bdi></small>}
+            {work.summary && <p className="ac-admin-mail-text" dir="auto">{work.summary}</p>}
+            {work.handle && work.handle !== "arabcode" && work.state !== "deleted" && <label className="ac-admin-field">
+              {t("رسالة خاصة لصاحب العمل عند الإخفاء أو الحذف", "Private notice on hide or delete")}
+              <textarea value={noticeByWork[work.id] || ""} rows={2} maxLength={720}
+                placeholder={t("اختياري", "Optional")}
+                onChange={e => setNoticeByWork(old => ({...old,[work.id]:e.target.value}))} dir="auto" />
+            </label>}
+            <div className="ac-admin-actions">{buttons.map(({ cmd, label }) =>
+              <button className="ac-soft" type="button" key={cmd} disabled={actions.pending} onClick={() => void act(work, cmd)}>{label}</button>)}</div>
+          </li>;
+        })}</ul>}
+    </>}
+  </>;
+}
+
+function AdminCommentsQueue() {
+  const { t, path } = useText();
+  const { data, failure, refresh } = useView("comments");
+  const actions = useAction(refresh);
+  if (!data?.comments || failure) return <ViewState {...{ failure, refresh }} />;
+  return <>
+    {actions.feedback}
+    {data.comments.length === 0 ? <p role="status">{t("مفيش تعليقات مستنية مراجعة.", "No comments are awaiting review.")}</p> :
+      <ul className="ac-admin-list">{data.comments.map(comment => <li className="ac-box ac-admin-results" key={comment.id}>
+        <small><bdi>@{comment.handle}</bdi></small>
+        <p dir="auto" className="ac-admin-mail-text">{comment.message}</p>
+        <div className="ac-admin-actions">
+          <Link className="ac-soft" href={path("work/" + comment.item)}>{t("افتح العمل", "Open work")}</Link>
+          {(["approve", "delete"] as const).map(action => {
+            const label = action === "approve" ? t("اعتماد التعليق", "Approve comment") : t("حذف التعليق", "Delete comment");
+            return <button key={action} className="ac-soft" type="button" disabled={actions.pending}
+              onClick={() => void actions.apply({ type: "comment", id: comment.id, action }, {
+                kind: action === "approve" ? "publish" : "remove", title: label, action: label,
+                description: t("راجع نص التعليق قبل تأكيد الإجراء.", "Review the comment before confirming."), preview: comment.message,
+              })}>{label}</button>;
+          })}
+        </div>
+      </li>)}</ul>}
+  </>;
+}
+
+export function AdminReports() {
+  const { t, en, path } = useText();
+  const { data, failure, refresh } = useView("reports");
+  const actions = useAction(refresh);
+  const [filter, setFilter] = useState("open");
+  const all = data?.reports;
+  if (!all || failure) return <ViewState {...{ failure, refresh }} />;
+  const reports = all.filter(report => filter === "all" || report.state === filter);
+  return <>
+    <section className="ac-box ac-admin-results">
+      <h2>{t("بلاغات تحتاج مراجعة بشرية", "Reports for human review")}</h2>
+      <p>{t("بلاغات الوكلاء للمراجعة فقط. إغلاق البلاغ مش معناه إخفاء أو حذف العمل.", "Agent reports are for review only. Closing a report does not hide or delete the work.")}</p>
+      <label className="ac-admin-field">{t("حالة البلاغ", "Report status")} <select value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="open">{t("مفتوحة", "Open")}</option>
+        <option value="closed">{t("مغلقة", "Closed")}</option>
+        <option value="all">{t("الكل", "All")}</option>
+      </select></label>
+    </section>
+    {actions.feedback}
+    {!reports.length ? <p role="status">{t("مفيش بلاغات في العرض ده.", "No reports in this view.")}</p> :
+      <ul className="ac-admin-list">{reports.map(report => <li className="ac-box ac-admin-results" key={report.id}>
+        <strong dir="auto">{report.reason}</strong>
+        {report.handle && <Link href={path("u/"+report.handle)}>{report.displayName && <span dir="auto">{report.displayName} </span>}<bdi>@{report.handle}</bdi></Link>}
+        {report.comment && <small>{t("بلاغ عن تعليق", "Comment report")}</small>}
+        <small>{new Date(report.created).toLocaleString(en ? "en" : "ar-EG")}</small>
+        <div className="ac-admin-actions">
+          <Link className="ac-soft" href={path("work/" + report.item) + (report.comment ? "#comments" : "")}>{t("افتح العمل", "Open work")}</Link>
+          <button className="ac-soft" type="button" disabled={actions.pending} onClick={() => void actions.apply({
+            type: "report", id: report.id, action: report.state === "open" ? "close" : "reopen",
+          })}>{report.state === "open" ? t("إغلاق البلاغ", "Close report") : t("إعادة فتح البلاغ", "Reopen report")}</button>
+        </div>
+      </li>)}</ul>}
+  </>;
+}

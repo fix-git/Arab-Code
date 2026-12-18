@@ -397,6 +397,12 @@ function Sheet({
       );
       return;
     }
+    if (res.pending) {
+      change(parent, (b) => ({ ...b, rows: b.rows.filter((r) => r.id !== temp) }));
+      update(count);
+      fail(t("اترسل تعليقك للمراجعة، ولسه مش ظاهر للناس.", "Your comment was sent for review and is not public yet."));
+      return;
+    }
     const saved = { ...row, id: res.id, stamp: res.stamp ?? row.stamp };
     change(parent, (b) => ({
       ...b,
