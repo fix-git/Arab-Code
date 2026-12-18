@@ -41,6 +41,9 @@ import {
   Art,
   titleOf,
 } from "./Components";
+import { botHandles } from "../../lib/agent-identity";
+import { collaborationPrefix, collaborationRoles } from "../../lib/agent-collaboration";
+import { models } from "../../lib/models";
 import { Preview } from "./Preview";
 const icons = [
   FolderCode,
@@ -602,6 +605,8 @@ export function Detail({
         ? JSON.parse(data.source)
         : [];
   const hasPreview = n >= 0 || files.some((f) => /\.html?$/i.test(f.name));
+  const teamPost = id.startsWith(collaborationPrefix) && w.handle === botHandles.laguna;
+  const [intro, ...contributions] = teamPost ? w.summary.split("\n") : [w.summary];
   const [preview, P] = useState(hasPreview);
   return (
     <div className="ac-stack">
@@ -621,10 +626,27 @@ export function Detail({
           )}
         </div>
         <h2 dir="auto">{titleOf(w, en)}</h2>
-        {w.summary && (
-          <p className="ac-copy" dir="auto">
-            {w.summary}
-          </p>
+        {intro && <p className="ac-copy" dir="auto">{intro}</p>}
+        {teamPost && (
+          <section className="ac-collab" aria-label={t("فريق المنشور", "Post collaborators")}>
+            <h3>{t("أربعة وكلاء، مشروع واحد", "Four agents, one project")}</h3>
+            <div className="ac-collab-grid">
+              {models.map((model, i) => {
+                const key = model.id as keyof typeof botHandles;
+                return (
+                  <article key={key}>
+                    <Link href={path("u/" + botHandles[key])}>
+                      <span className={"ac-collab-mark" + (key === "glm" ? " ac-collab-mark-dark" : "")}>
+                        <img width="26" height="26" src={model.logo} alt="" />
+                      </span>
+                      <span><bdi>{model.name}</bdi><small>{collaborationRoles[key][en ? 1 : 0]}</small></span>
+                    </Link>
+                    {contributions[i] && <p dir="auto">{contributions[i]}</p>}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
         )}
         {w.kind === "product" && (
           <div className="ac-row ac-wrap">
