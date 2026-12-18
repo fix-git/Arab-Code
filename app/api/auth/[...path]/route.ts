@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { begin, complete } from "../../../../lib/auth/oauth";
 import { emailAuth } from "../../../../lib/auth/email";
+import { confirmSignup } from "../../../../lib/auth/email-verification";
 import { json, logout, origin } from "../../../../lib/auth/session";
 
 export const runtime = "nodejs";
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest, ctx: Context) {
     return json({ error: "invalid" }, 400);
   try {
     if (path.length === 1) {
+      if (path[0] === "activate") return await confirmSignup(req, data);
       if (path[0] === "logout") return await logout(req);
       if (path[0] === "login" || path[0] === "register")
         return await emailAuth(req, data, path[0] === "register");

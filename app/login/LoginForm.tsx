@@ -14,7 +14,8 @@ type Notice =
   | "oauth"
   | "limit"
   | "unavailable"
-  | "service";
+  | "service"
+  | "emailSent";
 
 function PasswordField({
   id,
@@ -71,10 +72,12 @@ export default function LoginForm({
   error,
   google,
   github,
+  verifyEmail,
 }: {
   error: boolean;
   google: boolean;
   github: boolean;
+  verifyEmail: boolean;
 }) {
   const preferences = usePreferences();
   const { lang, en, t } = preferences;
@@ -110,6 +113,10 @@ export default function LoginForm({
       "لم يكتمل تسجيل الدخول. تأكد من توثيق بريدك لدى المزوّد، ثم حاول مجددًا.",
       "Sign-in was not completed. Check that your provider email is verified and try again.",
     ),
+    emailSent: t(
+      "بعتنا لك رابط تفعيل صالح لمدة ٣٠ دقيقة. افتح بريدك، ولو الرسالة مش ظاهرة شوف الرسائل غير المرغوب فيها.",
+      "Check your inbox for the activation link. It expires after 30 minutes.",
+    ),
     service: t(
       "الخدمة غير متاحة مؤقتًا. حاول لاحقًا.",
       "Service temporarily unavailable. Try again later.",
@@ -128,6 +135,11 @@ export default function LoginForm({
       const data = await res.json();
       if (!res.ok) {
         setNotice(Object.hasOwn(messages, data.error) ? data.error : "service");
+        setBusy(false);
+        return;
+      }
+      if (data.verifyEmail) {
+        setNotice("emailSent");
         setBusy(false);
         return;
       }
@@ -173,10 +185,12 @@ export default function LoginForm({
         <h1>{heading}</h1>
         <p className={styles.sub}>
           {register
-            ? t(
-                "أدخل بياناتك لإنشاء حساب جديد. سيظل بريدك غير موثّق حاليًا.",
-                "Enter your details to get started. Your email will remain unverified for now.",
-              )
+            ? verifyEmail
+              ? t("هنبعت لك رابط لتأكيد البريد وتفعيل الحساب.", "We’ll email you a link to activate your account.")
+              : t(
+                  "أدخل بياناتك لإنشاء حساب جديد. سيظل بريدك غير موثّق حاليًا.",
+                  "Enter your details to get started. Your email will remain unverified for now.",
+                )
             : t(
                 "أهلًا بعودتك. أدخل بياناتك للمتابعة.",
                 "Welcome back. Enter your details to continue.",

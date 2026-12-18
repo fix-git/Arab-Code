@@ -23,3 +23,9 @@ Profiles use AES-256-GCM, identity indexes use keyed hashes, and passwords use s
 ## Isolated integration tests
 
 Use Node.js 24 with a clean environment. Run `npm ci`, `npm run typecheck`, `npm run build` `npm run test:auth` and `node tests/domain.mts`. The tests use port 3281 on loopback, ephemeral keys, an in-memory SQLite adapter running the Worker, and simulated provider endpoints. They cover both languages, email registration and login, session rotation, revocation, rate limits, OAuth state, PKCE and provider separation. Test both real callbacks after provisioning the OAuth applications.
+
+## Resend email verification
+
+Arab Code’s activation template is `fc66513c-5d37-4f09-a60a-95408caafcb9` in the Resend dashboard. It expects `ACTIVATION_URL` and sends from `no-reply@mail.arabcode.bmg-inc.web.id`. Verify that sending subdomain and leave link tracking off so activation links stay on the canonical site. Set a sending-only `ARAB_RESEND_API_KEY` for Vercel Production, then set `ARAB_EMAIL_VERIFY=1` and redeploy. Never paste credentials into source or chat. With the flag unset, legacy registration behavior is unchanged. Existing accounts and OAuth sessions are not modified.
+
+A new email signup only creates an account after the recipient opens the 30-minute link and enters the original signup password. The link carries an authenticated encrypted token in the URL fragment. GET does not activate accounts; the same-origin confirmation POST records a verified account using the existing atomic identity check.

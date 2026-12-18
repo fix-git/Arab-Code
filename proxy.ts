@@ -71,6 +71,7 @@ export const config = {
     "/login",
     "/login.html",
     "/account",
+    "/activate",
     "/:area(home|explore|community|workspace|saved|marketplace|ai|notifications|settings|edit-profile|pricing|studio|create|u|work)/:path*",
     "/ar/:path*",
     "/en/:path*",

@@ -1,6 +1,6 @@
 // Preload only into a local Next test process. Never use deployment credentials.
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { generateKeyPairSync, randomBytes, createHash } from "node:crypto";
 import { SignJWT } from "jose";
 import worker from "../db/worker.ts";
@@ -27,6 +27,10 @@ Object.assign(process.env, {
   GITHUB_CLIENT_ID: "github-test",
   GITHUB_CLIENT_SECRET: "test-only",
 });
+if (process.env.ARAB_TEST_EMAIL_OUT) {
+  process.env.ARAB_EMAIL_VERIFY = "1";
+  process.env.ARAB_RESEND_API_KEY = "test-only";
+}
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("db/schema.sql", "utf8"));
 const env = {
@@ -59,6 +63,13 @@ const native = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
   const url = req.url;
+  if (url === "https://api.resend.com/emails" && process.env.ARAB_TEST_EMAIL_OUT) {
+    assert.equal(req.headers.get("authorization"), "Bearer test-only");
+    const data = await req.json();
+    assert.equal(data.template.id, "fc66513c-5d37-4f09-a60a-95408caafcb9");
+    writeFileSync(process.env.ARAB_TEST_EMAIL_OUT, JSON.stringify(data), { mode: 0o600 });
+    return Response.json({ id: "fixture-message" });
+  }
   if (url === "https://chat.test.invalid/completions") {
     const rows = [
       { reasoning_content: "Sample ", signature: "not for display" },

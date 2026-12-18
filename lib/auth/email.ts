@@ -4,8 +4,9 @@ import { randomUUID } from "node:crypto";
 import { index, passwordHash, seal, verifyPassword } from "./crypto";
 import { issue, json, throttle } from "./session";
 import { store } from "./store";
+import { requiresEmailVerification, sendSignupVerification } from "./email-verification";
 
-type EmailInput = { email?: unknown; username?: unknown; password?: unknown };
+type EmailInput = { email?: unknown; username?: unknown; password?: unknown; lang?: unknown };
 export async function emailAuth(
   req: NextRequest,
   data: EmailInput,
@@ -34,13 +35,19 @@ export async function emailAuth(
       !password.trim()
     )
       return json({ error: "invalid" }, 400);
+    const hash = await passwordHash(password);
+    if (requiresEmailVerification()) {
+      const taken = await store<{ id: string } | null>({ op: "lookup", key: lookup });
+      if (taken) return json({ error: "unavailable" }, 409);
+      return sendSignupVerification({ email, name, hash }, data.lang, req.nextUrl.origin);
+    }
     const user = await store<{ id: string } | null>({
       op: "create",
       provider: "email",
       id: randomUUID(),
       subject: lookup,
       username: index("username", name.toLowerCase()),
-      password: await passwordHash(password),
+      password: hash,
       profile: seal("profile", { name, email }),
       verified: 0,
     });
