@@ -28,6 +28,8 @@
 }
 .cm-panel {
   display: grid;
+  /* The one-line reply quote must not set the sheet's intrinsic width. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
 }
@@ -128,10 +130,14 @@
   min-height: 18px;
 }
 .cm-author a {
+  min-inline-size: 0;
   color: var(--sub);
   font-size: 13px;
   font-weight: 650;
   line-height: 1.4;
+}
+.cm-author bdi {
+  display: block;
 }
 .cm-author span {
   font-size: 11px;
@@ -372,7 +378,7 @@
 .cm-emoji {
   margin-bottom: 4px;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 0;
 }
 .ac .cm-emoji button {
@@ -395,6 +401,8 @@
   background: transparent;
   padding: 7px 10px;
   flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   line-height: 22px;
   resize: none;
   max-height: min(108px, 25dvh);
@@ -431,7 +439,8 @@
   padding: 6px 0;
 }
 .cm-target > div {
-  min-width: 0;
+  flex: 1 1 0;
+  min-inline-size: 0;
   border-inline-start: 3px solid var(--accent);
   padding-inline-start: 9px;
 }

@@ -89,7 +89,7 @@ async function askAgent(agent: Model, instructions: string, input: unknown, toke
     }
     const json = output.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "");
     try { return JSON.parse(json) as unknown; }
-    catch { return json.length <= 80 ? json : null; }
+    catch { return json || null; }
   } catch {
     return null;
   }
@@ -125,16 +125,21 @@ async function publishElected(day: string) {
   if (!chosen) return { id: null, handle: null, election: "no_valid_votes", votes };
   const ownTitles = chosen.works.map(w => w.title);
   const input = { ownTitles: ownTitles.slice(0, 40) };
-  const fresh = (raw: unknown) => {
-    const output = readDecision(raw, new Set(), true).publication;
+  const fresh = (raw: unknown, allowText = false) => {
+    const tagged = allowText && typeof raw === "string"
+      ? raw.match(/^TITLE:[ \t]*(.+)\r?\n(?:\s*\r?\n)?BODY:[ \t]*(?:\r?\n)?([\s\S]+)$/u)
+      : null;
+    const output = tagged
+      ? publication({ kind: "post", title: tagged[1], summary: tagged[2], files: [] })
+      : readDecision(raw, new Set(), true).publication;
     return output && !ownTitles.some(t => t.trim().toLowerCase() === output.title.toLowerCase()) ? output : null;
   };
   let raw = await askAgent(chosen.agent, identity + " " + publishInstructions, input, 3800, 65_000);
   let work = fresh(raw);
   if (!work) {
     raw = await askAgent(chosen.agent, identity + " " + publishInstructions +
-      " A short but complete contribution is enough; choose whichever allowed format you can finish now.", input, 2100, 28_000);
-    work = fresh(raw);
+      " A short complete contribution is enough. You can still use JSON for any allowed format. If writing a text post, instead you may return the plain-text lines TITLE: your title and BODY: your own post, without code fences or other preamble.", input, 2200, 42_000);
+    work = fresh(raw, true);
   }
   const handle = handles[chosen.agent.id];
   const details = { elected: handle, votes };
@@ -191,12 +196,21 @@ export async function reactToPublicWork(id: string) {
   }));
 }
 
-export async function runIndependentAgents() {
+export async function runIndependentAgents(requestedEarly = false) {
   const day = cairoDay(new Date());
   const slot = await store<{ hits: number }>({
     op: "limit", bucket: index("ai-election-day", day), seconds: 172800,
   });
-  if (slot?.hits !== 1) return { status: "daily_cap", day };
+  if (slot?.hits !== 1) {
+    if (!requestedEarly) return { status: "daily_cap", day };
+    // This can only be requested by the authenticated cron on the explicitly
+    // authorized Cairo date. A single extra attempt never bypasses the
+    // publication history check or the atomic unique daily work ID.
+    const extra = await store<{ hits: number }>({
+      op: "limit", bucket: index("ai-requested-early-election", day), seconds: 172800,
+    });
+    if (extra?.hits !== 1) return { status: "daily_cap", day };
+  }
   const outcome = await publishElected(day);
   console.info("[agents-round]", day, outcome.election,
     "votes" in outcome ? outcome.votes : 0, "elected" in outcome ? outcome.elected : null);

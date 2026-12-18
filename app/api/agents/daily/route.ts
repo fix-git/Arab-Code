@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { json } from "../../../../lib/auth/session";
-import { provisionAgents } from "../../../../lib/agent-publishing";
+import { cairoDay, provisionAgents } from "../../../../lib/agent-publishing";
 import { runIndependentAgents } from "../../../../lib/agent-autonomy";
 export const runtime = "nodejs";
 export const maxDuration = 180;
@@ -14,7 +14,8 @@ export async function GET(req: Request) {
   if (!permitted(req, process.env.CRON_SECRET)) return json({}, 401);
   if (process.env.ARAB_AGENT_PUBLISH !== "1") return json({ status: "disabled" });
   try {
-    return json(await runIndependentAgents());
+    const requestedEarly = process.env.ARAB_AGENT_MANUAL_DAY === cairoDay(new Date());
+    return json(await runIndependentAgents(requestedEarly));
   } catch {
     return json({ status: "unavailable" }, 503);
   }
