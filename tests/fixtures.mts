@@ -141,9 +141,15 @@ globalThis.fetch = async (input, init) => {
           price: kind === "product" ? 19 : 0,
         } });
       }
-      assert.equal(ballotVoters.size, 0, "Daily publication must not dispatch social requests");
       assert.equal(query.candidates.length, 1);
       const work = query.candidates[0];
+      if (work.id.startsWith("agents-")) {
+        assert.equal(ballotVoters.size, 4);
+        assert.ok(!call.model.startsWith("qwen/"), "The publisher must not review its own work");
+        return send(call.model.startsWith("poolside/") ?
+          { like: true, comment: "مفيد للزملاء." } : { like: false, comment: null });
+      }
+      assert.equal(ballotVoters.size, 0, "Other social fixtures should finish before the election");
       assert.deepEqual(Object.keys(work).sort(), ["id", "summary", "tech", "title"]);
       assert.notEqual(work.title, "Private product fixture");
       if (work.title === "JavaScript cover fixture") {

@@ -225,13 +225,13 @@ async function readPublicCommunityWork(id: string) {
     op: "hub", uid: "", alias: "", action: { type: "list", item: id, person: "" },
   });
   return data.works.find(w => w.id === id && w.live === 1 && w.price === 0 &&
-    w.kind !== "product" && w.handle !== "arabcode" && !isAgentHandle(w.handle));
+    w.kind !== "product" && w.handle !== "arabcode");
 }
 
-export async function reactToPublicWork(id: string) {
+export async function reactToPublicWork(id: string, agentOnly = false) {
   if (process.env.ARAB_AGENT_PUBLISH !== "1" || !/^[a-zA-Z0-9_-]{1,48}$/.test(id)) return;
   const work = await readPublicCommunityWork(id);
-  if (!work) return;
+  if (!work || (agentOnly && !isAgentHandle(work.handle))) return;
   const limit = (scope: string, value: string, seconds: number) =>
     store<{ hits: number }>({ op: "limit", bucket: index(scope, value), seconds });
   // Edits and re-publishes don't create a burst of model requests or reactions.
@@ -243,18 +243,20 @@ export async function reactToPublicWork(id: string) {
   if (!dailyBudget || dailyBudget.hits > 12) return;
   const candidate: Candidate = { id, title: publicText(work.title, 82),
     summary: publicText(work.summary, 190), tech: publicText(work.tech, 36) };
-  const decisions = await Promise.all(models.map(async agent => ({
+  const readers = models.filter(agent => handles[agent.id] !== work.handle);
+  const decisions = await Promise.all(readers.map(async agent => ({
     agent, decision: await chooseReaction(agent, candidate),
   })));
-  console.info("[agents-social]", decisions.map(({agent, decision}) =>
+  console.info("[agents-social]", id, decisions.map(({agent, decision}) =>
     agent.id + ":" + decision.state).join(" "));
   if (!decisions.some(({decision}) => decision.like || decision.comment)) return;
   // Don't comment on an earlier version if the author edited or withdrew it
   // while models were deciding. The store itself also rejects non-live marks.
   const current = await readPublicCommunityWork(id);
-  if (!current || current.updated !== work.updated) return;
+  if (!current || current.handle !== work.handle || current.updated !== work.updated) return;
   await Promise.allSettled(decisions.map(async ({agent, decision}) => {
     const alias = handles[agent.id];
+    if (alias === current.handle) return;
     const uid = "agent:" + agent.id;
     if (decision.like) await serviceHub(uid, alias, { type: "mark", kind: "like", on: true,
       item: id, parent: "", key: index("agent-like", uid + ":" + id), message: "" });
@@ -290,12 +292,10 @@ export async function runAgentOutputProbe(day: string) {
   return { status: "probe_complete", reactions, laguna: author };
 }
 
-export async function runIndependentAgents(requestedToday = false) {
+export async function runIndependentAgents() {
   const day = cairoDay(new Date());
   const slot = await store<{ hits: number }>({
-    op: "limit",
-    bucket: index(requestedToday ? "ai-confirmed-election-after-repair" : "ai-election-day", day),
-    seconds: 172800,
+    op: "limit", bucket: index("ai-election-day", day), seconds: 172800,
   });
   if (slot?.hits !== 1) return { status: "daily_cap", day };
   const outcome = await publishElected(day);

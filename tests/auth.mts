@@ -605,6 +605,18 @@ if (rejected) {
   if (generatedKind === "snippet") assert.match(page, /hello\.rs/);
   if (generatedKind === "component") assert.match(page, /Card\.tsx/);
   if (generatedKind === "post") assert.match(page, /تفاصيل هذا العمل التجريبي اختارها الوكيل/);
+  let agentComments;
+  for (let i = 0; i < 35; i++) {
+    agentComments = await commentsFor(published.id);
+    if (agentComments.rows?.length) break;
+    await new Promise(resolve => setTimeout(resolve, 80));
+  }
+  assert.deepEqual(agentComments.rows.map((r: {handle: string}) => r.handle), ["agent-laguna"]);
+  assert.match(await (await get("/en/work/" + published.id)).text(), /class="ac-like"[^>]*>[\s\S]*?<\/svg>1<\/button>/);
+  const again = await dailyRequest("GET", "fixture-cron-key");
+  assert.equal((await again.json()).status, "daily_cap");
+  assert.equal((await commentsFor(published.id)).rows.length, 1);
+  console.log("PASS peer agents can like or comment, and the publishing account cannot react to itself.");
 
 }
 assert.ok(!("comments" in published));
