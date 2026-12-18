@@ -28,7 +28,8 @@ CREATE INDEX IF NOT EXISTS limits_expiry ON request_limits(expires_at);
 -- The login profile is never reused as a public profile.
 CREATE TABLE IF NOT EXISTS creators (
   uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  handle TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL DEFAULT '', bio TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0
+  handle TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL DEFAULT '',
+  profile_links TEXT NOT NULL DEFAULT '{"sites":[],"social":[]}', bio TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS works (
   id TEXT PRIMARY KEY, uid TEXT REFERENCES users(id) ON DELETE CASCADE,
@@ -49,6 +50,10 @@ CREATE TABLE IF NOT EXISTS follows (
   uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   target TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   stamp INTEGER NOT NULL, PRIMARY KEY(uid,target)
+);
+CREATE TABLE IF NOT EXISTS team_followers (
+  uid TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stamp INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS by_creator ON follows(target,stamp);
 INSERT OR IGNORE INTO works(id,kind,title,tech,live) VALUES

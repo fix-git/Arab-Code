@@ -1,3 +1,4 @@
+import { Mark } from "../Preferences";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -8,6 +9,12 @@ import type { Identity, PublicProfile } from "../../lib/hub";
 
 export function Avatar({ person }: { person: Identity }) {
   const [broken, set] = useState("");
+  if (person.handle === "arabcode")
+    return (
+      <span className="ac-avatar ac-team" aria-hidden="true">
+        <Mark />
+      </span>
+    );
   const src = person.avatar;
   return (
     <span className="ac-avatar" aria-hidden="true">
@@ -121,7 +128,7 @@ export function Directory({
   }, [term]);
   const rows = [
     { handle: "arabcode", displayName: "Arab code" },
-    ...(matches ?? people),
+    ...(matches ?? people).filter((p) => p.handle !== "arabcode"),
   ]
     .filter(
       (p) =>

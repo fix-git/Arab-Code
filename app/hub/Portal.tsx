@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  useOptimistic,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -37,6 +43,7 @@ import { Studio, Creation, Detail } from "./Studio";
 import { Plans, SettingsPage } from "./Services";
 import { useReactions } from "./useReactions";
 import { Avatar, Byline, Cover, Directory, ShareProfile } from "./Profile";
+import { PublicLinks } from "./ProfileLinks";
 import { Bio } from "./Bio";
 import "./portal.css";
 const icons = [
@@ -371,10 +378,16 @@ export default function Portal({
       </Empty>
     );
   }
+  const [followingPending, followTransition] = useTransition();
+  const [followIntent, setFollowIntent] = useOptimistic<boolean | null>(null);
   function profile(handle: string) {
     const other = people.find((p) => p.handle === handle);
     const owner = handle === me.handle;
     const items = published.filter((w) => w.handle === handle);
+    const likes = items.reduce((sum, w) => sum + w.likes, 0);
+    const following = followIntent ?? !!other?.following;
+    const followers =
+      (other?.followers || 0) + Number(following) - Number(!!other?.following);
     return (
       <>
         <section className="ac-box ac-public">
@@ -387,18 +400,23 @@ export default function Portal({
                   <Link className="ac-soft" href={path("settings")}>
                     {t("تعديل الملف", "Edit profile")}
                   </Link>
-                ) : handle !== "arabcode" ? (
+                ) : (
                   <button
-                    className="ac-btn"
+                    className={following ? "ac-soft" : "ac-btn"}
+                    disabled={followingPending}
+                    aria-pressed={following}
                     onClick={() =>
-                      run({ type: "follow", handle, on: !other?.following })
+                      followTransition(async () => {
+                        if (member) setFollowIntent(!following);
+                        await run({ type: "follow", handle, on: !following });
+                      })
                     }
                   >
-                    {other?.following
+                    {following
                       ? t("إلغاء المتابعة", "Unfollow")
                       : t("متابعة", "Follow")}
                   </button>
-                ) : null}
+                )}
                 <ShareProfile handle={handle} />
               </div>
             </div>
@@ -414,11 +432,20 @@ export default function Portal({
             ) : handle === "arabcode" ? (
               <p>{t("أمثلة من فريق المنصة", "Examples by Arab code")}</p>
             ) : null}
-            <div className="ac-row">
-              <strong>{other?.followers || 0}</strong> {t("متابع", "followers")}
-              <span>·</span>
-              <strong>{items.length}</strong>{" "}
-              {t("أعمال منشورة", "published works")}
+            <PublicLinks links={owner ? me.links : other?.links} />
+            <div className="ac-stats" aria-live="polite">
+              <span>
+                <strong>{followers}</strong>
+                {t("متابع", "Followers")}
+              </span>
+              <span>
+                <strong>{likes}</strong>
+                {t("إعجاب", "Likes")}
+              </span>
+              <span>
+                <strong>{items.length}</strong>
+                {t("أعمال منشورة", "Published works")}
+              </span>
             </div>
           </div>
         </section>

@@ -1,3 +1,5 @@
+import { LinkEditor } from "./ProfileLinks";
+import { normalizeLinks, type ProfileLinks } from "../../lib/profile-links";
 import { PhotoEditor } from "./Profile";
 import { Bio } from "./Bio";
 import { useState } from "react";
@@ -23,6 +25,9 @@ export function SettingsPage({
   const [handle, H] = useState(me.handle),
     [bio, B] = useState(me.bio),
     [displayName, D] = useState(me.displayName || ""),
+    [links, setLinks] = useState<ProfileLinks>(
+      me.links ?? { sites: [], social: [] },
+    ),
     [preview, P] = useState(false),
     [saving, save] = useState(false),
     [status, S] = useState("");
@@ -49,8 +54,26 @@ export function SettingsPage({
           e.preventDefault();
           S("");
           if (saving) return;
+          let clean: ProfileLinks;
+          try {
+            clean = normalizeLinks(links);
+          } catch {
+            S(
+              t(
+                "راجع أسماء الأزرار والروابط قبل الحفظ.",
+                "Check the button labels and URLs before saving.",
+              ),
+            );
+            return;
+          }
           save(true);
-          const r = await run({ type: "profile", handle, bio, displayName });
+          const r = await run({
+            type: "profile",
+            handle,
+            bio,
+            displayName,
+            links: clean,
+          });
           save(false);
           if (r?.handle) {
             H(r.handle);
@@ -124,6 +147,7 @@ export function SettingsPage({
           </small>
           <small dir="ltr">{bio.length}/1000</small>
         </div>
+        <LinkEditor links={links} update={setLinks} />
         <div className="ac-row ac-wrap">
           <button disabled={saving} className="ac-btn">
             {t("حفظ التعديلات", "Save changes")}

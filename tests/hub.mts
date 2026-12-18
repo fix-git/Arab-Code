@@ -167,3 +167,16 @@ assert.equal((await list("alex")).me.avatar, null);
 console.log(
   "PASS public profiles / privacy, name search, separate photo slots, stale writes and cleanup leases",
 );
+
+const teamFollow = { type: "follow", handle: "arabcode", on: true } as const;
+await send("alex", teamFollow);
+await send("alex", teamFollow);
+assert.equal((await list("alex")).team.following, 1);
+assert.equal((await list("kira")).team.following, 0);
+assert.equal((await list("")).team.followers, 1);
+await send("kira", teamFollow);
+await send("alex", { ...teamFollow, on: false });
+assert.equal((await list("alex")).team.following, 0);
+assert.equal((await list("kira")).team.following, 1);
+assert.equal((await list("")).team.followers, 1);
+console.log("PASS independent, persistent and idempotent team follows");

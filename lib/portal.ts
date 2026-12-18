@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizeLinks } from "./profile-links";
 import { index, open, seal } from "./auth/crypto";
 import { sessionDigest, decodeUser, type Row } from "./auth/session";
 import { store } from "./auth/store";
@@ -38,6 +39,7 @@ export async function readPortal(
     (await execute<Snapshot>(uid, { type: "list", item, person }));
 
   if (!data.me) throw Error("Missing profile");
+  if (data.team) data.people.push(data.team);
   if (data.source?.startsWith("v1:"))
     data.source = JSON.stringify(
       open<FileItem[]>("files:" + uid + ":" + item, data.source.slice(3)),
@@ -59,7 +61,8 @@ export function mutate(uid: string, input: Record<string, unknown>) {
     const handle = str(input.handle, 24).toLowerCase();
     if (
       !handlePattern.test(handle) ||
-      ["arabcode", "admin", "support", "moderator", "bmg"].includes(handle)
+      (type === "profile" && handle === "arabcode") ||
+      ["admin", "support", "moderator", "bmg"].includes(handle)
     )
       throw new RangeError();
     if (
@@ -80,7 +83,16 @@ export function mutate(uid: string, input: Record<string, unknown>) {
     return execute(
       uid,
       type === "profile"
-        ? { type, handle, displayName, bio: str(input.bio, 1000) }
+        ? {
+            type,
+            handle,
+            displayName,
+            bio: str(input.bio, 1000),
+            links:
+              input.links === undefined
+                ? undefined
+                : JSON.stringify(normalizeLinks(input.links)),
+          }
         : { type, handle, on },
     );
   }

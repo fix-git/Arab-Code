@@ -26,7 +26,13 @@ type HubAction =
       revision: number;
     }
   | { type: "delete"; item: string }
-  | { type: "profile"; handle: string; bio: string; displayName?: string }
+  | {
+      type: "profile";
+      handle: string;
+      bio: string;
+      displayName?: string;
+      links?: string;
+    }
   | { type: "follow"; handle: string; on: boolean }
   | {
       type: "mark";
@@ -56,7 +62,10 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
     const { item, person } = a;
     const results = (await db.batch([
       uid && alias ? setup : db.prepare("SELECT 1"),
-      sql(`SELECT ${identity},c.seen FROM creators c WHERE c.uid=?`, uid),
+      sql(
+        `SELECT ${identity},c.seen,c.profile_links links FROM creators c WHERE c.uid=?`,
+        uid,
+      ),
       sql(
         `WITH pool AS (
        SELECT id FROM (SELECT id FROM works WHERE live=1 ORDER BY updated DESC LIMIT 100)
@@ -83,10 +92,11 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         uid,
       ),
       sql(
-        `SELECT ${identity},(SELECT count(*) FROM follows WHERE target=c.uid) followers,
+        `SELECT ${identity},CASE WHEN c.handle=? THEN c.profile_links END links,(SELECT count(*) FROM follows WHERE target=c.uid) followers,
       EXISTS(SELECT 1 FROM follows WHERE uid=? AND target=c.uid) following
       FROM creators c
       ORDER BY c.uid=? DESC,c.handle=? DESC,following DESC,followers DESC,c.rowid DESC LIMIT 100`,
+        person,
         uid,
         uid,
         person,
@@ -113,11 +123,25 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         item,
         uid,
       ),
+      sql(
+        `SELECT count(*) followers, EXISTS(SELECT 1 FROM team_followers WHERE uid=?) following FROM team_followers`,
+        uid,
+      ),
     ])) as { results: Record<string, unknown>[] }[];
-    const [, me, works, people, events, comments, doc] = results.map(
+    const [, me, works, people, events, comments, doc, team] = results.map(
       (s) => s.results,
     );
+    for (const row of [...me, ...people]) {
+      if (typeof row.links === "string") row.links = JSON.parse(row.links);
+      else delete row.links;
+    }
     return {
+      team: {
+        handle: "arabcode",
+        displayName: "Arab code",
+        bio: "",
+        ...team[0],
+      },
       me: uid ? me[0] : { handle: "", bio: "", seen: 0 },
       works,
       people,
@@ -131,10 +155,11 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
   switch (a.type) {
     case "profile":
       return sql(
-        "UPDATE OR IGNORE creators SET handle=?,bio=?,display_name=COALESCE(?,display_name) WHERE uid=? RETURNING handle",
+        "UPDATE OR IGNORE creators SET handle=?,bio=?,display_name=COALESCE(?,display_name),profile_links=COALESCE(?,profile_links) WHERE uid=? RETURNING handle",
         a.handle,
         a.bio,
         a.displayName ?? null,
+        a.links ?? null,
         uid,
       ).first();
     case "read":
@@ -176,6 +201,17 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         uid,
       ).first();
     case "follow":
+      // Team works have a NULL owner. No fake login or sentinel user is needed.
+      if (a.handle === "arabcode") {
+        if (a.on)
+          await sql(
+            "INSERT OR IGNORE INTO team_followers(uid,stamp) VALUES(?,?)",
+            uid,
+            now,
+          ).run();
+        else await sql("DELETE FROM team_followers WHERE uid=?", uid).run();
+        return ok;
+      }
       if (a.on)
         await sql(
           "INSERT OR IGNORE INTO follows SELECT ?,uid,? FROM creators WHERE handle=? AND uid<>?",

@@ -69,6 +69,57 @@ assert.equal(
 const signup = await post("register", credentials);
 assert.equal(signup.status, 200);
 const cookie = session(signup);
+const hub = async (data: object) =>
+  (
+    await fetch(base + "/api/hub", {
+      method: "POST",
+      headers: { Origin: base, cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    })
+  ).status;
+const profile = { type: "profile", handle: "qatester", bio: "" };
+assert.equal(await hub({ ...profile, handle: "arabcode" }), 400);
+assert.equal(await hub({ type: "follow", handle: "arabcode", on: true }), 200);
+for (const value of [
+  "javascript:alert(1)",
+  "data:text/html,test",
+  "https://user:pass@example.org",
+  "file:///tmp/test",
+  42,
+]) {
+  assert.equal(
+    await hub({ ...profile, links: { sites: [], social: [value] } }),
+    400,
+  );
+}
+const social = [
+  "github.com/qa",
+  "https://www.facebook.com/qa",
+  "https://x.com/qa",
+  "https://instagram.com/qa",
+];
+assert.equal(
+  await hub({
+    ...profile,
+    links: { sites: [], social: [...social, "https://t.me/qa"] },
+  }),
+  400,
+);
+const sites = [{ label: "Portfolio", url: "example.org/demo" }];
+assert.equal(await hub({ ...profile, links: { sites, social } }), 200);
+assert.equal(await hub(profile), 200);
+const publicPage = await (await get("/en/u/qatester")).text();
+assert.match(publicPage, /href="https:\/\/example.org\/demo"/);
+assert.match(publicPage, /href="https:\/\/github.com\/qa"/);
+assert.doesNotMatch(publicPage, /qa@example.invalid/);
+assert.equal(await hub({ ...profile, links: { sites: [], social: [] } }), 200);
+assert.doesNotMatch(
+  await (await get("/en/u/qatester")).text(),
+  /example.org\/demo/,
+);
+console.log(
+  "PASS profile links, four-account limit, URL validation, reserved team identity and guest visibility",
+);
 for (const lang of ["ar", "en"]) {
   for (const path of ["tools", "learn"])
     assert.equal((await get("/" + lang + "/" + path, cookie)).status, 404);

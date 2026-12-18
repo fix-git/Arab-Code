@@ -1,3 +1,4 @@
+import type { ProfileLinks } from "./profile-links";
 export const kinds = [
   "project",
   "web",
@@ -34,7 +35,11 @@ export type Identity = {
   displayName?: string;
   avatar?: string | null;
 };
-export type PublicProfile = Identity & { bio: string; cover?: string | null };
+export type PublicProfile = Identity & {
+  bio: string;
+  cover?: string | null;
+  links?: ProfileLinks;
+};
 export type Creator = PublicProfile & {
   followers: number;
   following: number;
@@ -52,6 +57,7 @@ export type Snapshot = {
   me: PublicProfile & { seen: number };
   works: Work[];
   people: Creator[];
+  team?: Creator;
   events: Activity[];
   comments: Activity[];
   source?: string;
