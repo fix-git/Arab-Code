@@ -15,13 +15,24 @@ const d=(await r.json()).data
 if(!d)return
 log("host",new URL(d.url).hostname,"delete",!!d.delete_url,"expiry",d.expiration)
 if(!/^https:\/\/ibb\.co\/[\w-]+\/[a-f0-9]{32}$/i.test(d.delete_url))return
-const g=await fetch(d.delete_url,{redirect:"manual",signal:AbortSignal.timeout(7000)})
-const h=await g.text()
-log("deletePage",g.status,"redirect",!!g.headers.get("location"),"cookies",g.headers.getSetCookie().length)
-for(const [x] of h.matchAll(/<(?:form|input|button)\b[^>]*>/gi)){
-const attrs=[...x.matchAll(/\b(name|type|method|data-action|data-confirm|id)=["']([\w-]{1,23})["']/gi)].map(m=>m[1]+":"+m[2])
-if(attrs.length)log(x.split(/[\s>]/)[0],attrs.join(","))
+log("confirmed",await removeHosted(d.delete_url))
 }
-log("tokens",h.includes('auth_token'),"confirm",h.includes("confirm"),"deletion",/image (?:has been )?deleted/i.test(h))
+export async function removeHosted(link:string){
+const parts=/^https:\/\/ibb\.co\/([\w-]+)\/([a-f0-9]{32})$/i.exec(link);
+if(!parts)return false;
+const [,id,hash]=parts;
+const page=await fetch(link,{signal:AbortSignal.timeout(6000),redirect:"error",cache:"no-store"});
+if(page.status===404||page.status===410)return true;
+if(!page.ok)return false;
+const html=await page.text();
+const token=html.match(/\bauth_token["']?\s*[:=]\s*["']([a-z0-9_-]+)["']/i)?.[1];
+const body=new URLSearchParams({action:"delete",delete:"image",from:"resource",pathname:"/"+id+"/"+hash,
+"deleting[id]":id,"deleting[hash]":hash,"deleting[privacy]":"public","deleting[type]":"image",auth_token:token||""});
+const answer=await fetch("https://ibb.co/json",{body,method:"POST",headers:{accept:"application/json","x-requested-with":"XMLHttpRequest",origin:"https://ibb.co"},signal:AbortSignal.timeout(6000),redirect:"error",cache:"no-store"});
+const out=await answer.json().catch(()=>null);
+log("post",answer.status,!!token,Number(out?.status_code),Object.keys(out||{}).filter(x=>/^\w{1,15}$/.test(x)).join(","),Number(out?.error?.code));
+const check=await fetch("https://ibb.co/"+id,{redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(6000)});
+log("viewer",check.status);
+return answer.ok&&out?.status_code===200;
 }
 try{await test()}catch{log("unavailable")}
