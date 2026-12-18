@@ -6,6 +6,7 @@ import {
   throttle,
 } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
+import { readHostedPhoto } from "../../../../lib/legacy-profile-photo";
 import {
   drainImages,
   maxImageBytes,
@@ -61,12 +62,25 @@ async function change(req: NextRequest) {
         }
         chunks.push(value);
       }
-      next = await uploadImage(
-        await normalizeImage(Buffer.concat(chunks), slot),
-      );
+      const normalized = await normalizeImage(Buffer.concat(chunks), slot);
+      try {
+        next = await uploadImage(normalized);
+      } catch {
+        return json({ error: "host_unavailable" }, 503);
+      }
     }
     let result;
     try {
+      if (next.url) {
+        // Upload success does not guarantee the provider can serve the bytes.
+        // Briefly retry for CDN propagation, without touching the saved photo.
+        let readable = await readHostedPhoto(next.url, 3300);
+        if (!readable) {
+          await new Promise(resolve => setTimeout(resolve, 300));
+          readable = await readHostedPhoto(next.url, 3300);
+        }
+        if (!readable) return json({ error: "host_unavailable" }, 503);
+      }
       result = await store({
         op: "media",
         uid: user.id,
@@ -77,7 +91,9 @@ async function change(req: NextRequest) {
     } finally {
       // A network timeout can occur after a successful write. Only queue an
       // abandoned upload when the database confirms it is not currently in use.
-      if (!result && next.box) await store({ op: "orphan", ...next });
+      if (!result && next.box) {
+        await store({ op: "orphan", ...next }).catch(() => console.warn("Could not queue unused hosted image"));
+      }
       after(async () => {
         try {
           await drainImages();

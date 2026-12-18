@@ -1,3 +1,4 @@
+import { legacyPhotoPattern } from "../lib/profile-photo-path.ts";
 import { defaultMemberSettings, parseMemberSettingsPatch, type MemberSettings, type CommentPolicy, type FollowingVisibility } from "../lib/member-settings.ts";
 // The Worker accepts only short-lived signed commands, never arbitrary SQL.
 type Statement = {
@@ -415,6 +416,7 @@ export type Command =
       box: string;
       previous: string;
     }
+  | { op: "legacyPhotoExists"; url: string }
   | { op: "orphan"; box: string; url: string }
   | { op: "cleanup"; box?: string }
   | {
@@ -724,6 +726,9 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       ).run()) as { results: unknown[] };
       return rows.results;
     }
+    case "legacyPhotoExists":
+      if (typeof cmd.url !== "string" || cmd.url.length > 512 || !legacyPhotoPattern.test(cmd.url)) return false;
+      return !!await sql("SELECT 1 AS ok FROM profile_images WHERE url=?", cmd.url).first();
     case "media": {
       // Only a signed server command can supply a removal capability. Compare the
       // previous URL so a stale tab cannot replace or remove a newer image.

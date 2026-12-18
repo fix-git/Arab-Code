@@ -7,9 +7,14 @@ import { Camera, ImagePlus, Trash2, Check, X, Link2 } from "lucide-react";
 import { useDecision } from "../Decision";
 import { useText } from "./Components";
 import { agentBrand } from "../../lib/agent-identity";
+import { legacyPhotoPattern } from "../../lib/profile-photo-path";
 import type { Identity, PublicProfile } from "../../lib/hub";
 
-export function Avatar({ person }: { person: Identity }) {
+function photoSource(url?: string | null) {
+  return url && legacyPhotoPattern.test(url) ? "/api/profile/legacy-image?source=" + encodeURIComponent(url) : url;
+}
+
+export function Avatar({ person, onUnavailable }: { person: Identity; onUnavailable?: () => void }) {
   const [broken, set] = useState("");
   if (person.handle === "arabcode")
     return (
@@ -18,7 +23,7 @@ export function Avatar({ person }: { person: Identity }) {
       </span>
     );
   const brand = agentBrand(person.handle);
-  const src = brand?.avatar || person.avatar;
+  const src = photoSource(brand?.avatar || person.avatar);
   return (
     <span
       className={brand ? `ac-avatar ac-agent-avatar${brand.darkTile ? " ac-agent-avatar-dark" : ""}` : "ac-avatar"}
@@ -30,7 +35,7 @@ export function Avatar({ person }: { person: Identity }) {
           src={src}
           alt=""
           referrerPolicy="no-referrer"
-          onError={() => set(src)}
+          onError={() => { set(src); onUnavailable?.(); }}
         />
       ) : (
         Array.from(person.displayName || person.handle || "A")[0]?.toUpperCase()
@@ -49,11 +54,14 @@ export function Byline({ person }: { person: Identity }) {
     </>
   );
 }
-export function Cover({ url, handle }: { url?: string | null; handle?: string }) {
+export function Cover({ url, handle, onUnavailable }: { url?: string | null; handle?: string; onUnavailable?: () => void }) {
+  const [broken, setBroken] = useState<string | null>(null);
   if (handle === "arabcode") return <OfficialCover />;
+  const src = photoSource(url);
   return (
     <div className="ac-profile-cover">
-      {url && <img src={url} alt="" referrerPolicy="no-referrer" />}
+      {src && src !== broken && <img src={src} alt="" referrerPolicy="no-referrer"
+        onError={() => { setBroken(src); onUnavailable?.(); }} />}
     </div>
   );
 }
@@ -113,6 +121,7 @@ export function PhotoEditor({ me }: { me: PublicProfile }) {
   const [busy, lock] = useState(false),
     [notice, say] = useState("");
   const [photos, setPhotos] = useState({ avatar: me.avatar, cover: me.cover });
+  const [unavailable, setUnavailable] = useState<Partial<Record<Slot, string>>>({});
   useEffect(
     () => setPhotos({ avatar: me.avatar, cover: me.cover }),
     [me.avatar, me.cover],
@@ -137,10 +146,10 @@ export function PhotoEditor({ me }: { me: PublicProfile }) {
           "حذف " + label(s) + "؟",
           "Remove " + label(s).toLowerCase() + "?",
         ),
-        description: t(
-          "ستُزال من ملفك ونطلب حذفها نهائيًا من ImgBB.",
-          "It will be removed from your profile and sent for permanent deletion at ImgBB.",
-        ),
+        description: legacyPhotoPattern.test(photos[s] || "") ? t(
+          "هتتشال من ملفك، وهنطلب من ImgBB يحذف النسخة القديمة.",
+          "It will be removed from your profile and we’ll ask ImgBB to delete the old copy.",
+        ) : t("هتتحذف الصورة من ملفك.", "The photo will be removed from your profile."),
         action: t("حذف", "Delete"),
       }))
     )
@@ -174,6 +183,11 @@ export function PhotoEditor({ me }: { me: PublicProfile }) {
           );
           return;
         }
+        if (r.status === 503 && (await r.json().catch(() => null))?.error === "host_unavailable") {
+          say(t("مضيف الصور مش قادر يعرض الصورة الجديدة. الصورة المحفوظة ما اتغيرتش. جرّب تاني بعد شوية.",
+            "The image host can’t serve the new photo. Your saved photo hasn’t changed. Try again later."));
+          return;
+        }
         if (r.status === 429) {
           say(t("محاولات كثيرة. حاول لاحقًا.", "Too many attempts. Try later."));
           return;
@@ -200,8 +214,12 @@ export function PhotoEditor({ me }: { me: PublicProfile }) {
   const preview = (s: Slot) => (pending?.slot === s ? pending.url : photos[s]);
   return (
     <div className="ac-photos">
-      <Cover url={preview("cover")} />
-      <Avatar person={{ ...me, avatar: preview("avatar") }} />
+      <Cover url={preview("cover")} onUnavailable={() => {
+        if (pending?.slot !== "cover" && photos.cover) setUnavailable(prev => ({ ...prev, cover: photos.cover! }));
+      }} />
+      <Avatar person={{ ...me, avatar: preview("avatar") }} onUnavailable={() => {
+        if (pending?.slot !== "avatar" && photos.avatar) setUnavailable(prev => ({ ...prev, avatar: photos.avatar! }));
+      }} />
       <input
         hidden
         ref={input}
@@ -289,15 +307,17 @@ export function PhotoEditor({ me }: { me: PublicProfile }) {
         {pending
           ? photos[pending.slot]
             ? t(
-                "الحفظ يستبدل الصورة ويحذف السابقة من ImgBB.",
-                "Saving replaces the photo and deletes the old one from ImgBB.",
+                "الحفظ هيستبدل الصورة الحالية.",
+                "Saving replaces the current photo.",
               )
             : t("احفظ الصورة لنشرها على ملفك.", "Save the photo to publish it.")
           : t(
-              "صور عامة على ImgBB حتى ٤ ميجابايت. يفضّل غلاف بمقاس ١٥٠٠ × ٥٠٠.",
-              "Public images on ImgBB up to 4 MB. Recommended cover size 1500 × 500.",
+              "صور عامة مستضافة على ImgBB. حدّ الرفع ٤ ميجابايت. يفضّل غلاف بمقاس ١٥٠٠ × ٥٠٠.",
+              "Public photos hosted on ImgBB. Upload up to 4 MB. Recommended cover size: 1500 × 500.",
             )}
       </small>
+      {!pending && (["avatar", "cover"] as const).some(s => photos[s] && photos[s] === unavailable[s]) &&
+        <p role="status">{t("في صورة محفوظة ما اتحمّلتش. تقدر تستبدلها من جهازك.", "A saved photo couldn't load. You can replace it from your device.")}</p>}
       {notice && <div role="status">{notice}</div>}
       {modal}
     </div>
