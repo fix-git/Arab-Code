@@ -2004,3 +2004,20 @@
 .ac-admin-announce textarea {
   resize: vertical;
 }
+.ac-verified-owner {
+  color: #92400e;
+}
+.ac-tag.ac-tag-owner {
+  color: #92400e;
+  border-color: #d97706;
+  background: rgba(217, 119, 6, 0.12);
+  font-weight: 700;
+}
+.ac-owner-avatar {
+  box-shadow:
+    0 0 0 2px #92400e,
+    0 0 0 4px rgba(217, 119, 6, 0.35);
+}
+.ac-admin-owner {
+  border-color: #d97706;
+}

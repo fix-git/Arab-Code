@@ -61,7 +61,7 @@ type Overview = {
   comments: AdminComment[];
 };
 
-export function AdminPanel() {
+export function AdminPanel({ owner = false }: { owner?: boolean }) {
   const { t, en } = useText();
   const [data, setData] = useState<Overview | null>(null);
   const [notice, setNotice] = useState("");
@@ -176,14 +176,49 @@ export function AdminPanel() {
           <BadgeCheck />
           {u.verified ? t("إلغاء التوثيق", "Unverify") : t("توثيق", "Verify")}
         </button>
-        <button
-          className="ac-soft"
-          disabled={!u.handle || seed || busy === "r:" + u.id}
-          onClick={() => roleUser(u)}
-        >
-          <ShieldCheck />
-          {isAdmin ? t("إزالة أدمن", "Demote") : t("ترقية لأدمن", "Make admin")}
-        </button>
+        {owner && (
+          <button
+            className="ac-soft"
+            disabled={!u.handle || seed || busy === "r:" + u.id}
+            onClick={() => roleUser(u)}
+          >
+            <ShieldCheck />
+            {isAdmin ? t("إزالة أدمن", "Demote") : t("ترقية لأدمن", "Make admin")}
+          </button>
+        )}
+        {owner && u.handle && !seed && (
+          <button
+            className="ac-soft"
+            disabled={busy === "du:" + u.id}
+            onClick={() => {
+              if (
+                !confirm(
+                  t(
+                    "حذف هذا الحساب نهائيًا بكل بياناته؟",
+                    "Permanently delete this account and all its data?",
+                  ),
+                )
+              )
+                return;
+              act(
+                "du:" + u.id,
+                { type: "deleteUser", handle: u.handle },
+                () =>
+                  setData((d) =>
+                    d
+                      ? {
+                          ...d,
+                          users: d.users.filter((x) => x.id !== u.id),
+                        }
+                      : d,
+                  ),
+              );
+            }}
+          >
+            <Trash2 />
+            {t("حذف الحساب", "Delete account")}
+          </button>
+        )}
       </>
     );
   };
@@ -239,6 +274,9 @@ export function AdminPanel() {
       )
     : data.works;
   const nav: [string, string][] = [
+    ...(owner
+      ? [["#admin-owner", t("قسم المالك", "Owner console")] as [string, string]]
+      : []),
     ["#admin-candidates", t("مطورون محتملون", "Prospective developers")],
     ["#admin-users", t("المستخدمون", "Users")],
     ["#admin-works", t("الأعمال", "Works")],
@@ -279,6 +317,51 @@ export function AdminPanel() {
         ))}
       </div>
 
+      {owner && (
+        <section className="ac-box ac-admin-owner" id="admin-owner">
+          <h3>
+            <ShieldCheck /> {t("قسم المالك — إدارة الأدمن", "Owner console — admin management")}
+          </h3>
+          <p>
+            <small>
+              {en
+                ? "You are the platform owner. Only you can grant or revoke admin roles and permanently delete accounts."
+                : "أنت مالك المنصة. وحدك من يمنح أو يلغي صلاحيات الأدمن ويحذف الحسابات نهائيًا."}
+            </small>
+          </p>
+          {data.users
+            .filter(
+              (u) =>
+                u.role === "admin" ||
+                (u.handle && isSeedAdminHandle(u.handle)),
+            )
+            .map((u) => (
+              <div className="ac-admin-row" key={u.id}>
+                <span dir="ltr">
+                  <bdi>@{u.handle}</bdi>
+                </span>
+                <VerifiedBadge person={personOf(u)} />
+                <span className="ac-tag">
+                  {u.handle && isSeedAdminHandle(u.handle)
+                    ? t("أدمن أساسي", "Seed admin")
+                    : t("أدمن قاعدة بيانات", "Database admin")}
+                </span>
+                <span className="sp" />
+                {!(u.handle && isSeedAdminHandle(u.handle)) && (
+                  <button
+                    className="ac-soft"
+                    disabled={busy === "r:" + u.id}
+                    onClick={() => roleUser(u)}
+                  >
+                    <ShieldCheck />
+                    {t("إزالة أدمن", "Demote")}
+                  </button>
+                )}
+              </div>
+            ))}
+        </section>
+      )}
+
       <section className="ac-box" id="admin-candidates">
         <h3>
           <TrendingUp /> {t("مطورون محتملون", "Prospective developers")}
@@ -312,6 +395,16 @@ export function AdminPanel() {
 
       <section className="ac-box" id="admin-users">
         <h3>{t("المستخدمون والتوثيق والصلاحيات", "Users, verification and roles")}</h3>
+        {!owner && (
+          <p>
+            <small>
+              {t(
+                "منح صلاحيات الأدمن وحذف الحسابات مقتصران على مالك المنصة.",
+                "Admin grants and account deletion are reserved to the platform owner.",
+              )}
+            </small>
+          </p>
+        )}
         <div className="ac-admin-tools">
           <label>
             <Search />

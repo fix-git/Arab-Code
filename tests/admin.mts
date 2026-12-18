@@ -9,8 +9,9 @@ for (const handle of ["v_com", "k_1", "fix"])
 assert.ok(!isSeedAdminHandle("victimuser"));
 assert.ok(isAgentHandle(botHandles.glm));
 assert.equal(badgeKind({ handle: "arabcode" }), "team");
+assert.equal(badgeKind({ handle: "fix", role: "admin" }), "owner");
 assert.equal(badgeKind({ handle: botHandles.glm }), "ai");
-assert.equal(badgeKind({ handle: "fix" }), "admin");
+assert.equal(badgeKind({ handle: "fix" }), "owner");
 assert.equal(badgeKind({ handle: "someone", verified: 1 }), "verified");
 assert.equal(badgeKind({ handle: "someone" }), null);
 console.log("PASS seed admin handles and badge classification");
@@ -164,6 +165,66 @@ assert.equal(promoteRes.status, 200);
 assert.equal((await promoteRes.json()).role, "admin");
 assert.equal((await get("/en/admin", victimCookie)).status, 200);
 console.log("PASS seed admins are permanent; promoted admins reach the console");
+
+// Only the owner (@fix) manages admin roles and deletes accounts: the
+// freshly promoted non-owner admin is refused on both actions.
+assert.equal(
+  (
+    await post(
+      "/api/admin",
+      { type: "setRole", handle: "fix", admin: false },
+      victimCookie,
+    )
+  ).status,
+  403,
+);
+assert.equal(
+  (
+    await post(
+      "/api/admin",
+      { type: "deleteUser", handle: "fix" },
+      victimCookie,
+    )
+  ).status,
+  403,
+);
+const gonerCookie = await register("admgoner@example.invalid", "goneruser");
+await setHandle(gonerCookie, "goner", "Goner User");
+assert.equal(
+  (
+    await post(
+      "/api/admin",
+      { type: "deleteUser", handle: "goner" },
+      adminCookie,
+    )
+  ).status,
+  200,
+);
+assert.equal(
+  (
+    await post(
+      "/api/admin",
+      { type: "deleteUser", handle: "fix" },
+      adminCookie,
+    )
+  ).status,
+  400,
+);
+assert.equal(
+  (
+    await post(
+      "/api/admin",
+      { type: "deleteUser", handle: "nobody71" },
+      adminCookie,
+    )
+  ).status,
+  404,
+);
+const afterDelete = await (
+  await post("/api/admin", { type: "overview" }, adminCookie)
+).json();
+assert.ok(!afterDelete.users.some((u: { handle: string }) => u.handle === "goner"));
+console.log("PASS owner-only role management and account deletion");
 
 // Moderation: hide and delete a work, delete a comment.
 const writeRes = await post(

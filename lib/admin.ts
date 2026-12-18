@@ -1,5 +1,5 @@
 import "server-only";
-import { isSeedAdminHandle } from "./admin-identity";
+import { isOwnerHandle, isSeedAdminHandle } from "./admin-identity";
 import { sessionDigest, type Row } from "./auth/session";
 import { store } from "./auth/store";
 
@@ -8,6 +8,7 @@ export type AdminStatus = {
   handle: string;
   role: string;
   admin: boolean;
+  owner: boolean;
   creatorVerified: boolean;
 };
 
@@ -32,6 +33,7 @@ export async function adminStatus(): Promise<AdminStatus | null> {
     handle,
     role,
     admin: role === "admin" || isSeedAdminHandle(handle),
+    owner: isOwnerHandle(handle),
     creatorVerified: !!user.verified,
   };
 }

@@ -14,6 +14,8 @@ type Bindings = {
 };
 // Seed administrators by public handle. Keep lib/admin-identity.ts in sync.
 const ADMIN_HANDLES: string[] = ["v_com", "k_1", "fix"];
+// The owner alone may grant/revoke admin roles and delete accounts.
+const OWNER_HANDLES: string[] = ["fix"];
 type HubAction =
   | { type: "list"; item: string; person: string }
   | {
@@ -444,7 +446,8 @@ export type Command =
         | { type: "setLive"; item: string; live: boolean }
         | { type: "deleteWork"; item: string }
         | { type: "deleteComment"; key: string }
-        | { type: "announce"; title: string; summary: string };
+        | { type: "announce"; title: string; summary: string }
+        | { type: "deleteUser"; handle: string };
     };
 
 const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -463,6 +466,14 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       !!row &&
       (row.role === "admin" || ADMIN_HANDLES.includes(String(row.handle || "")))
     );
+  };
+  const ownerCaller = async (uid: string) => {
+    if (!uid) return false;
+    const row = await sql(
+      "SELECT c.handle handle FROM users u LEFT JOIN creators c ON c.uid=u.id WHERE u.id=?",
+      uid,
+    ).first();
+    return !!row && OWNER_HANDLES.includes(String(row.handle || ""));
   };
   switch (cmd.op) {
     case "memberSettings": {
@@ -914,6 +925,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           a.handle,
         ).first();
       if (a.type === "setRole") {
+        if (!(await ownerCaller(cmd.uid))) return { error: "forbidden" };
         if (ADMIN_HANDLES.includes(a.handle) && !a.admin)
           return { error: "seed_admin" };
         return sql(
@@ -930,6 +942,33 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         ).first();
       if (a.type === "deleteWork")
         return sql("DELETE FROM works WHERE id=? RETURNING id", a.item).first();
+      if (a.type === "deleteUser") {
+        if (!(await ownerCaller(cmd.uid))) return { error: "forbidden" };
+        if (ADMIN_HANDLES.includes(a.handle) || a.handle === "arabcode")
+          return { error: "protected" };
+        const target = await sql(
+          "SELECT uid FROM creators WHERE handle=?",
+          a.handle,
+        ).first();
+        if (!target) return null;
+        const uid = String(target.uid);
+        await db.batch([
+          sql("DELETE FROM comment_hearts WHERE uid=? OR comment IN (SELECT id FROM interactions WHERE uid=?)", uid, uid),
+          sql("DELETE FROM comment_links WHERE child IN (SELECT id FROM interactions WHERE uid=?) OR parent IN (SELECT id FROM interactions WHERE uid=?)", uid, uid),
+          sql("DELETE FROM interactions WHERE target IN (SELECT id FROM works WHERE uid=?)", uid),
+          sql("DELETE FROM interactions WHERE uid=?", uid),
+          sql("DELETE FROM follows WHERE uid=? OR target=?", uid, uid),
+          sql("DELETE FROM team_followers WHERE uid=?", uid),
+          sql("DELETE FROM profile_images WHERE uid=?", uid),
+          sql("DELETE FROM session_devices WHERE token_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)", uid),
+          sql("DELETE FROM sessions WHERE user_id=?", uid),
+          sql("DELETE FROM works WHERE uid=?", uid),
+          sql("DELETE FROM member_settings WHERE uid=?", uid),
+          sql("DELETE FROM creators WHERE uid=?", uid),
+          sql("DELETE FROM users WHERE id=? RETURNING id", uid),
+        ]);
+        return { id: uid, handle: a.handle };
+      }
       if (a.type === "announce") {
         const id = crypto.randomUUID();
         await sql(

@@ -32,6 +32,8 @@ function parseAction(data: Record<string, unknown>): AdminAction | null {
       return keyPattern.test(item) ? { type: "deleteWork", item } : null;
     case "deleteComment":
       return keyPattern.test(key) ? { type: "deleteComment", key } : null;
+    case "deleteUser":
+      return handlePattern.test(handle) ? { type: "deleteUser", handle } : null;
     case "announce": {
       const title = typeof data.title === "string" ? data.title.trim() : "";
       const summary =
@@ -85,12 +87,18 @@ export async function POST(req: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return json({ error: "session" }, 401);
-    if (!(await adminStatus().catch(() => null))?.admin)
-      return json({ error: "forbidden" }, 403);
+    const status = await adminStatus().catch(() => null);
+    if (!status?.admin) return json({ error: "forbidden" }, 403);
     if (await throttle(req, "admin", 60, user.id))
       return json({ error: "limit" }, 429);
     const action = parseAction(data as Record<string, unknown>);
     if (!action) return json({ error: "invalid" }, 400);
+    // Role management and account deletion belong to the owner alone.
+    if (
+      (action.type === "setRole" || action.type === "deleteUser") &&
+      !status.owner
+    )
+      return json({ error: "forbidden" }, 403);
     const result = await store<Record<string, unknown> | null>({
       op: "admin",
       uid: user.id,
@@ -99,6 +107,8 @@ export async function POST(req: NextRequest) {
     if (result?.error === "forbidden") return json({ error: "forbidden" }, 403);
     if (result?.error === "seed_admin")
       return json({ error: "seed_admin" }, 400);
+    if (result?.error === "protected")
+      return json({ error: "protected" }, 400);
     if (!result) return json({ error: "missing" }, 404);
     return json(result);
   } catch {

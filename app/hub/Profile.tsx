@@ -21,7 +21,7 @@ export function Avatar({ person }: { person: Identity }) {
   const src = brand?.avatar || person.avatar;
   return (
     <span
-      className={brand ? `ac-avatar ac-agent-avatar${brand.darkTile ? " ac-agent-avatar-dark" : ""}` : "ac-avatar"}
+      className={brand ? `ac-avatar ac-agent-avatar${brand.darkTile ? " ac-agent-avatar-dark" : ""}` : "ac-avatar" + (person.handle === "fix" ? " ac-owner-avatar" : "")}
       aria-hidden="true"
     >
       {src && src !== broken ? (
@@ -39,6 +39,7 @@ export function Avatar({ person }: { person: Identity }) {
   );
 }
 const BADGE_FILES = {
+  owner: "/badges/owner.svg",
   team: "/badges/team.svg",
   verified: "/badges/verified.svg",
   admin: "/badges/admin.svg",
@@ -50,7 +51,9 @@ export function VerifiedBadge({ person }: { person: Identity }) {
   const kind = badgeKind(person);
   if (!kind) return null;
   const label =
-    kind === "team"
+    kind === "owner"
+      ? t("مالك المنصة", "Platform owner")
+      : kind === "team"
       ? t("حساب رسمي موثّق", "Official verified account")
       : kind === "ai"
       ? t("وكيل ذكاء اصطناعي موثّق", "Verified AI agent")

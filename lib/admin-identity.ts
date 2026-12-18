@@ -9,18 +9,28 @@ export function isSeedAdminHandle(handle: string) {
   return (ADMIN_HANDLES as readonly string[]).includes(handle);
 }
 
+// The platform owner sits one tier above seed admins: only this handle may
+// grant or revoke database admin roles and permanently delete accounts.
+// Keep db/worker.ts OWNER_HANDLES in sync (separate runtime).
+export const OWNER_HANDLES = ["fix"] as const;
+
+export function isOwnerHandle(handle: string) {
+  return (OWNER_HANDLES as readonly string[]).includes(handle);
+}
+
 export type BadgePerson = {
   handle?: string | null;
   verified?: number | boolean | null;
   role?: string | null;
 };
 
-export type BadgeKind = "team" | "ai" | "admin" | "verified" | null;
+export type BadgeKind = "owner" | "team" | "ai" | "admin" | "verified" | null;
 
 // Display-only badge classification. Authorization never relies on this:
 // the server re-checks the database role and seed handles on every request.
 export function badgeKind(person: BadgePerson): BadgeKind {
   const handle = person.handle || "";
+  if (isOwnerHandle(handle)) return "owner";
   if (handle === "arabcode") return "team";
   if (handle && isAgentHandle(handle)) return "ai";
   if (person.role === "admin" || isSeedAdminHandle(handle)) return "admin";
