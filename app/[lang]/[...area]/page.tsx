@@ -6,6 +6,11 @@ import { keyPattern, readPortal } from "../../../lib/portal";
 import { kinds } from "../../../lib/hub";
 import Portal from "../../hub/Portal";
 import { pages } from "../../hub/pages";
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-content",
+} as const;
 type Props = { params: Promise<{ lang: string; area: string[] }> };
 export async function generateMetadata({ params }: Props) {
   const { lang, area } = await params;

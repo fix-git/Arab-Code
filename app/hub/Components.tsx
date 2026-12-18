@@ -79,6 +79,35 @@ export function Art({
     </div>
   );
 }
+export function LikeButton({
+  liked,
+  count,
+  onLike,
+  disabled = false,
+}: {
+  liked: boolean;
+  count: number;
+  onLike: () => void;
+  disabled?: boolean;
+}) {
+  const { t } = useText();
+  const label = liked ? t("إلغاء الإعجاب", "Unlike") : t("إعجاب", "Like");
+  return (
+    <button
+      type="button"
+      className="ac-like"
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      aria-pressed={liked}
+      onClick={onLike}
+    >
+      <Heart />
+      {count}
+    </button>
+  );
+}
+
 export function MarkButton({
   w,
   run,
@@ -90,41 +119,29 @@ export function MarkButton({
 }) {
   const { t } = useText();
   const selected = !!(like ? w.liked : w.saved);
-
-  const label = like
-    ? selected
-      ? t("إلغاء الإعجاب", "Unlike")
-      : t("إعجاب", "Like")
-    : selected
-      ? t("إزالة من المحفوظات", "Unsave")
-      : t("حفظ", "Save");
+  const mark = () =>
+    run({
+      type: "mark",
+      kind: like ? "like" : "save",
+      on: !selected,
+      item: w.id,
+    });
+  if (like)
+    return <LikeButton liked={selected} count={w.likes} onLike={mark} />;
+  const label = selected ? t("إزالة من المحفوظات", "Unsave") : t("حفظ", "Save");
   return (
     <button
-      className={like ? "ac-like" : "ui-bookmark"}
+      className="ui-bookmark"
       aria-label={label}
       title={label}
       aria-pressed={selected}
-      onClick={async () => {
-        await run({
-          type: "mark",
-          kind: like ? "like" : "save",
-          on: !selected,
-          item: w.id,
-        });
-      }}
+      onClick={mark}
     >
-      {like ? (
-        <>
-          <Heart />
-          {w.likes}
-        </>
-      ) : (
-        <span className="bookmark" aria-hidden="true">
-          <svg viewBox="0 0 32 32">
-            <path d="M27 4v27a1 1 0 0 1-1.625.781L16 24.281l-9.375 7.5A1 1 0 0 1 5 31V4a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4z" />
-          </svg>
-        </span>
-      )}
+      <span className="bookmark" aria-hidden="true">
+        <svg viewBox="0 0 32 32">
+          <path d="M27 4v27a1 1 0 0 1-1.625.781L16 24.281l-9.375 7.5A1 1 0 0 1 5 31V4a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4z" />
+        </svg>
+      </span>
     </button>
   );
 }

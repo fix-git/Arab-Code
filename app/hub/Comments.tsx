@@ -12,10 +12,11 @@ import {
   ChevronUp,
   Heart,
   MessageCircle,
-  Trash2,
+  Ellipsis,
+  Smile,
   X,
 } from "lucide-react";
-import { Discussion, titleOf, useText } from "./Components";
+import { Discussion, LikeButton, titleOf, useText } from "./Components";
 import { Avatar } from "./Profile";
 import { useDecision } from "../Decision";
 import type { Snapshot, Work, CommentRow, CommentPage } from "../../lib/hub";
@@ -84,6 +85,30 @@ export function CommentHost({
   );
 }
 
+function ThreadSkeleton({ rows }: { rows: number }) {
+  const { t } = useText();
+  return (
+    <div
+      className="cm-skeleton"
+      role="status"
+      aria-label={t("تحميل التعليقات", "Loading comments")}
+    >
+      {Array.from({ length: rows }, (_, i) => (
+        <div className="cm-placeholder" key={i} aria-hidden="true">
+          <i />
+          <div>
+            <i />
+            <i />
+            {i % 3 === 0 && <i />}
+            <i />
+          </div>
+          <Heart />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Sheet({
   work,
   me,
@@ -111,6 +136,7 @@ function Sheet({
   const [draft, setDraft] = useState(initial),
     [sending, send] = useState(false),
     [error, fail] = useState("");
+  const [picker, showPicker] = useState(false);
   const [branches, setBranches] = useState<Record<string, Branch>>({});
   const [hearts, setHearts] = useState(new Set<string>());
   const requests = useRef(new Map<string, AbortController>());
@@ -171,23 +197,40 @@ function Sheet({
     const el = ref.current!;
     el.showModal();
     const viewport = window.visualViewport;
+    let frame = 0;
     function fit() {
-      el.toggleAttribute(
-        "data-compact",
-        (viewport?.height ?? innerHeight) < 410,
+      const height = viewport?.height ?? innerHeight;
+      const bottom = Math.max(
+        0,
+        document.documentElement.clientHeight -
+          height -
+          (viewport?.offsetTop ?? 0),
       );
-      el.style.setProperty("--view", (viewport?.height ?? innerHeight) + "px");
-      el.style.setProperty("--offset", (viewport?.offsetTop ?? 0) + "px");
+      el.toggleAttribute("data-compact", height < 425);
+      el.toggleAttribute(
+        "data-keyboard",
+        bottom > 90 ||
+          (document.activeElement === field.current && height < 570),
+      );
+      el.style.setProperty("--view", height + "px");
+      el.style.setProperty("--keyboard", bottom + "px");
+    }
+    function sync() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
     }
     fit();
-    viewport?.addEventListener("resize", fit);
-    viewport?.addEventListener("scroll", fit);
+    window.addEventListener("resize", sync);
+    viewport?.addEventListener("resize", sync);
+    viewport?.addEventListener("scroll", sync);
     void load("");
     return () => {
       for (const req of requests.current.values()) req.abort();
       requests.current.clear();
-      viewport?.removeEventListener("resize", fit);
-      viewport?.removeEventListener("scroll", fit);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", sync);
+      viewport?.removeEventListener("resize", sync);
+      viewport?.removeEventListener("scroll", sync);
       el.close();
     };
   }, []);
@@ -200,6 +243,7 @@ function Sheet({
   }, [draft.text]);
   function focusReply(row?: CommentRow) {
     edit({ ...draft, reply: row });
+    showPicker(false);
     fail("");
     field.current?.focus({ preventScroll: true });
   }
@@ -251,6 +295,7 @@ function Sheet({
     }
     fail("");
     send(true);
+    showPicker(false);
     edit(blank);
     update(count + 1);
     if (parent && !branches[parent] && draft.reply?.replies) void load(parent);
@@ -377,7 +422,7 @@ function Sheet({
   }
   function thread(parent = "", depth = 0, recipient = ""): ReactNode {
     const b = branches[parent];
-    if (!b) return null;
+    if (!b) return <ThreadSkeleton rows={parent ? 1 : 4} />;
     return (
       <>
         {b.rows.map((row) => {
@@ -386,15 +431,16 @@ function Sheet({
           const expanded = nested?.shown;
           const author = row.handle === work.handle;
           const profile = path("u/" + row.handle);
-          const label = row.liked
-            ? t("إلغاء الإعجاب", "Unlike")
-            : t("إعجاب", "Like");
           return (
             <div
               key={row.id}
               className={"cm-entry" + (depth > 0 ? " cm-child" : "")}
             >
-              <article className="cm-line" id={row.id}>
+              <article
+                className="cm-line"
+                data-branch={expanded && depth < 2 ? true : undefined}
+                id={row.id}
+              >
                 <Link
                   className="cm-face"
                   aria-label={"@" + row.handle}
@@ -410,10 +456,14 @@ function Sheet({
                     </Link>
                     {author && <span>{t("صاحب المنشور", "Creator")}</span>}
                   </div>
-                  <div className="cm-message" dir="auto">
-                    {depth > 1 && <bdi dir="ltr">@{recipient} </bdi>}
+                  <p className="ac-reply-text" dir="auto">
+                    {depth > 1 && (
+                      <>
+                        <bdi dir="ltr">@{recipient}</bdi>{" "}
+                      </>
+                    )}
                     {row.message}
-                  </div>
+                  </p>
                   <div className="cm-actions">
                     <time dateTime={new Date(row.stamp).toISOString()}>
                       {pending ? t("جارٍ الإرسال…", "Sending…") : age(row.stamp)}
@@ -433,7 +483,7 @@ function Sheet({
                         onClick={() => remove(row)}
                         aria-label={t("حذف التعليق", "Delete comment")}
                       >
-                        <Trash2 />
+                        <Ellipsis />
                       </button>
                     )}
                   </div>
@@ -460,23 +510,21 @@ function Sheet({
                     </button>
                   ) : null}
                 </div>
-                {me.handle ? (
-                  <button
-                    disabled={pending}
-                    className="cm-love"
-                    aria-label={label}
-                    aria-pressed={!!row.liked}
-                    onClick={() => like(row, parent)}
-                  >
-                    <Heart />
-                    {row.hearts || null}
-                  </button>
-                ) : (
-                  <span className="cm-love">
-                    <Heart />
-                    {row.hearts || null}
-                  </span>
-                )}
+                <div className="cm-vote">
+                  {me.handle ? (
+                    <LikeButton
+                      disabled={pending}
+                      liked={!!row.liked}
+                      count={row.hearts}
+                      onLike={() => like(row, parent)}
+                    />
+                  ) : (
+                    <span>
+                      <Heart />
+                      {row.hearts}
+                    </span>
+                  )}
+                </div>
               </article>
               {expanded && (
                 <div className={depth < 2 ? "cm-nest" : "cm-level"}>
@@ -487,9 +535,7 @@ function Sheet({
           );
         })}
         {b.busy ? (
-          <div className="cm-loading" role="status">
-            {t("جارٍ التحميل…", "Loading…")}
-          </div>
+          <ThreadSkeleton rows={b.rows.length ? 1 : parent ? 2 : 4} />
         ) : (
           (b.failed || b.more) && (
             <button
@@ -535,12 +581,13 @@ function Sheet({
           }}
         >
           <div className="cm-handle" />
-          <h2 id="discussion-title">
-            {t("التعليقات", "Comments")} <span>{count}</span>
+          <h2 id="discussion-title" title={titleOf(work, en)}>
+            <bdi>{count.toLocaleString(en ? "en" : "ar-EG")}</bdi>{" "}
+            {t(
+              count >= 3 && count <= 10 ? "تعليقات" : "تعليق",
+              count === 1 ? "comment" : "comments",
+            )}
           </h2>
-          <div className="cm-subject" dir="auto">
-            {titleOf(work, en)}
-          </div>
           <button
             type="button"
             className="cm-close"
@@ -599,20 +646,38 @@ function Sheet({
                   </button>
                 </div>
               )}
-              <div className="cm-emoji">
-                {["❤️", "😂", "🔥", "👏", "😍", "🤔", "🙌", "👍"].map(
-                  (icon) => (
-                    <button
-                      key={icon}
-                      type="button"
-                      disabled={sending}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => emoji(icon)}
-                    >
-                      {icon}
-                    </button>
-                  ),
-                )}
+              <div className="cm-emoji" data-open={picker}>
+                {(picker
+                  ? [
+                      "🤣",
+                      "😅",
+                      "😊",
+                      "😎",
+                      "🤩",
+                      "🥹",
+                      "🤝",
+                      "💯",
+                      "🚀",
+                      "🎉",
+                      "💡",
+                      "🤯",
+                      "🙏",
+                      "👀",
+                      "✨",
+                      "💪",
+                    ]
+                  : ["🧡", "😂", "🔥", "👏", "😍", "🤔", "🙌", "👍"]
+                ).map((icon) => (
+                  <button
+                    key={icon}
+                    type="button"
+                    disabled={sending}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => emoji(icon)}
+                  >
+                    {icon}
+                  </button>
+                ))}
               </div>
               <form
                 onSubmit={(e) => {
@@ -621,39 +686,53 @@ function Sheet({
                 }}
               >
                 <Avatar person={me} />
-                <textarea
-                  rows={1}
-                  maxLength={800}
-                  dir="auto"
-                  ref={field}
-                  readOnly={sending}
-                  aria-label={t("تعليق", "Comment")}
-                  placeholder={
-                    draft.reply
-                      ? t("اكتب ردّك…", "Write a reply…")
-                      : t("أضف تعليقًا…", "Add a comment…")
-                  }
-                  value={draft.text}
-                  onChange={(e) => edit({ ...draft, text: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (
-                      e.key === "Enter" &&
-                      !e.shiftKey &&
-                      !e.nativeEvent.isComposing
-                    ) {
-                      e.preventDefault();
-                      void post();
+                <div className="cm-compose">
+                  <textarea
+                    rows={1}
+                    maxLength={800}
+                    dir="auto"
+                    ref={field}
+                    readOnly={sending}
+                    aria-label={t("تعليق", "Comment")}
+                    placeholder={
+                      draft.reply
+                        ? t("اكتب ردّك…", "Write a reply…")
+                        : t("أضف تعليقًا…", "Add a comment…")
                     }
-                  }}
-                />
-                <button
-                  type="submit"
-                  className="cm-send"
-                  aria-label={t("إرسال", "Send")}
-                  disabled={sending || !draft.text.trim()}
-                >
-                  <ArrowUp />
-                </button>
+                    value={draft.text}
+                    onChange={(e) => edit({ ...draft, text: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey &&
+                        !e.nativeEvent.isComposing
+                      ) {
+                        e.preventDefault();
+                        void post();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="cm-smile"
+                    aria-label={t("رموز تعبيرية", "Emoji")}
+                    aria-expanded={picker}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => showPicker(!picker)}
+                  >
+                    <Smile />
+                  </button>
+                  {draft.text.trim() && (
+                    <button
+                      type="submit"
+                      className="cm-send"
+                      aria-label={t("إرسال", "Send")}
+                      disabled={sending || !draft.text.trim()}
+                    >
+                      <ArrowUp />
+                    </button>
+                  )}
+                </div>
               </form>
             </>
           )}
