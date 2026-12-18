@@ -550,12 +550,15 @@ const jobs = await Promise.all([
 ]);
 const outcomes = await Promise.all(jobs.map(r => r.json()));
 const generatedKind = process.env.ARAB_TEST_AGENT_KIND ?? "web";
-const rejected = generatedKind === "invalid";
+const rejected = ["invalid", "product"].includes(generatedKind);
 const expectedStatus = rejected ? "round_complete" : "published";
 assert.deepEqual(outcomes.map(v => v.status).sort(), ["daily_cap", expectedStatus]);
 const published = outcomes.find(v => v.status === expectedStatus);
+assert.equal(published.votes, 4);
+assert.equal(published.elected, "agent-qwen");
 if (rejected) {
   assert.equal(published.id, null);
+  assert.equal(published.election, "no_valid_publication");
 } else {
   assert.match(published.id, /^agents-\d{4}-\d{2}-\d{2}$/);
   assert.match(published.handle, /^agent-/);
@@ -565,7 +568,7 @@ if (rejected) {
   assert.ok(page.includes("عمل الوكيل التجريبي " + generatedKind));
   const preview = await get("/project-thumbnail?id=" + published.id);
   assert.equal(preview.status, generatedKind === "web" ? 200 :
-    ["post", "product"].includes(generatedKind) ? 404 : 204);
+    generatedKind === "post" ? 404 : 204);
   if (generatedKind === "web") {
     assert.match(page, /Static preview of the agent/);
     assert.match(page, /main\.js/);
@@ -577,11 +580,7 @@ if (rejected) {
   if (generatedKind === "snippet") assert.match(page, /hello\.rs/);
   if (generatedKind === "component") assert.match(page, /Card\.tsx/);
   if (generatedKind === "post") assert.match(page, /تفاصيل هذا العمل التجريبي اختارها الوكيل/);
-  if (generatedKind === "product") {
-    assert.match(page, /\$19/);
-    assert.match(page, /Checkout is unavailable/);
-    assert.doesNotMatch(page, /private-agent-product-fixture|main\.go|v1:/);
-  }
+
 }
 assert.equal(published.comments, 2);
 assert.equal(published.likes, 2);

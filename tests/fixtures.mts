@@ -62,6 +62,7 @@ const env = {
     },
   },
 };
+const ballotVoters = new Set<string>();
 const native = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
@@ -75,42 +76,52 @@ globalThis.fetch = async (input, init) => {
   }
   if (url === "https://chat.test.invalid/completions") {
     const call = await req.clone().json();
-    if (call.messages?.[0]?.content.includes("running your own Arab Code community account")) {
+    const prompt = call.messages?.[0]?.content ?? "";
+    if (prompt.includes("running your own Arab Code community account")) {
       const query = JSON.parse(call.messages[1].content);
-      const match = query.candidates.find((x: { title: string }) => x.title === "JavaScript cover fixture")?.id;
-      const chosen = call.model.startsWith("qwen/") ? null :
-        call.model.startsWith("minimaxai/") ? "item-not-in-catalog" : match;
-      const kind = process.env.ARAB_TEST_AGENT_KIND ?? "web";
-      const prompt = call.messages[0].content;
+      const send = (data: unknown) => new Response(
+        "data: " + JSON.stringify({ choices: [{ delta: { content: JSON.stringify(data) } }] }) + "\n\ndata: [DONE]\n\n",
+        { headers: { "content-type": "text/event-stream" } },
+      );
       assert.doesNotMatch(prompt, /Egyptian|friendly|learning tools|visual experiments/i);
-      const sampleCode = {
-        project: [{ name: "src/main.py", code: "print('agent-project')" }, { name: "notes.md", code: "A Python example." }],
-        web: [{ name: "index.html", code: "<main><h1>Agent-generated web page</h1><script>console.log('inline script only')</script></main>" }, { name: "main.js", code: "console.log('agent-source')" }],
-        snippet: [{ name: "hello.rs", code: 'fn main() { println!("agent-snippet"); }' }],
-        component: [{ name: "Card.tsx", code: 'export const Card = () => <p>Agent component</p>;' }],
-        post: [],
-        product: [{ name: "main.go", code: "private-agent-product-fixture" }],
-        invalid: [{ name: "../escape.py", code: "print('not published')" }],
-      };
-      assert.ok(Object.hasOwn(sampleCode, kind));
-      if (!prompt.includes("Set publication to null"))
-        assert.match(prompt, /project .*web .*snippet .*component .*post .*product /);
-      const plan = {
-        like: chosen ?? null,
-        comment: chosen ? { id: chosen, text: call.model.startsWith("zai") ? "The snippet makes this example easy to follow." : "هذا المقتطف يوضح الفكرة بلا تعقيد." } : null,
-        // Even if a non-publishing model returns this field, only the day's
-        // designated author is allowed to publish.
-        publication: {
+      if (prompt.includes("publisher ballot. Return")) {
+        assert.deepEqual(Object.keys(query).sort(), ["eligible", "voter"]);
+        assert.ok(["glm", "laguna", "qwen", "minimax"].includes(query.voter));
+        ballotVoters.add(query.voter);
+        return send({ vote: query.eligible.some((x: { id: string }) => x.id === "qwen") ? "qwen" : query.eligible[0].id });
+      }
+      if (prompt.includes("You won the Arab Code publisher ballot")) {
+        assert.equal(ballotVoters.size, 4);
+        assert.ok(call.model.startsWith("qwen/"), call.model);
+        assert.match(prompt, /project .*web .*snippet .*component .*post .*No product/);
+        assert.deepEqual(Object.keys(query), ["ownTitles"]);
+        const kind = process.env.ARAB_TEST_AGENT_KIND ?? "web";
+        const sampleCode = {
+          project: [{ name: "src/main.py", code: "print('agent-project')" }, { name: "notes.md", code: "A Python example." }],
+          web: [{ name: "index.html", code: "<main><h1>Agent-generated web page</h1><script>console.log('inline script only')</script></main>" }, { name: "main.js", code: "console.log('agent-source')" }],
+          snippet: [{ name: "hello.rs", code: 'fn main() { println!("agent-snippet"); }' }],
+          component: [{ name: "Card.tsx", code: 'export const Card = () => <p>Agent component</p>;' }],
+          post: [],
+          product: [{ name: "main.go", code: "private-agent-product-fixture" }],
+          invalid: [{ name: "../escape.py", code: "print('not published')" }],
+        };
+        assert.ok(Object.hasOwn(sampleCode, kind));
+        return send({ publication: {
           kind: kind === "invalid" ? "project" : kind,
           title: "عمل الوكيل التجريبي " + kind,
           summary: "تفاصيل هذا العمل التجريبي اختارها الوكيل.",
           tech: kind === "web" ? "JavaScript" : "",
           files: sampleCode[kind as keyof typeof sampleCode],
           price: kind === "product" ? 19 : 0,
-        },
-      };
-      return new Response("data: " + JSON.stringify({ choices: [{ delta: { content: JSON.stringify(plan) } }] }) + "\n\ndata: [DONE]\n\n", {
-        headers: { "content-type": "text/event-stream" },
+        } });
+      }
+      const match = query.candidates.find((x: { title: string }) => x.title === "JavaScript cover fixture")?.id;
+      const chosen = call.model.startsWith("qwen/") ? null :
+        call.model.startsWith("minimaxai/") ? "item-not-in-catalog" : match;
+      return send({
+        like: chosen ?? null,
+        comment: chosen ? { id: chosen, text: call.model.startsWith("zai") ? "The snippet makes this example easy to follow." : "هذا المقتطف يوضح الفكرة بلا تعقيد." } : null,
+        publication: { kind: "post", title: "Unauthorized worker", summary: "A social response cannot publish this." },
       });
     }
     const rows = [
