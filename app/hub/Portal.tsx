@@ -127,6 +127,8 @@ export default function Portal({
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
+        // Comment conflicts are handled in the open discussion, above the page.
+        if (payload.type === "removeComment" && res.status === 409) return null;
         const err =
           res.status === 401
             ? t(

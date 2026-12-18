@@ -44,7 +44,12 @@ type HubAction =
       key: string;
     }
   | { type: "heart"; key: string; item: string; on: boolean }
-  | { type: "removeComment"; key: string }
+  | {
+      type: "removeComment";
+      key: string;
+      item?: string;
+      expectedReplies?: number;
+    }
   | { type: "read" };
 type HubCommand = { op: "hub"; uid: string; alias: string; action: HubAction };
 async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
@@ -306,13 +311,48 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
       ).run();
       return ok;
     }
-    case "removeComment":
+    case "removeComment": {
+      if (a.expectedReplies !== undefined) {
+        // Authorize only the root. Resolve all levels within the same live work,
+        // and check the confirmed count in the same statement as the deletion.
+        const removed = await sql(
+          `WITH RECURSIVE thread(id) AS (
+            SELECT i.id FROM interactions i JOIN works w ON w.id=i.target
+            WHERE i.id=? AND i.kind='comment' AND w.id=? AND w.live=1
+              AND (i.uid=? OR w.uid=?)
+              AND NOT EXISTS (SELECT 1 FROM comment_links WHERE child=i.id)
+            UNION ALL
+            SELECT c.id FROM thread t JOIN comment_links l ON l.parent=t.id
+            JOIN interactions c ON c.id=l.child
+            WHERE c.target=? AND c.kind='comment'
+          )
+          DELETE FROM interactions WHERE id IN (SELECT id FROM thread)
+            AND (SELECT count(*) FROM thread)=?
+          RETURNING id`,
+          a.key,
+          a.item ?? "",
+          uid,
+          uid,
+          a.item ?? "",
+          a.expectedReplies + 1,
+        ).first();
+        return removed ? { id: a.key } : null;
+      }
+      // A reply is deleted individually. Older clients must never discard
+      // or detach a whole top-level conversation without confirmation.
       return sql(
-        "DELETE FROM interactions WHERE id=? AND kind='comment' AND (uid=? OR target IN (SELECT id FROM works WHERE uid=?)) RETURNING id",
+        `DELETE FROM interactions WHERE id=? AND kind='comment'
+          AND (uid=? OR target IN (SELECT id FROM works WHERE uid=?))
+          AND (EXISTS (SELECT 1 FROM comment_links WHERE child=?)
+            OR NOT EXISTS (SELECT 1 FROM comment_links WHERE parent=?))
+          RETURNING id`,
         a.key,
         uid,
         uid,
+        a.key,
+        a.key,
       ).first();
+    }
   }
 }
 

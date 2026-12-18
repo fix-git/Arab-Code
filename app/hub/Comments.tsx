@@ -430,28 +430,62 @@ function Sheet({
       return next;
     });
   }
-  async function remove(row: CommentRow) {
+  async function remove(row: CommentRow, root: boolean) {
+    const replies = root ? row.replies : 0;
+    const description =
+      replies > 0
+        ? t(
+            `هيتحذف التعليق وكل الردود التابعة له، بما فيها ردود الآخرين. عدد الردود ${replies.toLocaleString("ar-EG")}. مش هتقدر ترجعها.`,
+            `This permanently deletes the comment and ${replies.toLocaleString("en")} ${replies === 1 ? "reply" : "replies"}, including replies from others. This can’t be undone.`,
+          )
+        : root
+          ? t(
+              "هيتحذف التعليق نهائيًا. مش هتقدر ترجعه.",
+              "This permanently deletes the comment. This can’t be undone.",
+            )
+          : t(
+              "هيتحذف الرد ده بس. الردود عليه هتفضل موجودة.",
+              "Only this reply will be deleted permanently. Replies to it will remain.",
+            );
     if (
       !(await ask({
         kind: "remove",
-        title: t("حذف التعليق؟", "Delete comment?"),
-        description: t(
-          "هيتحذف تعليق واحد نهائيًا، والردود عليه هتفضل موجودة.",
-          "Only this comment will be deleted permanently. Replies will remain.",
-        ),
+        title: replies
+          ? t("حذف التعليق وكل ردوده؟", "Delete comment and replies?")
+          : root
+            ? t("حذف التعليق؟", "Delete comment?")
+            : t("حذف الرد؟", "Delete reply?"),
+        description,
         preview: row.message,
-        action: t("حذف", "Delete"),
+        action: replies ? t("حذف الكل", "Delete all") : t("حذف", "Delete"),
       }))
     )
       return;
-    const result = await run({ type: "removeComment", key: row.id }, false);
+    send(true);
+    fail("");
+    const result = await run(
+      {
+        type: "removeComment",
+        key: row.id,
+        item: work.id,
+        ...(root ? { expectedReplies: replies } : {}),
+      },
+      false,
+    );
+    send(false);
     if (!result) {
-      fail(t("تعذّر حذف التعليق.", "Couldn’t delete comment."));
-      return;
+      fail(
+        t(
+          "تعذّر الحذف. راجع التعليق وعدد الردود وحاول تاني.",
+          "Couldn’t delete. Review the comment and reply count before retrying.",
+        ),
+      );
+    } else {
+      if (draft.reply?.id === row.id || draft.rootId === row.id)
+        edit({ text: draft.text });
+      update(Math.max(0, count - replies - 1));
     }
-    if (draft.reply?.id === row.id) edit({ text: draft.text });
     stamp.current++;
-    update(Math.max(0, count - 1));
     for (const req of requests.current.values()) req.abort();
     requests.current.clear();
     setBranches({});
@@ -537,7 +571,7 @@ function Sheet({
                           <button
                             disabled={sending}
                             className="cm-delete"
-                            onClick={() => remove(row)}
+                            onClick={() => remove(row, depth === 0)}
                             aria-label={t("حذف التعليق", "Delete comment")}
                           >
                             <Ellipsis />

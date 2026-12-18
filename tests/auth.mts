@@ -257,6 +257,42 @@ assert.ok(chain.rows.every((r: { id: string }) => r.id !== deepId));
 console.log(
   "PASS full thread retrieval, descendant counts, work isolation and preserved reactions",
 );
+const removeRoot = {
+  type: "removeComment",
+  key: rootId,
+  item: "orbit",
+  expectedReplies: 10,
+};
+assert.equal((await interaction(removeRoot, "")).status, 401);
+assert.equal(await hub({ ...removeRoot, expectedReplies: -1 }), 400);
+assert.equal(await hub({ ...removeRoot, expectedReplies: "10" }), 400);
+assert.equal(await hub({ ...removeRoot, item: "dunes" }), 409);
+assert.equal(await hub({ type: "removeComment", key: rootId }), 409);
+assert.equal(
+  await hub({ ...removeRoot, key: chain.rows[0].id, expectedReplies: 9 }),
+  409,
+);
+assert.equal(await hub({ ...heart, key: lastReply }), 200);
+assert.equal((await comment("one more", rootId)).status, 200);
+// An extra reply while the dialog is open invalidates the earlier confirmation.
+assert.equal(await hub(removeRoot), 409);
+assert.equal((await readThread(rootId)).rows.length, 11);
+const beforeDelete = await readThread();
+assert.equal(await hub({ ...removeRoot, expectedReplies: 11 }), 200);
+assert.equal((await readThread()).total, beforeDelete.total - 12);
+assert.equal((await get("/api/hub?item=orbit&parent=" + rootId)).status, 404);
+for (const row of chain.rows)
+  assert.equal((await get("/api/hub?item=orbit&parent=" + row.id)).status, 404);
+assert.equal((await comment("stale", lastReply)).status, 404);
+assert.equal((await get("/api/hub?item=orbit&parent=" + deepId)).status, 200);
+assert.equal(await hub({ ...removeRoot, expectedReplies: 11 }), 409);
+assert.equal(
+  await hub({ ...removeRoot, key: deepId, expectedReplies: 0 }),
+  200,
+);
+console.log(
+  "PASS root cascade, stale counts, individual replies and unrelated comments",
+);
 const mixed = [
   '<div align="center">',
   "",

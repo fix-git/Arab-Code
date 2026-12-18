@@ -132,8 +132,21 @@ export function mutate(uid: string, input: Record<string, unknown>) {
       throw new RangeError();
     return execute(uid, { type, item, key, on });
   }
-  if (type === "removeComment")
-    return execute(uid, { type, key: str(input.key, 48) });
+  if (type === "removeComment") {
+    const key = str(input.key, 48),
+      expectedReplies = input.expectedReplies;
+    if (!keyPattern.test(key)) throw new RangeError();
+    if (expectedReplies === undefined) return execute(uid, { type, key });
+    if (
+      !item ||
+      typeof expectedReplies !== "number" ||
+      !Number.isSafeInteger(expectedReplies) ||
+      expectedReplies < 0 ||
+      expectedReplies >= Number.MAX_SAFE_INTEGER
+    )
+      throw new RangeError();
+    return execute(uid, { type, key, item, expectedReplies });
+  }
   if (type === "write") {
     const { kind, files, revision } = input;
     if (
