@@ -1,6 +1,6 @@
 // Cloudflare Pages advanced mode. Only the public Arab code domain can proxy
 // requests, and the upstream is fixed even for paths beginning with "//".
-const domain = "arabcode.bmg.nx.kg";
+const domain = "arabcode.bmg-inc.web.id";
 const upstream = "arab-code-beta.vercel.app";
 export default {
   async fetch(req: Request, env: { ARAB_EDGE_KEY: string }) {

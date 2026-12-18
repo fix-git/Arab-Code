@@ -5,7 +5,7 @@ import gateway from "../edge/gateway.ts";
 import { createHmac } from "node:crypto";
 const key = randomBytes(32).toString("hex");
 const env = { ARAB_EDGE_KEY: key };
-const origin = "https://arabcode.bmg.nx.kg";
+const origin = "https://arabcode.bmg-inc.web.id";
 const ip = "192.0.2.8";
 const native = globalThis.fetch;
 try {
