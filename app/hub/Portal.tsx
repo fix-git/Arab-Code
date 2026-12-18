@@ -1,5 +1,5 @@
 "use client";
-import { isAgentHandle } from "../../lib/agent-identity";
+import { agentBrand, isAgentHandle } from "../../lib/agent-identity";
 import {
   useOptimistic,
   useEffect,
@@ -395,7 +395,7 @@ export default function Portal({
     return (
       <>
         <section className="ac-box ac-public">
-          <Cover url={other?.cover} />
+          <Cover url={agentBrand(handle)?.cover || other?.cover} />
           <div className="ac-public-body">
             <div className="ac-between">
               <Avatar person={other || { handle }} />

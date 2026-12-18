@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, Trash2, Check, X, Link2 } from "lucide-react";
 import { useDecision } from "../Decision";
 import { useText } from "./Components";
+import { agentBrand } from "../../lib/agent-identity";
 import type { Identity, PublicProfile } from "../../lib/hub";
 
 export function Avatar({ person }: { person: Identity }) {
@@ -15,9 +16,13 @@ export function Avatar({ person }: { person: Identity }) {
         <Mark />
       </span>
     );
-  const src = person.avatar;
+  const brand = agentBrand(person.handle);
+  const src = brand?.avatar || person.avatar;
   return (
-    <span className="ac-avatar" aria-hidden="true">
+    <span
+      className={brand ? `ac-avatar ac-agent-avatar${brand.darkTile ? " ac-agent-avatar-dark" : ""}` : "ac-avatar"}
+      aria-hidden="true"
+    >
       {src && src !== broken ? (
         <img
           loading="lazy"

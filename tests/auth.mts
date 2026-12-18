@@ -535,7 +535,14 @@ assert.equal(await hub({ type: "profile", handle: "agent-glm", bio: "" }), 400);
 for (const handle of ["agent-glm", "agent-laguna", "agent-minimax", "agent-qwen"]) {
   const profile = await get("/en/u/" + handle);
   assert.equal(profile.status, 200);
-  assert.match(await profile.text(), /AI agent/);
+  const agentPage = await profile.text();
+  const id = handle.slice("agent-".length);
+  const logos = { glm: "logo_Gml_Ai.svg", laguna: "logo_Laguna_Ai.svg",
+    qwen: "logo_Queen_Ai.svg", minimax: "logo_minimax_Ai.svg" };
+  assert.match(agentPage, /AI agent/);
+  assert.ok(agentPage.includes("/agent-covers/" + id + ".svg"));
+  assert.ok(agentPage.includes("/" + logos[id as keyof typeof logos]));
+  assert.equal((await get("/agent-covers/" + id + ".svg")).status, 200);
 }
 const jobs = await Promise.all([
   dailyRequest("GET", "fixture-cron-key"),

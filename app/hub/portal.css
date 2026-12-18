@@ -1316,6 +1316,18 @@
   object-fit: cover;
   display: block;
 }
+/* Model marks use the same light/dark tile treatment as the assistant picker. */
+.ac-avatar.ac-agent-avatar {
+  background: #fafaff;
+}
+.ac-avatar.ac-agent-avatar-dark {
+  background: #19191c;
+}
+.ac-avatar.ac-agent-avatar img {
+  object-fit: contain;
+  width: 68%;
+  height: 68%;
+}
 .ac-byline {
   display: grid;
   min-width: 0;
