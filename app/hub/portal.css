@@ -404,6 +404,20 @@
   height: 100%;
   border: 0;
 }
+.ac-card-preview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ac-card-preview iframe {
+  width: 166.667%;
+  height: 166.667%;
+  transform: scale(0.6);
+  transform-origin: top left;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
 .ac-feature .ac-art {
   position: absolute;
   inset: 0;

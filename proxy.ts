@@ -43,7 +43,7 @@ export function proxy(req: NextRequest) {
       (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: " + bioImageOrigins.join(" "),
-    "frame-src " + runner + runnerPath,
+    "frame-src " + runner + runnerPath + " " + url.origin + "/project-thumbnail",
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

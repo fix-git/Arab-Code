@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy as CopyIcon,
@@ -54,6 +54,39 @@ export function Empty({
     </div>
   );
 }
+function CardThumbnail({ id, revision, title }: { id: string; revision: number; title: string }) {
+  const anchor = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!anchor.current) return;
+    if (!("IntersectionObserver" in window)) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "80px" });
+    observer.observe(anchor.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="ac-card-preview" ref={anchor} aria-hidden="true" inert>
+      {visible && (
+        <iframe
+          title={title}
+          tabIndex={-1}
+          sandbox=""
+          referrerPolicy="no-referrer"
+          src={`/project-thumbnail?id=${encodeURIComponent(id)}&v=${revision}`}
+        />
+      )}
+    </div>
+  );
+}
+
 export function Art({
   w,
   sources,
@@ -76,6 +109,13 @@ export function Art({
       <span dir="ltr">{w.tech || types(t)[w.kind]}</span>
       <strong dir="auto">{w.title}</strong>
       <small dir="ltr">@{w.handle}</small>
+      {!!w.live && !w.price && w.kind !== "post" && w.kind !== "product" && (
+        <CardThumbnail
+          id={w.id}
+          revision={w.updated}
+          title={t("معاينة المشروع على الكارت", "Project card preview")}
+        />
+      )}
     </div>
   );
 }

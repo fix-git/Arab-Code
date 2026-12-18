@@ -104,6 +104,48 @@ const hub = async (data: object) =>
       body: JSON.stringify(data),
     })
   ).status;
+const thumbnailWork = {
+  type: "write",
+  kind: "web",
+  revision: 0,
+  title: "Thumbnail fixture",
+  summary: "",
+  tech: "HTML",
+  files: [
+    { name: "index.html", code: '<main><h1>Visible on the card</h1><a href="https://example.invalid">Link</a><script>console.log("not on card")</script></main>' },
+    { name: "style.css", code: "h1{color:tomato}" },
+  ],
+};
+const saveThumbnailWork = (work: object) => fetch(base + "/api/hub", {
+  method: "POST",
+  headers: { Origin: base, cookie, "Content-Type": "application/json" },
+  body: JSON.stringify(work),
+});
+const draftWork = await saveThumbnailWork(thumbnailWork);
+assert.equal(draftWork.status, 200);
+const draftMeta = await draftWork.json();
+const thumbnailPath = "/project-thumbnail?id=" + draftMeta.id;
+assert.equal((await get(thumbnailPath, cookie)).status, 404);
+const liveWork = await saveThumbnailWork({
+  ...thumbnailWork, item: draftMeta.id, revision: draftMeta.updated, live: true,
+});
+assert.equal(liveWork.status, 200);
+const liveMeta = await liveWork.json();
+const card = await get(thumbnailPath);
+assert.equal(card.status, 200);
+assert.equal(card.headers.get("x-frame-options"), "SAMEORIGIN");
+assert.equal(card.headers.get("cache-control"), "no-store");
+assert.match(card.headers.get("content-security-policy")!, /^sandbox; default-src 'none'; script-src 'none';/);
+assert.match(appPolicy, /http:\/\/localhost:3281\/project-thumbnail/);
+const cardHtml = await card.text();
+assert.match(cardHtml, /<h1>Visible on the card<\/h1>/);
+assert.match(cardHtml, /h1\{color:tomato\}/);
+assert.doesNotMatch(cardHtml, /<script|href=|not on card/);
+assert.equal((await saveThumbnailWork({
+  ...thumbnailWork, item: draftMeta.id, revision: liveMeta.updated, live: false,
+})).status, 200);
+assert.equal((await get(thumbnailPath)).status, 404);
+console.log("PASS public HTML card thumbnails, sandbox headers, and draft privacy");
 const profile = { type: "profile", handle: "qatester", bio: "" };
 assert.equal(await hub({ ...profile, handle: "arabcode" }), 400);
 assert.equal(await hub({ type: "follow", handle: "arabcode", on: true }), 200);
@@ -124,6 +166,7 @@ const social = [
   "https://www.facebook.com/qa",
   "https://x.com/qa",
   "https://instagram.com/qa",
+  ...Array.from({ length: 4 }, (_, n) => `https://example.org/account/${n}`),
 ];
 assert.equal(
   await hub({
@@ -145,7 +188,7 @@ assert.doesNotMatch(
   /example.org\/demo/,
 );
 console.log(
-  "PASS profile links, four-account limit, URL validation, reserved team identity and guest visibility",
+  "PASS profile links, eight-account limit, URL validation, reserved team identity and guest visibility",
 );
 const bio =
   "# Arab code\n\n> A modern platform to create, manage & deploy your apps — without the headache.\n\n![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)\n![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)\n![Made with Love](https://img.shields.io/badge/made%20with-%E2%9D%A4-red?style=for-the-badge)\n![Status](https://img.shields.io/badge/status-active-success?style=for-the-badge)\n\n[🚀 Get Started](#-getting-started) • [✨ Features](#-features) • [📖 Docs](#-documentation) • [💬 Support](#-support)\n\n## 🚀 Getting Started\n\n```bash\nnpm install\nnpm run dev\n```\n\n## ✨ Features\n\n- [x] **Markdown** & *Arabic*\n- [ ] ~~Test~~ [GitHub](https://github.com/)\n- [x] `npm run build`\n\n## 📖 Documentation\n\n| Feature | Status |\n| --- | :---: |\n| Preview | Ready |\n| Public accounts | Supported |\n\n## 💬 Support\n\n[![Docs](https://img.shields.io/badge/docs-read-blue)](https://github.com)\n[عن المشروع](#عن-المشروع)\n\n## عن المشروع\n\nنص تجريبي **بالعربية**.\n\n## عن المشروع\n\n<img src=x onerror=alert(1)>\n\n[unsafe](javascript:alert(1)) ![tracker](https://example.invalid/a.png)";
