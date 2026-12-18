@@ -41,7 +41,7 @@ import {CommentHost} from "./Comments";
 import { CommentButton, Art, Grid, Empty, titleOf, MarkButton } from "./Components";
 import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
-import { Plans, SettingsPage } from "./Services";
+import { EditProfilePage, Plans, SettingsPage } from "./Services";
 import { useReactions } from "./useReactions";
 import { Avatar, Byline, Cover, Directory, ShareProfile } from "./Profile";
 import { PublicLinks } from "./ProfileLinks";
@@ -93,6 +93,7 @@ export default function Portal({
     finder = useRef<HTMLDialogElement>(null);
   const { me, people, events } = base;
   const member = !!me.handle;
+  const ownProfile = member && slug === "u" && (!id || id.toLowerCase() === me.handle.toLowerCase());
   const path = (p: string) => "/" + lang + "/" + p;
   const title = pages.find(([s]) => slug === s)![en ? 2 : 1];
   const Arrow = en ? ArrowUpRight : ArrowUpLeft,
@@ -194,17 +195,19 @@ export default function Portal({
   function navLink(i: number) {
     const [p, ar, eng] = pages[i],
       Icon = icons[i];
+    const label = p === "u" ? t("ملفي الشخصي", "My profile") : en ? eng : ar;
+    const active = p === "u" ? ownProfile : p === slug;
     return (
       <Link
         key={p}
         href={path(p === "u" && member ? "u/" + me.handle : p)}
-        title={en ? eng : ar}
-        aria-label={en ? eng : ar}
+        title={label}
+        aria-label={label}
         onClick={() => drawer.current?.close()}
-        aria-current={p === slug ? "page" : undefined}
+        aria-current={active ? "page" : undefined}
       >
         <Icon />
-        <span>{en ? eng : ar}</span>
+        <span>{label}</span>
         {p === "notifications" && !!unseen && <b>{unseen}</b>}
       </Link>
     );
@@ -397,8 +400,8 @@ export default function Portal({
               <Avatar person={other || { handle }} />
               <div className="ac-row ac-wrap">
                 {owner ? (
-                  <Link className="ac-soft" href={path("settings")}>
-                    {t("تعديل الملف", "Edit profile")}
+                  <Link className="ac-soft" href={path("edit-profile")}>
+                    {t("تعديل الملف الشخصي", "Edit profile")}
                   </Link>
                 ) : (
                   <button
@@ -615,7 +618,9 @@ export default function Portal({
       case "pricing":
         return <Plans />;
       case "settings":
-        return <SettingsPage {...{ name, account: account!, me, run }} />;
+        return account ? <SettingsPage {...{ name, account }} /> : null;
+      case "edit-profile":
+        return <EditProfilePage me={me} run={run} />;
       case "marketplace": {
         const products = published.filter((w) => w.kind === "product");
         return (
@@ -774,6 +779,8 @@ export default function Portal({
                 {t("أهلًا، ", "Welcome, ")}
                 <bdi>{name.split(" ")[0]}</bdi>
               </>
+            ) : ownProfile ? (
+              t("ملفي الشخصي", "My profile")
             ) : (
               title
             )}

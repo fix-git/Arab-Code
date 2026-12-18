@@ -13,6 +13,7 @@ export const pages = [
   ["create", "إنشاء جديد", "Create"],
   ["studio", "استوديو الكود", "Code studio"],
   ["work", "تفاصيل العمل", "Work details"],
+  ["edit-profile", "تعديل الملف الشخصي", "Edit profile"],
 ] as const;
 export type Run = (
   payload: Record<string, unknown>,

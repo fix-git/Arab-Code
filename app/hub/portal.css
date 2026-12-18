@@ -690,6 +690,19 @@
   height: 34px;
   color: var(--sub);
 }
+.ac-profile-editor {
+  max-width: 760px;
+}
+.ac-profile-note {
+  color: var(--muted);
+  margin: 0;
+}
+.ac-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
 .ac-columns,
 .ac-plans {
   display: grid;

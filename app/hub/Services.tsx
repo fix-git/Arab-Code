@@ -13,19 +13,14 @@ import { usePreferences, forgetChats } from "../Preferences";
 import { maxBioLength, type Snapshot } from "../../lib/hub";
 import type { Run } from "./pages";
 import { useText } from "./Components";
-export function SettingsPage({
-  name,
-  account,
+export function EditProfilePage({
   me,
   run,
 }: {
-  name: string;
-  account: { email: string; provider: string; verified: boolean };
   me: Snapshot["me"];
   run: Run;
 }) {
-  const { t, path } = useText(),
-    { toggleTheme, toggleLanguage } = usePreferences();
+  const { t, path } = useText();
   const [handle, H] = useState(me.handle),
     [bio, B] = useState(me.bio),
     [displayName, D] = useState(me.displayName || ""),
@@ -34,24 +29,10 @@ export function SettingsPage({
     ),
     [preview, P] = useState(false),
     [saving, save] = useState(false),
-    [status, S] = useState("");
-  async function logout() {
-    try {
-      const r = await fetch("/api/auth/logout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      if (r.ok) {
-        forgetChats();
-        location.replace(path(""));
-        return;
-      }
-    } catch {}
-    S(t("تعذّر تسجيل الخروج", "Sign out failed"));
-  }
+    [status, S] = useState(""),
+    [savedHandle, setSavedHandle] = useState("");
   return (
-    <div className="ac-columns">
+    <div className="ac-profile-editor">
       <form
         className="ac-box ac-stack"
         onSubmit={async (e) => {
@@ -88,11 +69,17 @@ export function SettingsPage({
           save(false);
           if (r?.handle) {
             H(r.handle);
+            setSavedHandle(r.handle);
             S(t("تم حفظ الملف", "Profile saved"));
           }
         }}
       >
-        <h2>{t("الملف العام", "Public profile")}</h2>
+        <p className="ac-profile-note">
+          {t(
+            "البيانات دي بتظهر للي يزور ملفك الشخصي.",
+            "These details appear to visitors on your public profile.",
+          )}
+        </p>
         <PhotoEditor me={me} />
         <label>
           {t("اسم العرض", "Display name")}
@@ -166,13 +153,42 @@ export function SettingsPage({
           <button disabled={saving} className="ac-btn">
             {t("حفظ التعديلات", "Save changes")}
           </button>
-          <Link href={path("u/" + me.handle)}>
+          <Link href={path("u/" + (savedHandle || me.handle))}>
             {t("زيارة الملف", "View profile")}
           </Link>
         </div>
         <small role="status">{status}</small>
       </form>
-      <div className="ac-stack">
+    </div>
+  );
+}
+export function SettingsPage({
+  name,
+  account,
+}: {
+  name: string;
+  account: { email: string; provider: string; verified: boolean };
+}) {
+  const { t, path } = useText();
+  const { toggleTheme, toggleLanguage } = usePreferences();
+  const [status, S] = useState("");
+  async function logout() {
+    try {
+      const r = await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (r.ok) {
+        forgetChats();
+        location.replace(path(""));
+        return;
+      }
+    } catch {}
+    S(t("تعذّر تسجيل الخروج", "Sign out failed"));
+  }
+  return (
+    <div className="ac-settings">
         <div className="ac-box ac-stack">
           <h2>{t("الحساب والأمان", "Account & security")}</h2>
           <strong dir="auto">{name}</strong>
@@ -189,10 +205,11 @@ export function SettingsPage({
               "These sign-in details are private.",
             )}
           </small>
-          <button className="ac-soft" onClick={logout}>
+          <button type="button" className="ac-soft" onClick={logout}>
             <LogOut />
             {t("تسجيل الخروج", "Sign out")}
           </button>
+          <small role="status">{status}</small>
         </div>
         <div className="ac-box ac-stack">
           <h2>{t("التفضيلات", "Preferences")}</h2>
@@ -208,7 +225,6 @@ export function SettingsPage({
             {t("سياسة الخصوصية", "Privacy policy")}
           </Link>
         </div>
-      </div>
     </div>
   );
 }
