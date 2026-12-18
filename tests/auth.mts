@@ -145,7 +145,27 @@ assert.equal((await saveThumbnailWork({
   ...thumbnailWork, item: draftMeta.id, revision: liveMeta.updated, live: false,
 })).status, 200);
 assert.equal((await get(thumbnailPath)).status, 404);
-console.log("PASS public HTML card thumbnails, sandbox headers, and draft privacy");
+const codeOnly = await saveThumbnailWork({
+  ...thumbnailWork,
+  kind: "snippet",
+  title: "JavaScript cover fixture",
+  tech: "JavaScript",
+  files: [{ name: "main.js", code: 'console.log("test")' }],
+  live: true,
+});
+assert.equal(codeOnly.status, 200);
+const codeOnlyMeta = await codeOnly.json();
+const blank = await get("/project-thumbnail?id=" + codeOnlyMeta.id);
+assert.equal(blank.status, 204);
+assert.equal(await blank.text(), "");
+const workspace = await get("/ar/workspace", cookie);
+assert.equal(workspace.status, 200);
+const workspaceHtml = await workspace.text();
+assert.match(workspaceHtml, /data-palette="gold"/);
+assert.match(workspaceHtml, /JavaScript cover fixture/);
+assert.equal((await get("/ar/workspace")).status, 307);
+assert.equal((await get("/ar/workspace", "__Host-arab-session=" + "x".repeat(43))).status, 307);
+console.log("PASS public HTML thumbnails, private drafts, code-only covers and workspace access");
 const profile = { type: "profile", handle: "qatester", bio: "" };
 assert.equal(await hub({ ...profile, handle: "arabcode" }), 400);
 assert.equal(await hub({ type: "follow", handle: "arabcode", on: true }), 200);

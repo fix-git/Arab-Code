@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
+import { currentUser, sessionDigest } from "../../../lib/auth/session";
+import LoadingMark from "../../LoadingMark";
 
 import { keyPattern, readPortal } from "../../../lib/portal";
 import { kinds } from "../../../lib/hub";
@@ -31,12 +34,35 @@ export default async function Page({ params }: Props) {
     (id && !["work", "studio", "u"].includes(slug))
   )
     notFound();
-  const en = lang === "en";
-  const result = await readPortal(
+  const allowGuest = !!id && (slug === "work" || slug === "u");
+  if (!allowGuest && !(await sessionDigest())) redirect("/" + lang + "/login");
+  const pending = readPortal(
     slug === "work" || slug === "studio" ? id : "",
     slug === "u" ? id.toLowerCase() : "",
-    !!id && (slug === "work" || slug === "u"),
+    allowGuest,
   ).catch(() => undefined);
+  if (allowGuest) return <Content {...{ lang, area, slug, id, pending }} />;
+
+  // Resolve authentication before streaming so expired sessions still get a
+  // normal HTTP redirect. Load the heavier workspace snapshot in parallel.
+  const user = await currentUser().catch(() => undefined);
+  if (user === null) redirect("/" + lang + "/login");
+  return (
+    <Suspense fallback={<LoadingMark en={lang === "en"} pending />}>
+      <Content {...{ lang, area, slug, id, pending }} />
+    </Suspense>
+  );
+}
+
+async function Content({ lang, area, slug, id, pending }: {
+  lang: string;
+  area: string[];
+  slug: string;
+  id: string;
+  pending: Promise<Awaited<ReturnType<typeof readPortal>> | undefined>;
+}) {
+  const en = lang === "en";
+  const result = await pending;
   if (result === null) redirect("/" + lang + "/login");
   if (!result)
     return (

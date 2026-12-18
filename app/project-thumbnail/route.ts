@@ -31,8 +31,11 @@ export async function GET(request: Request) {
       action: { type: "list", item: id, person: "" },
     });
     const work = data.works.find((w) => w.id === id);
-    const html = work && canShowThumbnail(work) ? projectThumbnail(data.source) : null;
-    return new Response(html ?? empty, { status: html ? 200 : 404, headers });
+    if (!work || !canShowThumbnail(work))
+      return new Response(empty, { status: 404, headers });
+    const html = projectThumbnail(data.source);
+    // No document is mounted for code-only works; the card keeps its cover.
+    return new Response(html, { status: html ? 200 : 204, headers });
   } catch {
     return new Response(empty, { status: 503, headers });
   }
