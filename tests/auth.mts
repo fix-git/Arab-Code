@@ -508,6 +508,19 @@ for (const mode of ["on", "off"]) {
 console.log(
   "PASS streamed progress on/off, answer separation and metadata filtering",
 );
+for (const query of ["ابحث عن حساب @qatester", "Find the public profile for qatester"]) {
+  const response = await chatRequest({
+    ...valid, model: "qwen", mode: "off",
+    messages: [{ role: "user", content: query }],
+  }, cookie);
+  assert.equal(response.status, 200);
+  const stream = await response.text();
+  const rows = stream.trim().split("\n").map((row) => JSON.parse(row));
+  assert.deepEqual(rows.find((row) => row.phase === "sources")?.sources,
+    [{ title: "@qatester", path: "u/qatester" }]);
+  assert.doesNotMatch(stream, /qa@example\.invalid|profile_box|password_hash/);
+}
+console.log("PASS agents link to public profiles in both locales without account data.");
 console.log(
   "PASS removed routes, chat sessions, origin, model, mode and role validation",
 );

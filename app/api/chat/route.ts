@@ -17,7 +17,7 @@ import {
   routes,
   type Result,
 } from "../../../lib/agents";
-import { publicCatalog } from "../../../lib/catalog";
+import { publicAgentLookup } from "../../../lib/catalog";
 export const maxDuration = 300;
 export const runtime = "nodejs";
 async function parse(req: NextRequest) {
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
           async function lookup(query: string): Promise<Result[]> {
             signal.throwIfAborted();
             send({ phase: "search" });
-            const results = await publicCatalog(query);
+            const results = await publicAgentLookup(query);
             signal.throwIfAborted();
             send({
               phase: "sources",
