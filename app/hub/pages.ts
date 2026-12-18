@@ -14,7 +14,6 @@ export const pages = [
   ["studio", "استوديو الكود", "Code studio"],
   ["work", "تفاصيل العمل", "Work details"],
   ["edit-profile", "تعديل الملف الشخصي", "Edit profile"],
-  ["admin", "الإدارة", "Admin"],
   ["developers", "دليل المطوّرين", "Developer directory"],
 ] as const;
 export type Run = (

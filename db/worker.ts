@@ -12,10 +12,6 @@ type Bindings = {
   };
   VERIFY_KEY: string;
 };
-// Seed administrators by public handle. Keep lib/admin-identity.ts in sync.
-const ADMIN_HANDLES: string[] = ["v_com", "k_1", "fix"];
-// The owner alone may grant/revoke admin roles and delete accounts.
-const OWNER_HANDLES: string[] = ["fix"];
 type HubAction =
   | { type: "list"; item: string; person: string }
   | {
@@ -436,19 +432,7 @@ export type Command =
   | { op: "revokeDevice"; hash: string; target?: string }
   | { op: "changePassword"; hash: string; previousPassword: string; password: string; replacement: string; device: string }
   | { op: "session" | "revoke"; hash: string }
-  | {
-      op: "admin";
-      uid: string;
-      action:
-        | { type: "overview" }
-        | { type: "verify"; handle: string; on: boolean }
-        | { type: "setRole"; handle: string; admin: boolean }
-        | { type: "setLive"; item: string; live: boolean }
-        | { type: "deleteWork"; item: string }
-        | { type: "deleteComment"; key: string }
-        | { type: "announce"; title: string; summary: string }
-        | { type: "deleteUser"; handle: string };
-    };
+;
 
 const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const response = (data: unknown, status = 200) =>
@@ -456,25 +440,6 @@ const response = (data: unknown, status = 200) =>
 async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
-  const adminCaller = async (uid: string) => {
-    if (!uid) return false;
-    const row = await sql(
-      "SELECT u.role role,c.handle handle FROM users u LEFT JOIN creators c ON c.uid=u.id WHERE u.id=?",
-      uid,
-    ).first();
-    return (
-      !!row &&
-      (row.role === "admin" || ADMIN_HANDLES.includes(String(row.handle || "")))
-    );
-  };
-  const ownerCaller = async (uid: string) => {
-    if (!uid) return false;
-    const row = await sql(
-      "SELECT c.handle handle FROM users u LEFT JOIN creators c ON c.uid=u.id WHERE u.id=?",
-      uid,
-    ).first();
-    return !!row && OWNER_HANDLES.includes(String(row.handle || ""));
-  };
   switch (cmd.op) {
     case "memberSettings": {
       if (cmd.patch !== undefined) {
@@ -878,114 +843,6 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         ),
       ])) as { results: unknown[] }[];
       return created.results.length ? { ok: true } : null;
-    }
-    case "admin": {
-      if (!(await adminCaller(cmd.uid))) return { error: "forbidden" };
-      const a = cmd.action;
-      if (a.type === "overview") {
-        const [counts, users, works, comments] = (await db.batch([
-          sql(
-            `SELECT (SELECT count(*) FROM users) users,
-            (SELECT count(*) FROM users u LEFT JOIN creators c ON c.uid=u.id
-              WHERE u.role='admin' OR c.handle IN (${ADMIN_HANDLES.map(() => "?").join(",")})) admins,
-            (SELECT count(*) FROM creators WHERE verified=1) verifiedCreators,
-            (SELECT count(*) FROM works) works,
-            (SELECT count(*) FROM works WHERE live=1) liveWorks,
-            (SELECT count(*) FROM interactions WHERE kind='comment') comments`,
-            ...ADMIN_HANDLES,
-          ),
-          sql(
-            `SELECT u.id,u.provider,u.role,u.email_verified emailVerified,u.created_at,
-            c.handle,c.display_name displayName,COALESCE(c.verified,0) verified,
-            (SELECT count(*) FROM follows f WHERE f.target=u.id) followers,
-            (SELECT count(*) FROM works w WHERE w.uid=u.id) works,
-            (SELECT count(*) FROM works w WHERE w.uid=u.id AND w.live=1) liveWorks
-            FROM users u LEFT JOIN creators c ON c.uid=u.id ORDER BY u.created_at DESC LIMIT 200`,
-          ),
-          sql(
-            `SELECT w.id,w.title,w.kind,w.live,w.price,w.updated,COALESCE(c.handle,'arabcode') handle
-            FROM works w LEFT JOIN creators c ON c.uid=w.uid ORDER BY w.updated DESC LIMIT 50`,
-          ),
-          sql(
-            `SELECT i.id,i.message,i.stamp,i.target,c.handle FROM interactions i JOIN creators c ON c.uid=i.uid
-            WHERE i.kind='comment' ORDER BY i.stamp DESC LIMIT 30`,
-          ),
-        ])) as { results: Record<string, unknown>[] }[];
-        return {
-          counts: counts.results[0],
-          users: users.results,
-          works: works.results,
-          comments: comments.results,
-        };
-      }
-      if (a.type === "verify")
-        return sql(
-          "UPDATE creators SET verified=? WHERE handle=? RETURNING handle,verified",
-          a.on ? 1 : 0,
-          a.handle,
-        ).first();
-      if (a.type === "setRole") {
-        if (!(await ownerCaller(cmd.uid))) return { error: "forbidden" };
-        if (ADMIN_HANDLES.includes(a.handle) && !a.admin)
-          return { error: "seed_admin" };
-        return sql(
-          "UPDATE users SET role=? WHERE id=(SELECT uid FROM creators WHERE handle=?) RETURNING id,role",
-          a.admin ? "admin" : "user",
-          a.handle,
-        ).first();
-      }
-      if (a.type === "setLive")
-        return sql(
-          "UPDATE works SET live=? WHERE id=? RETURNING id,live",
-          a.live ? 1 : 0,
-          a.item,
-        ).first();
-      if (a.type === "deleteWork")
-        return sql("DELETE FROM works WHERE id=? RETURNING id", a.item).first();
-      if (a.type === "deleteUser") {
-        if (!(await ownerCaller(cmd.uid))) return { error: "forbidden" };
-        if (ADMIN_HANDLES.includes(a.handle) || a.handle === "arabcode")
-          return { error: "protected" };
-        const target = await sql(
-          "SELECT uid FROM creators WHERE handle=?",
-          a.handle,
-        ).first();
-        if (!target) return null;
-        const uid = String(target.uid);
-        await db.batch([
-          sql("DELETE FROM comment_hearts WHERE uid=? OR comment IN (SELECT id FROM interactions WHERE uid=?)", uid, uid),
-          sql("DELETE FROM comment_links WHERE child IN (SELECT id FROM interactions WHERE uid=?) OR parent IN (SELECT id FROM interactions WHERE uid=?)", uid, uid),
-          sql("DELETE FROM interactions WHERE target IN (SELECT id FROM works WHERE uid=?)", uid),
-          sql("DELETE FROM interactions WHERE uid=?", uid),
-          sql("DELETE FROM follows WHERE uid=? OR target=?", uid, uid),
-          sql("DELETE FROM team_followers WHERE uid=?", uid),
-          sql("DELETE FROM profile_images WHERE uid=?", uid),
-          sql("DELETE FROM session_devices WHERE token_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)", uid),
-          sql("DELETE FROM sessions WHERE user_id=?", uid),
-          sql("DELETE FROM works WHERE uid=?", uid),
-          sql("DELETE FROM member_settings WHERE uid=?", uid),
-          sql("DELETE FROM creators WHERE uid=?", uid),
-          sql("DELETE FROM users WHERE id=? RETURNING id", uid),
-        ]);
-        return { id: uid, handle: a.handle };
-      }
-      if (a.type === "announce") {
-        const id = crypto.randomUUID();
-        await sql(
-          "INSERT INTO works(id,uid,kind,title,summary,tech,source,price,live,updated) VALUES(?,NULL,'post',?,?,?,?,0,1,?)",
-          id,
-          a.title,
-          a.summary,
-          "Arab Code",
-          '[{"name":"post.txt","code":""}]',
-          Date.now(),
-        ).run();
-        return { id, handle: "arabcode", title: a.title, kind: "post", live: 1 };
-      }
-      return sql(
-        "DELETE FROM interactions WHERE id=? AND kind='comment' RETURNING id",
-        a.key,
-      ).first();
     }
     case "session":
       return sql(

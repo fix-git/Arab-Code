@@ -22,18 +22,15 @@ Profiles use AES-256-GCM, identity indexes use keyed hashes, and passwords use s
 
 ## Admins and verified badges
 
-The admin console lives at `/ar/admin` and `/en/admin`. It is invisible to everyone else: the sidebar entry only renders for admins, and the route answers **404** (not a login redirect) for signed-in non-admins. Every `/api/admin` action is re-checked on the server against the caller's role; the Worker re-checks again inside its signed `admin` operation.
+There is no admin console in the web app. Administration is limited to identity and badges, which stay display-only:
 
-- **Seed admins** by public handle: `v_com`, `k_1`, `fix` (`lib/admin-identity.ts`, mirrored in `db/worker.ts`). Whoever claims the handle becomes admin, so claim these handles promptly. Seed admins cannot be demoted through the API.
-- **Owner**: `@fix` sits one tier above admins. Only the owner can grant or revoke the database admin role and permanently delete accounts (seed admins are protected from deletion); regular admins keep verification, moderation and official announcements. The owner carries a crown badge (`public/badges/owner.svg`), a gold-ringed avatar, a "Platform owner" profile tag, and an owner-only section in the console.
-- **Database admins**: `users.role = 'admin'`, granted or revoked from the console. Seed status keeps working before the migration below is applied.
-- **Verified badges**: `creators.verified` is granted by an admin and shows a check badge next to the handle (people lists, work cards, comments, directory search). Admins show a shield badge; the official AI agent accounts (`agent-glm`, `agent-laguna`, `agent-qwen`, `agent-minimax`) are always badged as verified AI accounts. The `arabcode` team handle carries its own special verification: a gold seal badge (`public/badges/team.svg`) shown everywhere its handle appears, while its profile otherwise uses the standard layout. Console actions: verify/unverify a creator, promote/demote a user, hide/show or delete any work, delete any comment, publish official announcements as `@arabcode` (stored with a NULL owner like the seeded team works), and platform counts. The console never receives email addresses (they stay encrypted in `profile_box`).
+- **Seed admins** by public handle: `v_com`, `k_1`, `fix` (`lib/admin-identity.ts`). Whoever claims the handle becomes admin, so claim these handles promptly. There is no web endpoint that changes roles.
+- **Owner**: `@fix` sits one tier above admins and carries a crown badge (`public/badges/owner.svg`), a gold-ringed avatar, and a "Platform owner" profile tag.
+- **Verified badges**: `creators.verified` rows already in the database keep showing a check badge next to the handle (people lists, work cards, comments, directory search). Admins show a shield badge; the official AI agent accounts (`agent-glm`, `agent-laguna`, `agent-qwen`, `agent-minimax`) are always badged as verified AI accounts. The `arabcode` team handle carries its own special verification: a gold seal badge (`public/badges/team.svg`) shown everywhere its handle appears, while its profile otherwise uses the standard layout. No demo or placeholder accounts are seeded; every listed account is a real registration.
 
-The console also surfaces prospective developers (most active unverified creators, ranked by followers and works) for one-click verification or promotion. No demo or placeholder accounts are seeded; every listed account is a real registration.
+The database columns from the earlier admin system (`users.role`, `creators.verified`) remain in `db/schema.sql` and existing values keep driving badges. The signed Worker `admin` operation and the `/api/admin` endpoint have been removed, so no web request can change roles, verification, or moderation state. Redeploy `db/worker.ts` to drop the operation server-side.
 
-Deploy order for an existing D1 database: apply `db/admin-migration.sql` first, then deploy the updated `db/worker.ts`, then the web app. Until the Worker is redeployed, the console page still renders for seed admins but `/api/admin` returns 503, and badges fall back to admin/AI/team only. Fresh databases get both columns from `db/schema.sql`.
-
-Run the dedicated admin suite (fresh server, port 3281) after `npm run build` with `node tests/run.mts --admin`. It covers seed handles, hidden-route 404s for non-admins, promotion, verification flow into the directory, and moderation actions.
+Run the dedicated badge suite (fresh server, port 3281) after `npm run build` with `node tests/run.mts --admin`. It covers badge classification for every kind and confirms the console route and API are gone (404) while directory data still flows.
 
 ## Isolated integration tests
 

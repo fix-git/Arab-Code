@@ -6,7 +6,6 @@ import { currentUser, sessionDigest } from "../../../lib/auth/session";
 import LoadingMark from "../../LoadingMark";
 
 import { keyPattern, readPortal } from "../../../lib/portal";
-import { isSeedAdminHandle } from "../../../lib/admin-identity";
 import { kinds } from "../../../lib/hub";
 import Portal from "../../hub/Portal";
 import { pages } from "../../hub/pages";
@@ -48,15 +47,6 @@ export default async function Page({ params }: Props) {
   // normal HTTP redirect. Load the heavier workspace snapshot in parallel.
   const user = await currentUser().catch(() => undefined);
   if (user === null) redirect("/" + lang + "/login");
-  // Resolve the admin gate before streaming starts so non-admins receive a
-  // real 404 status instead of a 200 shell with a not-found body. The
-  // snapshot is awaited only for this low-traffic route.
-  if (slug === "admin") {
-    const result = await pending;
-    const me = result?.data.me;
-    if (!me || !(me.role === "admin" || isSeedAdminHandle(me.handle || "")))
-      notFound();
-  }
   return (
     <Suspense fallback={<LoadingMark en={lang === "en"} pending />}>
       <Content {...{ lang, area, slug, id, pending }} />
@@ -90,13 +80,6 @@ async function Content({ lang, area, slug, id, pending }: {
       </main>
     );
   const { data, user } = result;
-  // The admin console is invisible to everyone else: no nav entry, and this
-  // route answers 404 (not a redirect that reveals it exists) for non-admins.
-  if (
-    slug === "admin" &&
-    !(data.me.role === "admin" || isSeedAdminHandle(data.me.handle || ""))
-  )
-    notFound();
   if (slug === "work" && !data.works.some((x) => x.id === id)) notFound();
   if (
     slug === "studio" &&
