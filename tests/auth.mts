@@ -75,18 +75,14 @@ for (const lang of ["ar", "en"]) {
   assert.equal((await get("/" + lang + "/ai")).status, 307);
   assert.equal((await get("/" + lang + "/ai", cookie)).status, 200);
 }
-const chat = async (data: object, sessionCookie = "", origin = base) =>
-  (
-    await fetch(base + "/api/chat", {
-      method: "POST",
-      headers: {
-        Origin: origin,
-        cookie: sessionCookie,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(data),
-    })
-  ).status;
+const chatRequest = (data: object, cookie = "", origin = base) =>
+  fetch(base + "/api/chat", {
+    method: "POST",
+    headers: { Origin: origin, cookie, "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+const chat = async (data: object, cookie = "", origin = base) =>
+  (await chatRequest(data, cookie, origin)).status;
 const valid = {
   model: "glm",
   mode: "low",
@@ -103,6 +99,28 @@ assert.equal(
   400,
 );
 assert.equal(await chat({ ...valid, mode: "unknown" }, cookie), 400);
+for (const mode of ["on", "off"]) {
+  const response = await chatRequest({ ...valid, model: "qwen", mode }, cookie);
+  assert.equal(response.status, 200);
+  const rows = (await response.text())
+    .trim()
+    .split("\n")
+    .map((row) => JSON.parse(row));
+  assert.deepEqual(rows, [
+    { phase: "waiting" },
+    ...(mode === "on"
+      ? [
+          { phase: "thinking", text: "Sample " },
+          { phase: "thinking", text: "progress" },
+        ]
+      : []),
+    { phase: "answer", text: "Final answer." },
+    { phase: "done" },
+  ]);
+}
+console.log(
+  "PASS streamed progress on/off, answer separation and metadata filtering",
+);
 console.log(
   "PASS removed routes, chat sessions, origin, model, mode and role validation",
 );

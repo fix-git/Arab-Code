@@ -19,6 +19,9 @@ Object.assign(process.env, {
   ARAB_DB_SIGNING_KEY: ec.privateKey
     .export({ format: "der", type: "pkcs8" })
     .toString("base64"),
+  ARAB_CHAT_ENDPOINT: "https://chat.test.invalid/completions",
+  ARAB_CHAT_KEY_NAME: "ARAB_CHAT_KEY",
+  ARAB_CHAT_KEY: "test-only",
   GOOGLE_CLIENT_ID: "google-test",
   GOOGLE_CLIENT_SECRET: "test-only",
   GITHUB_CLIENT_ID: "github-test",
@@ -56,6 +59,18 @@ const native = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
   const url = req.url;
+  if (url === "https://chat.test.invalid/completions") {
+    const rows = [
+      { reasoning_content: "Sample ", signature: "not for display" },
+      { reasoning_content: "progress" },
+      { content: "Final answer." },
+    ].map(
+      (delta) => "data: " + JSON.stringify({ choices: [{ delta }] }) + "\n\n",
+    );
+    return new Response(rows.join("") + "data: [DONE]\n\n", {
+      headers: { "content-type": "text/event-stream" },
+    });
+  }
   if (url === "https://arab-code-store.arab-code-bmg.workers.dev/v1") {
     req.headers.set(
       "content-length",
