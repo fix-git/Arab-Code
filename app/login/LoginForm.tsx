@@ -14,6 +14,7 @@ type Notice =
   | "oauth"
   | "limit"
   | "unavailable"
+  | "username_taken"
   | "service"
   | "emailSent";
 
@@ -22,15 +23,17 @@ export default function LoginForm({
   google,
   github,
   verifyEmail,
+  startRegistration,
 }: {
   error: boolean;
   google: boolean;
   github: boolean;
   verifyEmail: boolean;
+  startRegistration: boolean;
 }) {
   const preferences = usePreferences();
   const { lang, en, t } = preferences;
-  const [register, setRegister] = useState(false);
+  const [register, setRegister] = useState(startRegistration);
   const [notice, setNotice] = useState<Notice | null>(error ? "oauth" : null);
   const [busy, setBusy] = useState(false);
   const heading = register
@@ -46,6 +49,7 @@ export default function LoginForm({
       "Check your email, username (3–32 letters, numbers, hyphens or underscores) and password (15 or more characters).",
     ),
     credentials: t("بيانات الدخول غير صحيحة.", "Incorrect sign-in details."),
+    username_taken: t("اسم المستخدم مستخدم بالفعل. اختار اسم تاني.", "That username is taken. Choose another one."),
     unavailable: t(
       "تعذّر إنشاء الحساب بهذه البيانات. جرّب اسمًا مختلفًا أو سجّل الدخول.",
       "Unable to register with these details. Try another username or log in.",

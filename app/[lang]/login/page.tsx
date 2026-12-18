@@ -5,7 +5,7 @@ import { requiresEmailVerification } from "../../../lib/auth/email-verification"
 import { configured } from "../../../lib/auth/oauth";
 type Props = {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; mode?: string }>;
 };
 export async function generateMetadata({ params }: Props) {
   return {
@@ -18,9 +18,11 @@ export async function generateMetadata({ params }: Props) {
 export default async function LoginPage({ params, searchParams }: Props) {
   const lang = (await params).lang === "en" ? "en" : "ar";
   if (await currentUser().catch(() => null)) redirect("/" + lang + "/home");
+  const query = await searchParams;
   return (
     <LoginForm
-      error={(await searchParams).error === "oauth"}
+      error={query.error === "oauth"}
+      startRegistration={query.mode === "register"}
       verifyEmail={requiresEmailVerification()}
       google={configured("google")}
       github={configured("github")}

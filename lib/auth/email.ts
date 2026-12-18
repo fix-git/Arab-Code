@@ -37,8 +37,15 @@ export async function emailAuth(
       return json({ error: "invalid" }, 400);
     const hash = await passwordHash(password);
     if (requiresEmailVerification()) {
-      const taken = await store<{ id: string } | null>({ op: "lookup", key: lookup });
-      if (taken) return json({ error: "unavailable" }, 409);
+      const [emailTaken, nameTaken] = await Promise.all([
+        store<{ id: string } | null>({ op: "lookup", key: lookup }),
+        store<{ id: string } | null>({
+          op: "lookup",
+          key: index("username", name.toLowerCase()),
+        }),
+      ]);
+      if (emailTaken) return json({ error: "unavailable" }, 409);
+      if (nameTaken) return json({ error: "username_taken" }, 409);
       return sendSignupVerification({ email, name, hash }, data.lang, req.nextUrl.origin);
     }
     const user = await store<{ id: string } | null>({

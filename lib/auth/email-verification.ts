@@ -77,6 +77,17 @@ export async function confirmSignup(req: NextRequest, input: Record<string, unkn
     profile: seal("profile", { name: pending.name, email: pending.email }),
     verified: 1,
   });
-  if (!user) return json({ error: "unavailable" }, 409);
+  if (!user) {
+    // Only after proving possession of the signup token and its password
+    // distinguish a used link from a username claimed in the meantime.
+    const existing = await store<{ id: string } | null>({
+      op: "lookup", key: index("email", pending.email),
+    });
+    if (existing) return json({ error: "already_registered" }, 409);
+    const claimedName = await store<{ id: string } | null>({
+      op: "lookup", key: index("username", pending.name.toLowerCase()),
+    });
+    return json({ error: claimedName ? "username_taken" : "unavailable" }, 409);
+  }
   return issue(req, json({ ok: true }), user.id);
 }
