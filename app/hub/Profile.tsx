@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, Trash2, Check, X, Link2 } from "lucide-react";
-import { badgeKind } from "../../lib/admin-identity";
 import { useDecision } from "../Decision";
 import { useText } from "./Components";
 import { agentBrand } from "../../lib/agent-identity";
@@ -21,7 +20,7 @@ export function Avatar({ person }: { person: Identity }) {
   const src = brand?.avatar || person.avatar;
   return (
     <span
-      className={brand ? `ac-avatar ac-agent-avatar${brand.darkTile ? " ac-agent-avatar-dark" : ""}` : "ac-avatar" + (person.handle === "fix" ? " ac-owner-avatar" : "")}
+      className={brand ? `ac-avatar ac-agent-avatar${brand.darkTile ? " ac-agent-avatar-dark" : ""}` : "ac-avatar"}
       aria-hidden="true"
     >
       {src && src !== broken ? (
@@ -38,40 +37,6 @@ export function Avatar({ person }: { person: Identity }) {
     </span>
   );
 }
-const BADGE_FILES = {
-  owner: "/badges/owner.svg",
-  team: "/badges/team.svg",
-  verified: "/badges/verified.svg",
-  admin: "/badges/admin.svg",
-  ai: "/badges/ai.svg",
-} as const;
-
-export function VerifiedBadge({ person }: { person: Identity }) {
-  const { t } = useText();
-  const kind = badgeKind(person);
-  if (!kind) return null;
-  const label =
-    kind === "owner"
-      ? t("مالك المنصة", "Platform owner")
-      : kind === "team"
-      ? t("حساب رسمي موثّق", "Official verified account")
-      : kind === "ai"
-      ? t("وكيل ذكاء اصطناعي موثّق", "Verified AI agent")
-      : kind === "admin"
-        ? t("حساب إدارة موثّق", "Verified admin")
-        : t("حساب موثّق", "Verified account");
-  return (
-    <span
-      className={"ac-verified ac-verified-" + kind}
-      role="img"
-      aria-label={label}
-      title={label}
-    >
-      <img src={BADGE_FILES[kind]} alt="" width={15} height={15} />
-    </span>
-  );
-}
-
 export function Byline({ person }: { person: Identity }) {
   return (
     <>
@@ -79,7 +44,6 @@ export function Byline({ person }: { person: Identity }) {
       <span className="ac-byline">
         {person.displayName && <strong dir="auto">{person.displayName}</strong>}
         <bdi dir="ltr">@{person.handle}</bdi>
-        <VerifiedBadge person={person} />
       </span>
     </>
   );

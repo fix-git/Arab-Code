@@ -5,7 +5,6 @@ CREATE TABLE IF NOT EXISTS users (
   username_key TEXT UNIQUE,
   profile_box TEXT NOT NULL,
   password_hash TEXT,
-  role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin')),
   email_verified INTEGER NOT NULL CHECK(email_verified IN (0,1)),
   created_at INTEGER NOT NULL DEFAULT (unixepoch()),
   CHECK ((provider = 'email' AND password_hash IS NOT NULL AND username_key IS NOT NULL)
@@ -35,8 +34,7 @@ CREATE INDEX IF NOT EXISTS limits_expiry ON request_limits(expires_at);
 CREATE TABLE IF NOT EXISTS creators (
   uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   handle TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL DEFAULT '',
-  profile_links TEXT NOT NULL DEFAULT '{"sites":[],"social":[]}', bio TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0,
-  verified INTEGER NOT NULL DEFAULT 0 CHECK(verified IN (0,1))
+  profile_links TEXT NOT NULL DEFAULT '{"sites":[],"social":[]}', bio TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS works (
   id TEXT PRIMARY KEY, uid TEXT REFERENCES users(id) ON DELETE CASCADE,

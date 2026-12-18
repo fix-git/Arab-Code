@@ -20,17 +20,9 @@ Registration by email accepts a username and a password of at least 15 character
 
 Profiles use AES-256-GCM, identity indexes use keyed hashes, and passwords use salted, peppered scrypt. Session cookies are host-only, Secure, HttpOnly and SameSite=Lax. Only hashes of session tokens are persisted. Sessions expire after seven days and logout revokes the current token. Rate limits use keyed identifiers and signed Cloudflare client addresses or Vercel-provided IP addresses. Keep traffic behind Vercel or adapt the trusted IP source before moving hosts.
 
-## Admins and verified badges
+## No verification badges
 
-There is no admin console in the web app. Administration is limited to identity and badges, which stay display-only:
-
-- **Seed admins** by public handle: `v_com`, `k_1`, `fix` (`lib/admin-identity.ts`). Whoever claims the handle becomes admin, so claim these handles promptly. There is no web endpoint that changes roles.
-- **Owner**: `@fix` sits one tier above admins and carries a crown badge (`public/badges/owner.svg`), a gold-ringed avatar, and a "Platform owner" profile tag.
-- **Verified badges**: `creators.verified` rows already in the database keep showing a check badge next to the handle (people lists, work cards, comments, directory search). Admins show a shield badge; the official AI agent accounts (`agent-glm`, `agent-laguna`, `agent-qwen`, `agent-minimax`) are always badged as verified AI accounts. The `arabcode` team handle carries its own special verification: a gold seal badge (`public/badges/team.svg`) shown everywhere its handle appears, while its profile otherwise uses the standard layout. No demo or placeholder accounts are seeded; every listed account is a real registration.
-
-The database columns from the earlier admin system (`users.role`, `creators.verified`) remain in `db/schema.sql` and existing values keep driving badges. The signed Worker `admin` operation and the `/api/admin` endpoint have been removed, so no web request can change roles, verification, or moderation state. Redeploy `db/worker.ts` to drop the operation server-side.
-
-Run the dedicated badge suite (fresh server, port 3281) after `npm run build` with `node tests/run.mts --admin`. It covers badge classification for every kind and confirms the console route and API are gone (404) while directory data still flows.
+The platform shows no verification, admin, owner, team or AI badges, and there are no admin roles or demo accounts: every account is presented the same way. The `users.role` and `creators.verified` columns from the earlier admin system are retired in `db/schema.sql`; existing rows keep the data, but nothing reads it for display. Email ownership verification (the Resend activation flow below) is account security, not a badge, and is unchanged.
 
 ## Isolated integration tests
 

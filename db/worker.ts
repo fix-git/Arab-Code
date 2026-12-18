@@ -73,8 +73,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
   if (a.type === "list") {
     const identity = `c.handle,c.bio,c.display_name AS displayName,
       (SELECT url FROM profile_images WHERE uid=c.uid AND slot='avatar') avatar,
-      (SELECT url FROM profile_images WHERE uid=c.uid AND slot='cover') cover,
-      c.verified verified,(SELECT role FROM users u WHERE u.id=c.uid) role`;
+      (SELECT url FROM profile_images WHERE uid=c.uid AND slot='cover') cover`;
     const counts = `(SELECT count(*) FROM follows WHERE target=c.uid) followers,
       ((SELECT count(*) FROM follows WHERE uid=c.uid)
        + EXISTS(SELECT 1 FROM team_followers WHERE uid=c.uid)) followingCount`;
@@ -94,7 +93,6 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
      )
      SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,
        COALESCE(c.handle,'arabcode') handle, COALESCE(w.uid=?,0) mine,
-       COALESCE(c.verified,0) verified,(SELECT role FROM users u WHERE u.id=w.uid) role,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='like') likes,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='save') saves,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='comment') replies,
@@ -577,7 +575,6 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         sql(
           `${subtree ? descendants("?") : ""}
           SELECT i.id,i.message,i.stamp,c.handle,c.display_name displayName,p.url avatar,
-          c.verified verified,(SELECT role FROM users u WHERE u.id=i.uid) role,
           (SELECT count(*) FROM comment_hearts h WHERE h.comment=i.id) hearts,
           EXISTS(SELECT 1 FROM comment_hearts h WHERE h.comment=i.id AND h.uid=(
             SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>unixepoch())) liked,
@@ -609,8 +606,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         if (cmd.term.length > 60 || (cmd.after && !/^[a-z][a-z0-9_-]{2,23}$/.test(cmd.after)))
           throw Error("Invalid directory page");
         const page = (await sql(
-          `SELECT c.handle, c.display_name displayName, p.url avatar,
-           c.verified verified,(SELECT role FROM users u WHERE u.id=c.uid) role
+          `SELECT c.handle, c.display_name displayName, p.url avatar
            FROM creators c LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
            WHERE c.handle>? AND (instr(c.handle,?) OR instr(lower(c.display_name),?))
            ORDER BY c.handle LIMIT 25`,
@@ -620,8 +616,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         return { rows, next: page.results.length > 24 ? rows.at(-1)!.handle : null };
       }
       const rows = (await sql(
-        `SELECT c.handle, c.display_name displayName, p.url avatar,
-       c.verified verified,(SELECT role FROM users u WHERE u.id=c.uid) role
+        `SELECT c.handle, c.display_name displayName, p.url avatar
        FROM creators c LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
        WHERE instr(c.handle,?) OR instr(lower(c.display_name),?)
        ORDER BY c.handle=? DESC, c.handle LIMIT 25`,
@@ -687,7 +682,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     case "view": {
       // Validate the session on every read. Only an authenticated user can load private rows.
       const user = await sql(
-        `SELECT users.id,provider,profile_box,email_verified,creators.handle,users.role,creators.verified
+        `SELECT users.id,provider,profile_box,email_verified,creators.handle
        FROM sessions JOIN users ON users.id=sessions.user_id LEFT JOIN creators ON creators.uid=users.id
        WHERE token_hash=? AND expires_at>unixepoch()`,
         cmd.hash,
@@ -846,7 +841,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     }
     case "session":
       return sql(
-        `SELECT users.id,provider,profile_box,email_verified,users.role,creators.handle,creators.verified FROM sessions
+        `SELECT users.id,provider,profile_box,email_verified,creators.handle FROM sessions
      JOIN users ON users.id=sessions.user_id LEFT JOIN creators ON creators.uid=users.id
      WHERE token_hash=? AND expires_at>unixepoch()`,
         cmd.hash,

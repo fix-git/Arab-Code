@@ -45,7 +45,7 @@ import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
 import { EditProfilePage, Plans, SettingsPage } from "./Services";
 import { useReactions } from "./useReactions";
-import { Avatar, Byline, Cover, ShareProfile, VerifiedBadge } from "./Profile";
+import { Avatar, Byline, Cover, ShareProfile } from "./Profile";
 import { Developers } from "./Developers";
 import { PublicLinks } from "./ProfileLinks";
 import ProfileConnections from "./ProfileConnections";
@@ -463,14 +463,6 @@ export default function Portal({
             </h2>
             {(other?.displayName || handle === "arabcode") && (
               <bdi dir="ltr">@{handle}</bdi>
-            )}
-            <VerifiedBadge
-              person={other || { handle, verified: me.verified, role: me.role }}
-            />
-            {handle === "fix" && (
-              <span className="ac-tag ac-tag-owner">
-                {t("مالك المنصة", "Platform owner")}
-              </span>
             )}
             {isAgentHandle(handle) && <span className="ac-tag">{t("وكيل ذكاء اصطناعي", "AI agent")}</span>}
             {other?.bio ? (

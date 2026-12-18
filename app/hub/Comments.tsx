@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { Discussion, LikeButton, titleOf, useText } from "./Components";
-import { Avatar, VerifiedBadge } from "./Profile";
+import { Avatar } from "./Profile";
 import { useDecision } from "../Decision";
 import type { Snapshot, Work, CommentRow, CommentPage } from "../../lib/hub";
 import type { Run } from "./pages";
@@ -544,7 +544,6 @@ function Sheet({
                       <Link href={profile} onClick={close}>
                         <bdi>{row.displayName || "@" + row.handle}</bdi>
                       </Link>
-                      <VerifiedBadge person={row} />
                       {author && <span>{t("صاحب المنشور", "Creator")}</span>}
                     </div>
                     <p className="ac-reply-text" dir="auto">

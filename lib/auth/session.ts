@@ -95,10 +95,7 @@ export type Row = {
   provider: "google" | "github" | "email";
   profile_box: string;
   email_verified: number;
-  // Present only when the deployed store worker knows the admin columns.
-  role?: string;
   handle?: string;
-  verified?: number;
 };
 export async function sessionDigest() {
   const token = (await cookies()).get(sessionName)?.value;
@@ -122,8 +119,6 @@ export function decodeUser(row: Row | null) {
     email: profile.email,
     provider: row.provider,
     verified: !!row.email_verified,
-    role: row.role === "admin" ? "admin" : "user",
     handle: row.handle || "",
-    creatorVerified: !!row.verified,
   };
 }
