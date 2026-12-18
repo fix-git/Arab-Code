@@ -1,25 +1,6 @@
-import {
-  ArrowUpRight,
-  AtSign,
-  Facebook,
-  Github,
-  Gitlab,
-  Globe,
-  Instagram,
-  Linkedin,
-  MessageCircle,
-  Music2,
-  Plus,
-  Send,
-  Trash2,
-  Twitch,
-  Youtube,
-  Dribbble,
-  Cloud,
-  CodeXml,
-  MessagesSquare,
-  Link2,
-} from "lucide-react";
+import { socialPaths } from "../../lib/social-paths";
+import { ArrowUpRight, Globe, Plus, Trash2, Link2 } from "lucide-react";
+import { socialMark } from "../../lib/social-marks";
 import {
   type ProfileLinks,
   maxLabel,
@@ -30,38 +11,24 @@ import {
 } from "../../lib/profile-links";
 import { useText } from "./Components";
 
-function XLogo() {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M3 3h5.65l4.52 6.05L18.6 3H21l-6.73 7.52L21.97 21h-5.62l-4.9-6.6-5.94 6.6H3l7.32-8.06L3 3Zm3.24 1.65 10.96 14.7h1.57L7.82 4.65Z" />
-    </svg>
-  );
+function network(url: string) {
+  return socialMark(webURL(url)?.hostname ?? "");
 }
 
-const networks: [string, string[], typeof Github | typeof XLogo][] = [
-  ["GitHub", ["github.com"], Github],
-  ["GitLab", ["gitlab.com"], Gitlab],
-  ["X", ["x.com", "twitter.com"], XLogo],
-  ["LinkedIn", ["linkedin.com"], Linkedin],
-  ["YouTube", ["youtube.com", "youtu.be"], Youtube],
-  ["Instagram", ["instagram.com"], Instagram],
-  ["Facebook", ["facebook.com", "fb.com"], Facebook],
-  ["Telegram", ["t.me", "telegram.me"], Send],
-  ["Twitch", ["twitch.tv"], Twitch],
-  ["TikTok", ["tiktok.com"], Music2],
-  ["WhatsApp", ["whatsapp.com", "wa.me"], MessageCircle],
-  ["Discord", ["discord.com", "discord.gg"], MessagesSquare],
-  ["Dribbble", ["dribbble.com"], Dribbble],
-  ["Threads", ["threads.net", "threads.com"], AtSign],
-  ["Bluesky", ["bsky.app"], Cloud],
-  ["CodePen", ["codepen.io"], CodeXml],
-];
-function network(url: string) {
-  const host = webURL(url)?.hostname.replace(/^www\./, "") || "";
-  const found = networks.find(([, domains]) =>
-    domains.some((d) => host === d || host.endsWith("." + d)),
+function SocialIcon({ id }: { id?: keyof typeof socialPaths }) {
+  if (!id) return <Globe aria-hidden="true" />;
+  return (
+    <svg
+      className="ac-social-mark"
+      data-network={id}
+      aria-hidden="true"
+      focusable="false"
+      fill="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path d={socialPaths[id]} />
+    </svg>
   );
-  return { name: found?.[0] || host, Icon: found?.[2] || Globe };
 }
 
 const external = { target: "_blank", rel: "noopener noreferrer nofollow ugc" };
@@ -89,7 +56,7 @@ export function PublicLinks({ links }: { links?: ProfileLinks }) {
       {links.social.length > 0 && (
         <div className="ac-link-group">
           {links.social.map((url, i) => {
-            const { Icon, name } = network(url);
+            const { id, name } = network(url);
             return (
               <a
                 key={i}
@@ -99,7 +66,7 @@ export function PublicLinks({ links }: { links?: ProfileLinks }) {
                 className="ac-social-link"
                 dir="ltr"
               >
-                <Icon aria-hidden="true" />
+                <SocialIcon id={id} />
                 <bdi>{name}</bdi>
               </a>
             );
@@ -248,12 +215,12 @@ export function LinkEditor({
           )}
         </small>
         {social.map((url, i) => {
-          const { Icon, name } = network(url),
+          const { id, name } = network(url),
             title = t("رابط الحساب ", "Social URL ") + (i + 1);
           return (
             <div className="ac-social-row" key={i}>
               <span title={name} className="ac-network">
-                <Icon aria-hidden="true" />
+                <SocialIcon id={id} />
               </span>
               {urlInput(
                 url,

@@ -1457,6 +1457,17 @@
   background: var(--paper);
   border: 1px solid var(--border);
 }
+.ac .ac-social-mark {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex: none;
+  color: var(--ink);
+}
+.ac-social-link .ac-social-mark {
+  width: 18px;
+  height: 18px;
+}
 .ac-url {
   min-width: 0;
 }
