@@ -60,6 +60,22 @@ const commentAllowedSql = `(w.uid IS NULL OR w.uid=? OR
   ((SELECT comment_policy FROM member_settings WHERE uid=w.uid)='followers'
     AND EXISTS(SELECT 1 FROM follows WHERE uid=? AND target=w.uid)))`;
 
+// Native verified email uses its immutable lookup key. A Google identity must
+// present the same indexed email on a new, validated OAuth assertion.
+const ownerSql = (u: string, session?: string) => `(${u}.email_verified=1 AND (
+  (${u}.provider='email' AND ${u}.subject_key=(SELECT owner_key FROM config))
+  OR (${u}.provider='google' AND EXISTS(SELECT 1 FROM moderation_google_proof proof
+    WHERE proof.uid=${u}.id AND proof.owner_key=(SELECT owner_key FROM config)
+    ${session ? "AND proof.token_hash=" + session : ""}))
+))`;
+const actorSql = `SELECT u.id,
+  CASE WHEN ${ownerSql("u", "s.token_hash")} THEN 'owner' ELSE m.role END role
+  FROM sessions s JOIN users u ON u.id=s.user_id CROSS JOIN config
+  LEFT JOIN moderation_access m ON m.uid=u.id
+  WHERE s.token_hash=config.hash AND s.expires_at>unixepoch()
+    AND (${ownerSql("u", "s.token_hash")} OR (m.role='moderator' AND u.email_verified=1))`;
+const badgeSql = (uid: string) => `COALESCE((SELECT verification FROM moderation_access WHERE uid=${uid}),'none')`;
+
 async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
@@ -71,7 +87,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
     alias,
   );
   if (a.type === "list") {
-    const identity = `c.handle,c.bio,c.display_name AS displayName,
+    const identity = `c.handle,c.bio,c.display_name AS displayName,${badgeSql("c.uid")} verification,
       (SELECT url FROM profile_images WHERE uid=c.uid AND slot='avatar') avatar,
       (SELECT url FROM profile_images WHERE uid=c.uid AND slot='cover') cover`;
     const counts = `(SELECT count(*) FROM follows WHERE target=c.uid) followers,
@@ -92,7 +108,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
        UNION SELECT id FROM works WHERE id=? OR uid IS NULL OR uid=(SELECT uid FROM creators WHERE handle=?)
      )
      SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,
-       COALESCE(c.handle,'arabcode') handle, COALESCE(w.uid=?,0) mine,
+       COALESCE(c.handle,'arabcode') handle, ${badgeSql("c.uid")} verification, COALESCE(w.uid=?,0) mine,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='like') likes,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='save') saves,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='comment') replies,
@@ -141,7 +157,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         uid, uid, uid, uid, uid, uid, uid,
       ),
       sql(
-        `SELECT i.id,c.handle,i.kind,i.message,i.stamp,i.target,w.title FROM interactions i
+        `SELECT i.id,c.handle,${badgeSql("c.uid")} verification,i.kind,i.message,i.stamp,i.target,w.title FROM interactions i
       JOIN creators c ON c.uid=i.uid JOIN works w ON w.id=i.target
       WHERE w.id=? AND (w.live=1 OR w.uid=?) AND i.kind='comment' ORDER BY i.stamp DESC LIMIT 100`,
         item,
@@ -168,6 +184,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
       team: {
         handle: "arabcode",
         displayName: "Arab code",
+        verification: "none",
         bio: "",
         followingCount: 0,
         ...team[0],
@@ -384,6 +401,8 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | { op: "adminAccess" | "adminSearch" | "adminUpdate"; hash: string; ownerKey: string; term?: string;
+      handle?: string; patch?: {role: "moderator"|"member"} | {verification: "none"|"standard"|"pro"} }
   | { op: "followList"; hash: string; handle: string; kind: "followers" | "following"; term: string; after: string; limit: number }
   | { op: "memberSettings"; hash: string; patch?: Partial<MemberSettings> }
   | {
@@ -425,7 +444,7 @@ export type Command =
       password: string | null;
       verified: number;
     }
-  | { op: "issue"; id: string; hash: string; previous: string; device?: string; expectedPassword?: string }
+  | { op: "issue"; id: string; hash: string; previous: string; device?: string; expectedPassword?: string; googleOwnerKey?: string }
   | { op: "deviceSessions" | "passwordRecord"; hash: string }
   | { op: "revokeDevice"; hash: string; target?: string }
   | { op: "changePassword"; hash: string; previousPassword: string; password: string; replacement: string; device: string }
@@ -439,6 +458,64 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "adminAccess":
+    case "adminSearch":
+    case "adminUpdate": {
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.ownerKey) || !/^[a-zA-Z0-9_-]{43}$/.test(cmd.hash))
+        return cmd.op === "adminUpdate" ? { error: "forbidden" } : null;
+      const cte = `WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql})`;
+      if (cmd.op === "adminAccess")
+        return sql(`${cte} SELECT role FROM actor`, cmd.ownerKey, cmd.hash).first();
+      if (cmd.op === "adminSearch") {
+        const term = cmd.term ?? "";
+        if (typeof term !== "string" || term.length > 80 || /\p{Cc}/u.test(term)) return null;
+        const { results } = await sql(
+          `${cte}, people AS (
+            SELECT c.handle, c.display_name displayName,
+              p.url avatar, COALESCE(m.verification,'none') verification,
+              CASE WHEN ${ownerSql("u")} THEN 'owner' ELSE COALESCE(m.role,'member') END role
+            FROM actor CROSS JOIN creators c JOIN users u ON u.id=c.uid
+            LEFT JOIN moderation_access m ON m.uid=c.uid
+            LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
+            WHERE ?<>'' AND (instr(c.handle,?) OR instr(lower(c.display_name),?))
+            ORDER BY c.handle=? DESC,c.handle LIMIT 30
+          ) SELECT actor.role actor_role, people.* FROM actor LEFT JOIN people ON 1`,
+          cmd.ownerKey, cmd.hash, term, term, term, term,
+        ).run() as { results: Record<string, unknown>[] };
+        if (!results.length) return null;
+        return { role: results[0].actor_role, people: results.filter(row => row.handle !== null)
+          .map(({ handle, displayName, avatar, verification, role }) => ({ handle, displayName, avatar, verification, role })) };
+      }
+
+      const patch = cmd.patch;
+      if (!patch || typeof cmd.handle !== "string" || !/^[a-z][a-z0-9_-]{2,23}$/.test(cmd.handle))
+        return { error: "forbidden" };
+      const role = "role" in patch && (patch.role === "member" || patch.role === "moderator") ? patch.role : null;
+      const badge = "verification" in patch && ["none","standard","pro"].includes(patch.verification) ? patch.verification : null;
+      if ((role === null) === (badge === null)) return { error: "forbidden" };
+      // Write with live actor/target authorization in the same statement.
+      const saved = await sql(
+        `${cte}
+        INSERT INTO moderation_access(uid,role,verification)
+        SELECT u.id,COALESCE(?,'member'),COALESCE(?,'none')
+        FROM actor JOIN creators c ON c.handle=? JOIN users u ON u.id=c.uid
+        LEFT JOIN moderation_access existing ON existing.uid=u.id
+        WHERE ((actor.role='owner' AND (? IS NULL OR NOT ${ownerSql("u")})) OR
+          (actor.role='moderator' AND NOT ${ownerSql("u")} AND ? IS NULL AND COALESCE(existing.role,'member')='member'))
+          AND (? IS NOT 'moderator' OR u.email_verified=1)
+        ON CONFLICT(uid) DO UPDATE SET role=COALESCE(?,moderation_access.role),
+          verification=COALESCE(?,moderation_access.verification)
+        RETURNING 1 ok`,
+        cmd.ownerKey, cmd.hash, role, badge, cmd.handle, role, role, role, role, badge,
+      ).first();
+      if (saved) return { ok: true };
+      const missing = await sql(`${cte} SELECT 1 yes FROM actor
+        WHERE (? IS NULL OR actor.role='owner')
+          AND NOT EXISTS(SELECT 1 FROM creators c JOIN users u ON u.id=c.uid WHERE c.handle=?)`,
+        cmd.ownerKey, cmd.hash, role, cmd.handle,
+      ).first();
+      return { error: missing ? "missing" : "forbidden" };
+    }
     case "memberSettings": {
       if (cmd.patch !== undefined) {
         const patch = parseMemberSettingsPatch(cmd.patch);
@@ -527,18 +604,19 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           )
           ORDER BY people.handle LIMIT ?
         )
-        SELECT p.allowed, page.handle, page.name, page.avatar,
+        SELECT p.allowed, page.handle, page.name, page.avatar, ${badgeSql("page.uid")} verification,
                CASE WHEN p.viewer IS NULL THEN NULL
                     WHEN page.handle='arabcode' THEN EXISTS(SELECT 1 FROM team_followers WHERE uid=p.viewer)
                     ELSE EXISTS(SELECT 1 FROM follows WHERE uid=p.viewer AND target=page.uid)
                END viewer_follows
         FROM profile p LEFT JOIN page ON 1 ORDER BY page.handle`,
         hash, handle, kind, term, after, limit + 1,
-      ).run() as { results: Array<{ allowed: number; handle: string | null; name: string | null; avatar: string | null; viewer_follows: number | null }> };
+      ).run() as { results: Array<{ allowed: number; handle: string | null; name: string | null; avatar: string | null; viewer_follows: number | null; verification: string }> };
       if (!results.length) return { error: "profile_not_found" };
       if (!results[0].allowed) return { error: "private_following" };
       const people = results.filter(row => row.handle != null).slice(0, limit).map(row => ({
         handle: row.handle!, name: row.name ?? row.handle!, avatar: row.avatar,
+        ...(row.name && row.verification !== "none" ? { verification: row.verification } : {}),
         ...(row.viewer_follows === null ? {} : { following: !!row.viewer_follows }),
       }));
       return { people, nextAfter: results.length > limit ? people.at(-1)?.handle ?? null : null };
@@ -574,7 +652,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         ),
         sql(
           `${subtree ? descendants("?") : ""}
-          SELECT i.id,i.message,i.stamp,c.handle,c.display_name displayName,p.url avatar,
+          SELECT i.id,i.message,i.stamp,c.handle,c.display_name displayName,p.url avatar,${badgeSql("c.uid")} verification,
           (SELECT count(*) FROM comment_hearts h WHERE h.comment=i.id) hearts,
           EXISTS(SELECT 1 FROM comment_hearts h WHERE h.comment=i.id AND h.uid=(
             SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>unixepoch())) liked,
@@ -606,7 +684,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         if (cmd.term.length > 60 || (cmd.after && !/^[a-z][a-z0-9_-]{2,23}$/.test(cmd.after)))
           throw Error("Invalid directory page");
         const page = (await sql(
-          `SELECT c.handle, c.display_name displayName, p.url avatar
+          `SELECT c.handle, c.display_name displayName, p.url avatar, ${badgeSql("c.uid")} verification
            FROM creators c LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
            WHERE c.handle>? AND (instr(c.handle,?) OR instr(lower(c.display_name),?))
            ORDER BY c.handle LIMIT 25`,
@@ -616,7 +694,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         return { rows, next: page.results.length > 24 ? rows.at(-1)!.handle : null };
       }
       const rows = (await sql(
-        `SELECT c.handle, c.display_name displayName, p.url avatar
+        `SELECT c.handle, c.display_name displayName, p.url avatar, ${badgeSql("c.uid")} verification
        FROM creators c LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
        WHERE instr(c.handle,?) OR instr(lower(c.display_name),?)
        ORDER BY c.handle=? DESC, c.handle LIMIT 25`,
@@ -776,6 +854,15 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           cmd.previous, cmd.hash),
         sql("INSERT INTO session_devices(token_hash,device) SELECT token_hash,? FROM sessions WHERE token_hash=?",
           cmd.device ?? "", cmd.hash),
+        ...(cmd.googleOwnerKey === "" ? [
+          sql(`DELETE FROM moderation_google_proof WHERE uid IN (
+            SELECT u.id FROM users u JOIN sessions s ON u.id=s.user_id WHERE s.token_hash=? AND u.provider='google')`, cmd.hash),
+        ] : cmd.googleOwnerKey && /^[a-zA-Z0-9_-]{43}$/.test(cmd.googleOwnerKey) ? [
+          sql(`INSERT INTO moderation_google_proof(uid,token_hash,owner_key)
+            SELECT u.id,s.token_hash,? FROM users u JOIN sessions s ON u.id=s.user_id
+            WHERE s.token_hash=? AND u.provider='google' AND u.email_verified=1
+            ON CONFLICT(uid) DO UPDATE SET token_hash=excluded.token_hash,owner_key=excluded.owner_key`, cmd.googleOwnerKey, cmd.hash),
+        ] : []),
       ])) as { results: unknown[] }[];
       return added.results.length ? { ok: true } : null;
     }

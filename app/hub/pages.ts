@@ -15,6 +15,7 @@ export const pages = [
   ["work", "تفاصيل العمل", "Work details"],
   ["edit-profile", "تعديل الملف الشخصي", "Edit profile"],
   ["developers", "دليل المطوّرين", "Developer directory"],
+  ["admin", "إدارة المستخدمين", "Manage users"],
 ] as const;
 export type Run = (
   payload: Record<string, unknown>,

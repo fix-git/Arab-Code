@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { currentUser, sessionDigest } from "../../../lib/auth/session";
+import { currentAdmin, type AdminRole } from "../../../lib/auth/admin";
 import LoadingMark from "../../LoadingMark";
 
 import { keyPattern, readPortal } from "../../../lib/portal";
@@ -35,30 +36,40 @@ export default async function Page({ params }: Props) {
   )
     notFound();
   const allowGuest = !!id && (slug === "work" || slug === "u");
-  if (!allowGuest && !(await sessionDigest())) redirect("/" + lang + "/login");
-  const pending = readPortal(
+  const hasSession = !!(await sessionDigest());
+  if (!allowGuest && !hasSession) redirect("/" + lang + "/login");
+  const read = () => readPortal(
     slug === "work" || slug === "studio" ? id : "",
     slug === "u" ? id.toLowerCase() : "",
     allowGuest,
   ).catch(() => undefined);
-  if (allowGuest) return <Content {...{ lang, area, slug, id, pending }} />;
+  const snapshot = slug === "admin" ? undefined : read();
+  const access = hasSession ? currentAdmin() : Promise.resolve(null);
+  if (allowGuest) {
+    const adminRole = (await access)?.role;
+    return <Content {...{ lang, area, slug, id, pending: snapshot!, adminRole }} />;
+  }
 
   // Resolve authentication before streaming so expired sessions still get a
-  // normal HTTP redirect. Load the heavier workspace snapshot in parallel.
-  const user = await currentUser().catch(() => undefined);
+  // normal HTTP redirect. Do not load the admin shell for non-administrators.
+  const [user, admin] = await Promise.all([currentUser().catch(() => undefined), access]);
   if (user === null) redirect("/" + lang + "/login");
+  if (slug === "admin" && !admin) notFound();
+  const adminRole = admin?.role;
+  const pending = snapshot ?? read();
   return (
     <Suspense fallback={<LoadingMark en={lang === "en"} pending />}>
-      <Content {...{ lang, area, slug, id, pending }} />
+      <Content {...{ lang, area, slug, id, pending, adminRole }} />
     </Suspense>
   );
 }
 
-async function Content({ lang, area, slug, id, pending }: {
+async function Content({ lang, area, slug, id, pending, adminRole }: {
   lang: string;
   area: string[];
   slug: string;
   id: string;
+  adminRole?: AdminRole;
   pending: Promise<Awaited<ReturnType<typeof readPortal>> | undefined>;
 }) {
   const en = lang === "en";
@@ -118,7 +129,7 @@ async function Content({ lang, area, slug, id, pending }: {
   return (
     <Portal
       key={area.join("/")}
-      {...{ data, sources, slug, id }}
+      {...{ data, sources, slug, id, adminRole }}
       name={user?.name || ""}
       account={
         slug === "settings" && user

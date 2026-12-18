@@ -1,3 +1,4 @@
+import { AccountName } from "./AccountName";
 import { Mark } from "../Preferences";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -42,7 +43,7 @@ export function Byline({ person }: { person: Identity }) {
     <>
       <Avatar person={person} />
       <span className="ac-byline">
-        {person.displayName && <strong dir="auto">{person.displayName}</strong>}
+        {person.displayName && <strong dir="auto"><AccountName name={person.displayName} verification={person.verification} /></strong>}
         <bdi dir="ltr">@{person.handle}</bdi>
       </span>
     </>

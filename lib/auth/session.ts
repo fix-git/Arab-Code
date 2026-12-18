@@ -68,6 +68,7 @@ export async function issue(
   result: NextResponse,
   id: string,
   expectedPassword?: string,
+  googleOwnerKey?: string,
 ) {
   const token = random();
   const old = req.cookies.get(sessionName)?.value;
@@ -78,6 +79,7 @@ export async function issue(
     previous: old ? digest(old) : "",
     device: sessionDevice(req),
     expectedPassword,
+    googleOwnerKey,
   });
   if (!issued?.ok) return json({ error: "credentials" }, 401);
   result.cookies.set(sessionName, token, { ...flags, maxAge: 604800 });

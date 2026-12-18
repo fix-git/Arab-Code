@@ -16,13 +16,15 @@ The Arabic and English pages live under `/ar` and `/en`. An explicit prefix sets
 
 ## Identity and sessions
 
-Registration by email accepts a username and a password of at least 15 characters. Email ownership is **unverified**. No verification mail or password recovery is configured. Never grant privileges or link accounts using this address. Google and GitHub use verified provider emails and stable provider IDs. Each provider creates an independent account on first use. Subsequent visits with that provider reuse it. OAuth access tokens are discarded.
+Registration by email accepts a username and a password of at least 15 characters. With Resend activation enabled, possession of the email is verified before account creation. Legacy registrations without verification do not qualify for staff access. Google and GitHub use verified provider emails and stable provider IDs. Each provider creates an independent account on first use. Subsequent visits with that provider reuse it. OAuth access tokens are discarded.
 
 Profiles use AES-256-GCM, identity indexes use keyed hashes, and passwords use salted, peppered scrypt. Session cookies are host-only, Secure, HttpOnly and SameSite=Lax. Only hashes of session tokens are persisted. Sessions expire after seven days and logout revokes the current token. Rate limits use keyed identifiers and signed Cloudflare client addresses or Vercel-provided IP addresses. Keep traffic behind Vercel or adapt the trusted IP source before moving hosts.
 
-## No verification badges
+## Private moderation and display badges
 
-The platform shows no verification, admin, owner, team or AI badges, and there are no admin roles or demo accounts: every account is presented the same way. The `users.role` and `creators.verified` columns from the earlier admin system are retired in `db/schema.sql`; existing rows keep the data, but nothing reads it for display. Email ownership verification (the Resend activation flow below) is account security, not a badge, and is unchanged.
+Apply `db/moderation-access.sql` to existing D1 databases before releasing the Worker and the web app. In Vercel Production configure the server-only sensitive variable `ARAB_ADMIN_OWNER_EMAIL`; do not commit the email or give this variable a `NEXT_PUBLIC_` prefix. The configured owner signs in with the matching activated email account, or gets a fresh Google OAuth session with the exact verified Gmail address. A prior Google session does not gain access retroactively. GitHub and unverified email registrations cannot claim ownership.
+
+Only the owner can grant or remove moderator access. Moderators can change members' display badges but cannot edit staff permissions or badges. Privileges and badges are independent; no public role marks are added and no withdrawn badge or staff settings are imported. Display badges are not proof that a login email is verified. After building, start the isolated fixture with `ARAB_ADMIN_OWNER_EMAIL=qa@example.invalid node --import ./tests/fixtures.mts node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3305`, then run `node tests/moderation-access.mts`.
 
 ## Isolated integration tests
 

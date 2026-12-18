@@ -14,6 +14,7 @@ import {
   Compass,
   Users,
   ContactRound,
+  ShieldCheck,
   FolderCode,
   Bookmark,
   Store,
@@ -47,6 +48,9 @@ import { EditProfilePage, Plans, SettingsPage } from "./Services";
 import { useReactions } from "./useReactions";
 import { Avatar, Byline, Cover, ShareProfile } from "./Profile";
 import { Developers } from "./Developers";
+import { AccountName } from "./AccountName";
+import { AdminPanel } from "./AdminPanel";
+import type { AdminRole } from "../../lib/auth/admin";
 import { PublicLinks } from "./ProfileLinks";
 import ProfileConnections from "./ProfileConnections";
 import { Bio } from "./Bio";
@@ -70,6 +74,7 @@ type Props = {
   data: Snapshot;
   sources: string[];
   name: string;
+  adminRole?: AdminRole;
   account?: { email: string; provider: string; verified: boolean };
 };
 export default function Portal({
@@ -79,6 +84,7 @@ export default function Portal({
   sources,
   name,
   account,
+  adminRole,
 }: Props) {
   const { t, en, lang, toggleTheme, toggleLanguage } = usePreferences();
   const router = useRouter();
@@ -228,7 +234,7 @@ export default function Portal({
   );
   function navLink(i: number) {
     const [p, ar, eng] = pages[i],
-      Icon = p === "developers" ? ContactRound : icons[i];
+      Icon = p === "developers" ? ContactRound : p === "admin" ? ShieldCheck : icons[i];
     const label = p === "u" ? t("ملفي الشخصي", "My profile") : en ? eng : ar;
     const active = p === "u" ? ownProfile : p === slug;
     return (
@@ -270,11 +276,12 @@ export default function Portal({
         </button>
       </div>
       <div className="ac-links">
-        {[0, 1, 2, pages.length - 1, 3, 4].map(navLink)}
+        {[0, 1, 2, pages.findIndex(([p]) => p === "developers"), 3, 4].map(navLink)}
         <hr />
         {[5, 6].map(navLink)}
         <hr />
         {[7, 8, 9, 10].map(navLink)}
+        {adminRole && navLink(pages.findIndex(([p]) => p === "admin"))}
       </div>
       <div className="ac-sidefoot">
         {tools}
@@ -458,7 +465,7 @@ export default function Portal({
               </div>
             </div>
             <h2 dir="auto">
-              {other?.displayName ||
+              {other?.displayName ? <AccountName name={other.displayName} verification={other.verification} /> :
                 (handle === "arabcode" ? "Arab code" : "@" + handle)}
             </h2>
             {(other?.displayName || handle === "arabcode") && (
@@ -473,7 +480,7 @@ export default function Portal({
             <PublicLinks links={owner ? me.links : other?.links} />
             <ProfileConnections key={handle} handle={handle}
               displayName={other?.displayName || (handle === "arabcode" ? "Arab code" : "@" + handle)}
-              viewer={me.handle} run={run} followers={followers} following={(owner ? me.followingCount : other?.followingCount) ?? 0} likes={likes} published={items.length} />
+              verification={other?.displayName ? other.verification : undefined} viewer={me.handle} run={run} followers={followers} following={(owner ? me.followingCount : other?.followingCount) ?? 0} likes={likes} published={items.length} />
           </div>
         </section>
         {items.length ? (
@@ -650,6 +657,8 @@ export default function Portal({
         return <Detail {...{ id, data, sources, run }} />;
       case "pricing":
         return <Plans />;
+      case "admin":
+        return adminRole ? <AdminPanel role={adminRole} /> : null;
       case "settings":
         return account ? <SettingsPage {...{ name, account, me }} /> : null;
       case "edit-profile":

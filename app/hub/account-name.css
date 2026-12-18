@@ -1,0 +1,26 @@
+.ac-account-name {
+  direction: ltr;
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  gap: .28em;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+.ac-account-name-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ac-verification-mark {
+  display: inline-block;
+  flex: 0 0 1.05em;
+  block-size: 1.05em;
+  background: center / contain no-repeat url("/Authentication_mark_dark.svg");
+}
+.dark .ac-verification-mark {
+  background-image: url("/Authentication_mark_light.svg");
+}
+.ac-verification-mark[data-verification="pro"] {
+  background-image: url("/Authentication_mark_pro.svg");
+}

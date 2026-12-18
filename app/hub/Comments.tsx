@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { Discussion, LikeButton, titleOf, useText } from "./Components";
+import { AccountName } from "./AccountName";
 import { Avatar } from "./Profile";
 import { useDecision } from "../Decision";
 import type { Snapshot, Work, CommentRow, CommentPage } from "../../lib/hub";
@@ -341,6 +342,7 @@ function Sheet({
       id: temp,
       handle: me.handle,
       displayName: me.displayName,
+      verification: me.verification,
       avatar: me.avatar,
       stamp: Date.now(),
       message,
@@ -542,7 +544,7 @@ function Sheet({
                   <div className="cm-body">
                     <div className="cm-author">
                       <Link href={profile} onClick={close}>
-                        <bdi>{row.displayName || "@" + row.handle}</bdi>
+                        {row.displayName ? <AccountName name={row.displayName} verification={row.verification} /> : <bdi>{"@" + row.handle}</bdi>}
                       </Link>
                       {author && <span>{t("صاحب المنشور", "Creator")}</span>}
                     </div>

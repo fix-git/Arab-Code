@@ -4,12 +4,14 @@ import { ChevronLeft, ChevronRight, LockKeyhole, Search, X } from "lucide-react"
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useText } from "./Components";
+import { AccountName } from "./AccountName";
 import { Byline } from "./Profile";
+import type { Identity } from "../../lib/hub";
 import type { Run } from "./pages";
 import "./profile-connections.css";
 
 type Kind = "followers" | "following";
-type Person = { handle: string; name: string; avatar?: string | null; following?: boolean };
+type Person = { handle: string; name: string; avatar?: string | null; following?: boolean; verification?: Identity["verification"] };
 type ListProps = { handle: string; kind: Kind; viewer: string; run: Run };
 type Page = { people: Person[]; nextCursor: string | null };
 
@@ -115,7 +117,7 @@ function ConnectionResults({ handle, kind, viewer, run, term, t, path }: ListPro
       <Link className="ac-person" href={path("u/" + person.handle)} onClick={event => {
         if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) event.currentTarget.closest("dialog")?.close();
       }}>
-        <Byline person={{ handle: person.handle, displayName: person.name, avatar: person.avatar }} />
+        <Byline person={{ handle: person.handle, displayName: person.name, avatar: person.avatar, verification: person.verification }} />
       </Link>
       {viewer && viewer !== person.handle && person.following !== undefined &&
         <button type="button" className={person.following ? "ac-soft ac-connection-action" : "ac-btn ac-connection-action"}
@@ -139,8 +141,8 @@ function ConnectionResults({ handle, kind, viewer, run, term, t, path }: ListPro
   </div>;
 }
 
-export default function ProfileConnections({ handle, displayName, viewer, run, followers, following, likes, published }: {
-  handle: string; displayName: string; viewer: string; run: Run; followers: number; following: number; likes: number; published: number;
+export default function ProfileConnections({ handle, displayName, verification, viewer, run, followers, following, likes, published }: {
+  handle: string; displayName: string; verification?: Identity["verification"]; viewer: string; run: Run; followers: number; following: number; likes: number; published: number;
 }) {
   const { t, en } = useText();
   const label = useId();
@@ -186,7 +188,7 @@ export default function ProfileConnections({ handle, displayName, viewer, run, f
         <header>
           <button ref={close} className="ac-icon" type="button" onClick={() => dialog.current?.close()}
             aria-label={t("إغلاق القائمة", "Close list")}><Back className="ac-connections-back" /><X className="ac-connections-x" /></button>
-          <h3 dir="auto" id={label}>{displayName}</h3>
+          <h3 dir="auto" id={label}><AccountName name={displayName} verification={verification} /></h3>
         </header>
         {view && <>
           <div className="ac-connections-tabs" aria-label={t("قوائم المتابعة", "Connection lists")} role="group">

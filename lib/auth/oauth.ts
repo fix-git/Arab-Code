@@ -1,3 +1,4 @@
+import { googleOwnerProof } from "./admin";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
@@ -193,7 +194,7 @@ export async function complete(req: NextRequest, provider: Provider) {
       password: null,
       verified: 1,
     });
-    return await issue(req, finish(true), user.id);
+    return await issue(req, finish(true), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined);
   } catch {
     return finish(false);
   }

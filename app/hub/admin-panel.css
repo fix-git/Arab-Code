@@ -1,0 +1,72 @@
+.ac-admin-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  width: min(100%, 820px);
+}
+.ac-admin-intro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--tint);
+}
+.ac-admin-intro-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--accent);
+}
+.ac-admin-panel p { margin: 0; }
+.ac-admin-search { display: grid; gap: 8px; }
+.ac-admin-search > label { font-weight: 650; }
+.ac-admin-search-controls, .ac-admin-account-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ac .ac-admin-search-controls input { min-width: 0; min-height: 44px; }
+.ac-admin-search-controls > button { flex: none; min-height: 44px; }
+.ac-admin-results, .ac-admin-list, .ac-admin-account {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.ac-admin-list { list-style: none; padding: 0; margin: 0; }
+.ac-admin-account-top { justify-content: space-between; }
+.ac-admin-account-top a { overflow: hidden; }
+.ac-admin-pill {
+  padding: 4px 10px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--tint);
+}
+.ac-admin-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border);
+}
+.ac-admin-control label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.ac .ac-admin-control select,
+.ac .ac-admin-control button { min-width: 0; min-height: 44px; }
+.ac-admin-empty { display: flex; gap: 9px; }
+.ac-admin-note,
+.ac-admin-panel .ac-admin-error { font-size: 14px; }
+.ac-admin-panel .ac-admin-error { color: var(--rust); }
+@media (max-width: 430px) {
+  .ac-admin-control { grid-template-columns: minmax(0, 1fr); }
+  .ac-admin-control > button { justify-self: start; }
+}
