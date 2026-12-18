@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1536" height="1536"
+     viewBox="0 0 1536 1536" role="img"
+     aria-label="A">
+  <rect width="1536" height="1536" fill="#FAF9F6"/>
+  <g fill="#0E0E0C"
+     transform="translate(768 768) scale(2)">
+    <path d="M-355 305 L-92 -305 H92
+             L5 -135 L0 -146 L-193 305 Z"/>
+    <path d="M119 -241 L355 305 H192
+             L137 176 H-79 L-30 61
+             H88 L31.5 -71 Z"/>
+  </g>
+</svg>
