@@ -3,7 +3,13 @@ import { normalizeLinks } from "./profile-links";
 import { index, open, seal } from "./auth/crypto";
 import { sessionDigest, decodeUser, type Row } from "./auth/session";
 import { store } from "./auth/store";
-import { kinds, maxBytes, type Snapshot, type FileItem } from "./hub";
+import {
+  kinds,
+  maxBytes,
+  maxBioLength,
+  type Snapshot,
+  type FileItem,
+} from "./hub";
 import type { Command } from "../db/worker";
 import { randomUUID } from "node:crypto";
 type Action = Extract<Command, { op: "hub" }>["action"];
@@ -39,6 +45,9 @@ export async function readPortal(
     (await execute<Snapshot>(uid, { type: "list", item, person }));
 
   if (!data.me) throw Error("Missing profile");
+  // Only the profile being viewed needs a full Markdown biography.
+  for (const entry of data.people)
+    if (entry.handle !== (person || data.me.handle)) entry.bio = "";
   if (data.team) data.people.push(data.team);
   if (data.source?.startsWith("v1:"))
     data.source = JSON.stringify(
@@ -87,7 +96,7 @@ export function mutate(uid: string, input: Record<string, unknown>) {
             type,
             handle,
             displayName,
-            bio: str(input.bio, 1000),
+            bio: str(input.bio, maxBioLength),
             links:
               input.links === undefined
                 ? undefined

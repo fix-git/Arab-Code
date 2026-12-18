@@ -1,3 +1,4 @@
+import {bioImageOrigins} from "./lib/bio-images";
 import { NextRequest, NextResponse } from "next/server";
 import { gatewayAddress } from "./lib/gateway";
 import { siteHost } from "./lib/site";
@@ -37,7 +38,7 @@ export function proxy(req: NextRequest) {
       "' 'strict-dynamic'" +
       (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://i.ibb.co",
+    "img-src 'self' data: blob: " + bioImageOrigins.join(" "),
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

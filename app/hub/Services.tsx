@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Check, Crown, SunMoon, Globe, LogOut, CodeXml } from "lucide-react";
 import Link from "next/link";
 import { usePreferences, forgetChats } from "../Preferences";
-import type { Snapshot } from "../../lib/hub";
+import { maxBioLength, type Snapshot } from "../../lib/hub";
 import type { Run } from "./pages";
 import { useText } from "./Components";
 export function SettingsPage({
@@ -132,7 +132,7 @@ export function SettingsPage({
             id="ac-description"
             rows={6}
             dir="auto"
-            maxLength={1000}
+            maxLength={maxBioLength}
             value={bio}
             onChange={(e) => B(e.target.value)}
             placeholder={t(
@@ -143,9 +143,12 @@ export function SettingsPage({
         )}
         <div className="ac-between">
           <small dir="ltr">
-            **bold** · *italic* · `code` · [link](https://…)
+            **bold** · `code` · [link](#section) ·
+            ![badge](https://img.shields.io/…)
           </small>
-          <small dir="ltr">{bio.length}/1000</small>
+          <small dir="ltr">
+            {bio.length}/{maxBioLength}
+          </small>
         </div>
         <LinkEditor links={links} update={setLinks} />
         <div className="ac-row ac-wrap">
