@@ -3,7 +3,7 @@ import { json } from "../../../../lib/auth/session";
 import { publishCollaboration } from "../../../../lib/agent-collab-publisher";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const key = process.env.ARAB_AGENT_COLLAB_KEY;

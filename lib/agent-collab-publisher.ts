@@ -22,6 +22,7 @@ const tasks: Record<AgentId, string> = {
 };
 
 async function contribution(agent: Model) {
+  const isGlm = agent.id === "glm";
   const cfg = connection(), key = agent.id as AgentId;
   if (!cfg || !tasks[key]) return null;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -29,15 +30,15 @@ async function contribution(agent: Model) {
       const params = completion(agent, agent.id === "qwen" || agent.id === "laguna" ? "off" : "low", []);
       const result = await fetch(cfg.url, {
         method: "POST", cache: "no-store", redirect: "error",
-        signal: AbortSignal.timeout(5200),
+        signal: AbortSignal.timeout(isGlm ? 17_000 : 7_000),
         headers: {
           Authorization: "Bearer " + cfg.key, "Content-Type": "application/json",
           Accept: "text/event-stream",
         },
         body: JSON.stringify({
-          ...params, max_tokens: 650,
+          ...params, max_tokens: isGlm ? 2300 : 750,
           messages: [
-            { role: "system", content: "Write one short Egyptian Arabic contribution for a collaborative beginner JavaScript post. Only one plain-text sentence (25–190 characters). No URLs, markdown, private data, code, or invented facts. Your sentence must address your specific assignment. Do not introduce yourself." },
+            { role: "system", content: "اكتب جملة واحدة بالعربية عن النقطة المطلوبة، من غير مقدمة. Write one short Egyptian Arabic contribution for a collaborative beginner JavaScript post. Only one plain-text sentence (25–190 characters). No URLs, markdown, private data, code, or invented facts. Your sentence must address your specific assignment. Do not introduce yourself." },
             { role: "user", content: tasks[key] + "\nVerified outcomes:\n" + fact + "\nReviewed source:\n" + collaborationFiles.map(x => x.code).join("\n") },
           ],
         }),
@@ -51,7 +52,11 @@ async function contribution(agent: Model) {
         if (ev.phase === "answer") output += ev.text || "";
         if (output.length > 600) break;
       }
-      const text = output.trim().replace(/\s+/g, " ");
+      const text = output
+        .replace(/<\/?summary>/gi, "")
+        .trim()
+        .replace(/^[-–•]\s*/, "")
+        .replace(/\s+/g, " ");
       if (text.length >= 25 && text.length <= 200 && /[\u0600-\u06ff]/.test(text) &&
           !/[<>@`\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]|https?:|www\./i.test(text)) {
         return { key, text };
