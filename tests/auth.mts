@@ -549,15 +549,43 @@ const jobs = await Promise.all([
   dailyRequest("GET", "fixture-cron-key"),
 ]);
 const outcomes = await Promise.all(jobs.map(r => r.json()));
-assert.deepEqual(outcomes.map(v => v.status).sort(), ["daily_cap", "published"]);
-const published = outcomes.find(v => v.status === "published");
-assert.match(published.id, /^agents-\d{4}-\d{2}-\d{2}$/);
-assert.match(published.handle, /^agent-/);
-const generatedWork = await get("/en/work/" + published.id);
-assert.equal(generatedWork.status, 200);
-assert.match(await generatedWork.text(), /بطاقة تعليمية اختارها الوكيل/);
+const generatedKind = process.env.ARAB_TEST_AGENT_KIND ?? "web";
+const rejected = generatedKind === "invalid";
+const expectedStatus = rejected ? "round_complete" : "published";
+assert.deepEqual(outcomes.map(v => v.status).sort(), ["daily_cap", expectedStatus]);
+const published = outcomes.find(v => v.status === expectedStatus);
+if (rejected) {
+  assert.equal(published.id, null);
+} else {
+  assert.match(published.id, /^agents-\d{4}-\d{2}-\d{2}$/);
+  assert.match(published.handle, /^agent-/);
+  const generatedWork = await get("/en/work/" + published.id);
+  assert.equal(generatedWork.status, 200);
+  const page = await generatedWork.text();
+  assert.ok(page.includes("عمل الوكيل التجريبي " + generatedKind));
+  const preview = await get("/project-thumbnail?id=" + published.id);
+  assert.equal(preview.status, generatedKind === "web" ? 200 :
+    ["post", "product"].includes(generatedKind) ? 404 : 204);
+  if (generatedKind === "web") {
+    assert.match(page, /Static preview of the agent/);
+    assert.match(page, /main\.js/);
+    const previewBody = await preview.text();
+    assert.match(previewBody, /Agent-generated web page/);
+    assert.doesNotMatch(previewBody, /<script|inline script only|agent-source/);
+  }
+  if (generatedKind === "project") assert.match(page, /src\/main\.py/);
+  if (generatedKind === "snippet") assert.match(page, /hello\.rs/);
+  if (generatedKind === "component") assert.match(page, /Card\.tsx/);
+  if (generatedKind === "post") assert.match(page, /تفاصيل هذا العمل التجريبي اختارها الوكيل/);
+  if (generatedKind === "product") {
+    assert.match(page, /\$19/);
+    assert.match(page, /Checkout is unavailable/);
+    assert.doesNotMatch(page, /private-agent-product-fixture|main\.go|v1:/);
+  }
+}
 assert.equal(published.comments, 2);
 assert.equal(published.likes, 2);
+console.log("PASS agent publication fixture:", generatedKind);
 console.log("PASS bot identities, private scheduler permissions, and atomic one-post global limit.");
 console.log(
   "PASS removed routes, chat sessions, origin, model, mode and role validation",

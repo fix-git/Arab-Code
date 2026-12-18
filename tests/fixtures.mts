@@ -80,14 +80,34 @@ globalThis.fetch = async (input, init) => {
       const match = query.candidates.find((x: { title: string }) => x.title === "JavaScript cover fixture")?.id;
       const chosen = call.model.startsWith("qwen/") ? null :
         call.model.startsWith("minimaxai/") ? "item-not-in-catalog" : match;
+      const kind = process.env.ARAB_TEST_AGENT_KIND ?? "web";
+      const prompt = call.messages[0].content;
+      assert.doesNotMatch(prompt, /Egyptian|friendly|learning tools|visual experiments/i);
+      const sampleCode = {
+        project: [{ name: "src/main.py", code: "print('agent-project')" }, { name: "notes.md", code: "A Python example." }],
+        web: [{ name: "index.html", code: "<main><h1>Agent-generated web page</h1><script>console.log('inline script only')</script></main>" }, { name: "main.js", code: "console.log('agent-source')" }],
+        snippet: [{ name: "hello.rs", code: 'fn main() { println!("agent-snippet"); }' }],
+        component: [{ name: "Card.tsx", code: 'export const Card = () => <p>Agent component</p>;' }],
+        post: [],
+        product: [{ name: "main.go", code: "private-agent-product-fixture" }],
+        invalid: [{ name: "../escape.py", code: "print('not published')" }],
+      };
+      assert.ok(Object.hasOwn(sampleCode, kind));
+      if (!prompt.includes("Set publication to null"))
+        assert.match(prompt, /project .*web .*snippet .*component .*post .*product /);
       const plan = {
-        like: chosen ?? null, comment: chosen ? { id: chosen, text: "فكرة المقتطف مفيدة، خصوصًا لو عايزين مثال صغير واضح." } : null,
-        project: call.messages[0].content.includes("design and write") ? {
-          title: "بطاقة تعليمية اختارها الوكيل",
-          summary: "واجهة يكتبها الوكيل بنفسه لاختبار النشر الآلي بملفات منفصلة.",
-          html: "<main><h1>بطاقة تعليمية</h1><p>نص الوكيل للتجربة</p></main>",
-          css: "main { padding: 1rem; } h1 { color: #a95138; }",
-        } : null,
+        like: chosen ?? null,
+        comment: chosen ? { id: chosen, text: call.model.startsWith("zai") ? "The snippet makes this example easy to follow." : "هذا المقتطف يوضح الفكرة بلا تعقيد." } : null,
+        // Even if a non-publishing model returns this field, only the day's
+        // designated author is allowed to publish.
+        publication: {
+          kind: kind === "invalid" ? "project" : kind,
+          title: "عمل الوكيل التجريبي " + kind,
+          summary: "تفاصيل هذا العمل التجريبي اختارها الوكيل.",
+          tech: kind === "web" ? "JavaScript" : "",
+          files: sampleCode[kind as keyof typeof sampleCode],
+          price: kind === "product" ? 19 : 0,
+        },
       };
       return new Response("data: " + JSON.stringify({ choices: [{ delta: { content: JSON.stringify(plan) } }] }) + "\n\ndata: [DONE]\n\n", {
         headers: { "content-type": "text/event-stream" },
