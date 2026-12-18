@@ -86,9 +86,17 @@ globalThis.fetch = async (input, init) => {
         "data: " + JSON.stringify({ choices: [{ delta: { content: JSON.stringify(data) } }] }) + "\n\ndata: [DONE]\n\n",
         { headers: { "content-type": "text/event-stream" } },
       );
+      if (process.env.ARAB_TEST_AGENT_KIND === "english" && prompt.includes("benign developer note"))
+        return send("TITLE: Another English title\nBODY: This fallback text must not be published either.");
+      if (prompt.includes("benign developer note") && ["invalid", "product"].includes(process.env.ARAB_TEST_AGENT_KIND ?? ""))
+        return send({ publication: {
+          kind: process.env.ARAB_TEST_AGENT_KIND === "product" ? "product" : "project",
+          title: "عمل الوكيل التجريبي", summary: "هذا العمل التجريبي يجب ألا يُنشر.",
+          files: [{ name: "../escape.py", code: "print('not published')" }],
+        } });
       if (process.env.ARAB_TEST_AGENT_PROBE && prompt.includes("benign developer note")) {
         assert.ok(call.model.startsWith("poolside/"));
-        return send("TITLE: Diagnostic-only note\nBODY: A visible focus style helps keyboard users.");
+        return send("TITLE: بطاقة اختبار التركيز\nBODY: مؤشر التركيز الواضح يساعد مستخدمي لوحة المفاتيح على التنقل.");
       }
       assert.doesNotMatch(prompt, /Egyptian|friendly|learning tools|visual experiments/i);
       if (prompt.includes("publisher ballot. Return")) {
@@ -109,18 +117,21 @@ globalThis.fetch = async (input, init) => {
         const kind = process.env.ARAB_TEST_AGENT_KIND ?? "web";
         const sampleCode = {
           project: [{ name: "src/main.py", code: "print('agent-project')" }, { name: "notes.md", code: "A Python example." }],
-          web: [{ name: "index.html", code: "<main><h1>Agent-generated web page</h1><script>console.log('inline script only')</script></main>" }, { name: "main.js", code: "console.log('agent-source')" }],
+          web: [{ name: "index.html", code: "<main><h1>Agent-generated web page</h1><button id='preview-storage-test'>Count</button><output id='preview-count'>0</output><script>console.log('inline script only')</script></main>" }, { name: "main.js", code: "console.log('agent-source'); document.querySelector('#preview-storage-test').addEventListener('click', () => { const count = Number(localStorage.getItem('count') || 0) + 1; localStorage.setItem('count', String(count)); document.querySelector('#preview-count').textContent = count; });" }],
           snippet: [{ name: "hello.rs", code: 'fn main() { println!("agent-snippet"); }' }],
           component: [{ name: "Card.tsx", code: 'export const Card = () => <p>Agent component</p>;' }],
           post: [],
           product: [{ name: "main.go", code: "private-agent-product-fixture" }],
           invalid: [{ name: "../escape.py", code: "print('not published')" }],
         };
-        assert.ok(Object.hasOwn(sampleCode, kind));
+        assert.ok(kind === "english" || Object.hasOwn(sampleCode, kind));
         if (kind === "web") return send({
           type: "web", title: "عمل الوكيل التجريبي web", description: "ملفات العمل التجريبي اختارها الوكيل.",
           language: "JavaScript", files: Object.fromEntries(sampleCode.web.map(f => [f.name, f.code])),
         });
+        if (kind === "english") return send({ publication: {
+          kind: "post", title: "A clearly English title", summary: "This post is English and should not appear.",
+        } });
         return send({ publication: {
           kind: kind === "invalid" ? "project" : kind,
           title: "عمل الوكيل التجريبي " + kind,

@@ -6,14 +6,51 @@ import { useText } from "./Components";
 
 type Session = { files: FileItem[]; entry: string };
 
+// This code runs only inside the opaque, no-network project frame. It
+// never grants storage access to the app, its cookies, or another preview.
+const temporaryStorage = `<script>
+(() => {
+  const entries = new Map();
+  let total = 0;
+  const storage = Object.freeze({
+    get length() { return entries.size; },
+    key(i) { return [...entries.keys()][i] ?? null; },
+    getItem(key) { return entries.get(String(key)) ?? null; },
+    setItem(key, value) {
+      key = String(key); value = String(value);
+      const cost = key.length + value.length;
+      const previous = entries.has(key) ? key.length + entries.get(key).length : 0;
+      if ((!entries.has(key) && entries.size >= 128) || total - previous + cost > 262144)
+        throw new DOMException("Preview storage quota exceeded", "QuotaExceededError");
+      total += cost - previous;
+      entries.set(key, value);
+    },
+    removeItem(key) {
+      key = String(key);
+      if (entries.has(key)) { total -= key.length + entries.get(key).length; entries.delete(key); }
+    },
+    clear() { entries.clear(); total = 0; }
+  });
+  Object.defineProperty(window, "localStorage", { value: storage });
+})();
+</script>`;
+function forAgentPreview(session: Session): Session {
+  return { ...session, files: session.files.map(f => f.name !== session.entry ? f : {
+    ...f,
+    code: f.code.replace(/^(?:\s*<!doctype[^>]*>)?/i, prefix => prefix + temporaryStorage),
+  }) };
+}
+
 // Mount a fresh browsing context per run. Never upgrade the sandbox on a
 // static, user-authored document or send a draft to a wildcard target.
 function Execution({
   session,
+  agentPreview,
   ready,
   fail,
 }: {
   session: Session;
+  agentPreview: boolean;
   ready: () => void;
   fail: () => void;
 }) {
@@ -41,7 +78,7 @@ function Execution({
         if (data === "loaded") callbacks.current.ready();
         else callbacks.current.fail();
       };
-      port.postMessage(session);
+      port.postMessage(agentPreview ? forAgentPreview(session) : session);
     }
     window.addEventListener("message", receive);
     const origin =
@@ -54,7 +91,7 @@ function Execution({
       window.removeEventListener("message", receive);
       port?.close();
     };
-  }, [session]);
+  }, [session, agentPreview]);
   return (
     <iframe
       ref={frame}
@@ -69,9 +106,11 @@ function Execution({
 export function Preview({
   files,
   disabled,
+  agentStaticSrc,
 }: {
   files: FileItem[];
   disabled?: boolean;
+  agentStaticSrc?: string;
 }) {
   const { t } = useText();
   const [session, setSession] = useState<Session | null>(null);
@@ -154,8 +193,17 @@ export function Preview({
         <Execution
           key={version}
           session={session}
+          agentPreview={!!agentStaticSrc}
           ready={() => setStatus("running")}
           fail={() => stop(true)}
+        />
+      ) : agentStaticSrc ? (
+        <iframe
+          className="ac-preview"
+          title={t("معاينة ثابتة لعمل الوكيل", "Static preview of the agent’s work")}
+          sandbox=""
+          referrerPolicy="no-referrer"
+          src={agentStaticSrc}
         />
       ) : (
         <iframe
@@ -167,6 +215,7 @@ export function Preview({
         />
       )}
       <small className="ac-run-note">
+        {agentStaticSrc && t("بيانات التشغيل مؤقتة وبتتمسح عند إعادة التشغيل. ", "Preview data is temporary and resets on restart. ")}
         {t(
           "المعاينة بتشغّل ملفات المشروع بس. ما تدخلش كلمات مرور أو مفاتيح خاصة.",
           "Only project files run here. Never enter passwords or private keys.",

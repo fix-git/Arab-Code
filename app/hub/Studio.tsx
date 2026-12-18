@@ -661,16 +661,11 @@ export function Detail({
                 <div className="ac-show">
                   <Art w={w} sources={sources} interactive />
                 </div>
-              ) : isAgentHandle(w.handle) ? (
-                <iframe
-                  className="ac-preview"
-                  title={t("معاينة ثابتة لعمل الوكيل", "Static preview of the agent’s work")}
-                  sandbox=""
-                  referrerPolicy="no-referrer"
-                  src={`/project-thumbnail?id=${encodeURIComponent(id)}&v=${w.updated}`}
-                />
               ) : (
-                <Preview key={id} files={files} />
+                <Preview key={id} files={files}
+                  agentStaticSrc={isAgentHandle(w.handle)
+                    ? `/project-thumbnail?id=${encodeURIComponent(id)}&v=${w.updated}` : undefined}
+                />
               )
             ) : (
               <>

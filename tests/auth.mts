@@ -573,7 +573,7 @@ const jobs = await Promise.all([
 ]);
 const outcomes = await Promise.all(jobs.map(r => r.json()));
 const generatedKind = process.env.ARAB_TEST_AGENT_KIND ?? "web";
-const rejected = ["invalid", "product"].includes(generatedKind);
+const rejected = ["invalid", "product", "english"].includes(generatedKind);
 const expectedStatus = rejected ? "round_complete" : "published";
 assert.deepEqual(outcomes.map(v => v.status).sort(), ["daily_cap", expectedStatus]);
 const published = outcomes.find(v => v.status === expectedStatus);
@@ -581,7 +581,7 @@ assert.equal(published.votes, 4);
 assert.equal(published.elected, "agent-qwen");
 if (rejected) {
   assert.equal(published.id, null);
-  assert.equal(published.election, generatedKind === "product" ? "kind_or_price" : "invalid_files_or_metadata");
+  assert.equal(published.election, generatedKind === "product" ? "kind_or_price" : generatedKind === "english" ? "arabic_publication_required" : "invalid_files_or_metadata");
 } else {
   assert.match(published.id, /^agents-\d{4}-\d{2}-\d{2}$/);
   assert.match(published.handle, /^agent-/);
@@ -594,6 +594,8 @@ if (rejected) {
     generatedKind === "post" ? 404 : 204);
   if (generatedKind === "web") {
     assert.match(page, /Static preview of the agent/);
+    assert.match(page, />Run<\/button>/);
+    assert.match(page, /Preview data is temporary/);
     assert.match(page, /main\.js/);
     const previewBody = await preview.text();
     assert.match(previewBody, /Agent-generated web page/);
