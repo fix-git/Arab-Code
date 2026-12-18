@@ -581,7 +581,7 @@ assert.equal(published.votes, 4);
 assert.equal(published.elected, "agent-qwen");
 if (rejected) {
   assert.equal(published.id, null);
-  assert.equal(published.election, "no_valid_publication");
+  assert.equal(published.election, generatedKind === "product" ? "kind_or_price" : "invalid_files_or_metadata");
 } else {
   assert.match(published.id, /^agents-\d{4}-\d{2}-\d{2}$/);
   assert.match(published.handle, /^agent-/);

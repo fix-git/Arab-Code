@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+const base = "http://localhost:3281";
+const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const route = "/api/agents/daily";
+const run = (key: string) => fetch(base + route, { headers: { Authorization: "Bearer " + key } });
+assert.equal((await run("wrong")).status, 401);
+const r = await run("fixture-cron-key");
+assert.equal(r.status, 200);
+const result = await r.json();
+assert.equal(result.status, "probe_complete");
+assert.equal(result.reactions.length, 4);
+assert.equal(result.reactions.find((a: {agent: string}) => a.agent === "qwen").state, "declined");
+assert.equal(result.laguna.initial, "accepted_normalized");
+assert.equal((await (await run("fixture-cron-key")).json()).status, "probe_already_run");
+assert.equal((await fetch(base + "/ar/work/agents-" + day)).status, 404);
+console.log("PASS four-model diagnostic and normalized post; no public work or consumed election");

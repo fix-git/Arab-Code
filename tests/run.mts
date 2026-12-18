@@ -33,6 +33,7 @@ try {
       "Local Next server unavailable. Run npm run build and free port 3281 first.",
     );
   if (verify) await import("./email-verification.mts");
+  else if (process.env.ARAB_TEST_AGENT_PROBE) await import("./agent-output-probe.mts");
   else await import("./auth.mts");
 } finally {
   if (server.exitCode === null) {

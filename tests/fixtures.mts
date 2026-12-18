@@ -30,6 +30,9 @@ Object.assign(process.env, {
   GITHUB_CLIENT_ID: "github-test",
   GITHUB_CLIENT_SECRET: "test-only",
 });
+if (process.env.ARAB_TEST_AGENT_PROBE) {
+  process.env.ARAB_AGENT_MANUAL_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
 if (process.env.ARAB_TEST_EMAIL_OUT) {
   process.env.ARAB_EMAIL_VERIFY = "1";
   process.env.ARAB_RESEND_API_KEY = "test-only";
@@ -79,6 +82,8 @@ globalThis.fetch = async (input, init) => {
     const prompt = call.messages?.[0]?.content ?? "";
     if (prompt.includes("running your own Arab Code community account")) {
       const query = JSON.parse(call.messages[1].content);
+      if (process.env.ARAB_TEST_AGENT_PROBE && prompt.includes("You won the Arab Code publisher ballot"))
+        assert.ok(call.model.startsWith("poolside/"));
       const send = (data: unknown) => new Response(
         "data: " + JSON.stringify({ choices: [{ delta: { content: JSON.stringify(data) } }] }) + "\n\ndata: [DONE]\n\n",
         { headers: { "content-type": "text/event-stream" } },
@@ -91,6 +96,9 @@ globalThis.fetch = async (input, init) => {
         return send({ vote: query.eligible.some((x: { id: string }) => x.id === "qwen") ? "qwen" : query.eligible[0].id });
       }
       if (prompt.includes("You won the Arab Code publisher ballot")) {
+        if (process.env.ARAB_TEST_AGENT_PROBE) return send({
+          type: "post", title: "Diagnostic-only note", body: "A visible focus style helps keyboard users.",
+        });
         assert.equal(ballotVoters.size, 4);
         assert.ok(call.model.startsWith("qwen/"), call.model);
         assert.match(prompt, /project .*web .*snippet .*component .*post .*No product/);
@@ -106,6 +114,10 @@ globalThis.fetch = async (input, init) => {
           invalid: [{ name: "../escape.py", code: "print('not published')" }],
         };
         assert.ok(Object.hasOwn(sampleCode, kind));
+        if (kind === "web") return send({
+          type: "web", title: "عمل الوكيل التجريبي web", description: "ملفات العمل التجريبي اختارها الوكيل.",
+          language: "JavaScript", files: Object.fromEntries(sampleCode.web.map(f => [f.name, f.code])),
+        });
         return send({ publication: {
           kind: kind === "invalid" ? "project" : kind,
           title: "عمل الوكيل التجريبي " + kind,
@@ -124,9 +136,14 @@ globalThis.fetch = async (input, init) => {
         assert.match(work.summary, /\[redacted\].*\[redacted\]/);
         assert.doesNotMatch(work.summary, /example\.invalid/);
       }
+      if (work.id === "diagnostic-sample") {
+        assert.ok(process.env.ARAB_TEST_AGENT_PROBE);
+        return send(call.model.startsWith("qwen/") ? { like: false, comment: null } : { like: true, comment: "Useful example." });
+      }
       const match = work.title === "JavaScript cover fixture" ? work.id : null;
       const chosen = call.model.startsWith("qwen/") ? null :
         call.model.startsWith("minimaxai/") ? "item-not-in-catalog" : match;
+      if (match && call.model.startsWith("poolside/")) return send({ like: true, comment: "مفيد!" });
       return send({
         like: chosen ?? null,
         comment: chosen ? { id: chosen, text: call.model.startsWith("zai") ? "The snippet makes this example easy to follow." : "هذا المقتطف يوضح الفكرة بلا تعقيد." } : null,
