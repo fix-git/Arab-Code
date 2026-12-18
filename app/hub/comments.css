@@ -232,6 +232,18 @@
   top: calc(var(--face) + 4px);
   bottom: 0;
 }
+/* Once indentation stops, the next avatar is directly below this one.
+   A following sibling also continues the rail through its preceding subtree. */
+.cm-line:has(+ .cm-level > .cm-child)::before,
+.cm-level > .cm-child:has(~ .cm-child) .cm-line::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: var(--rail);
+  top: calc(var(--face) + 4px);
+  bottom: calc(4px - var(--gap));
+  border-inline-start: 1px solid var(--wire);
+}
 .cm-child {
   --face: 28px;
   --rail: 14px;
