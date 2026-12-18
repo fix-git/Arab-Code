@@ -612,125 +612,53 @@
 .agent-trace {
   color: var(--sub);
   font-size: 14px;
-  margin-block: 0 15px;
+  line-height: 1.75;
+  margin-block: 0 12px;
 }
 .talk .agent-title {
-  gap: 9px;
-  min-height: 36px;
-  font-weight: 550;
-  padding: 3px 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 510;
+  padding: 2px 6px;
   margin-inline-start: -6px;
 }
 .agent-title > svg {
-  transition: transform 0.2s ease;
+  transition: transform 0.16s ease;
   width: 15px;
+  height: 15px;
 }
 .agent-title[aria-expanded="true"] > svg {
   transform: rotate(180deg);
 }
-.agent-orbit {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  color: var(--accent);
-  border-radius: 50%;
-  background: var(--tinted);
-}
-.live .agent-orbit::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: 50%;
-  background: conic-gradient(transparent 25%, var(--accent));
-  mask: radial-gradient(
-    farthest-side,
-    transparent calc(100% - 1.5px),
-    black 100%
-  );
-  animation: orbit-turn 1.8s linear infinite;
-}
 .agent-seconds {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  font-weight: 450;
+  font-weight: 400;
 }
-.agent-path {
-  position: relative;
-  padding-inline-start: 30px;
-  margin-inline-start: 15px;
-  padding-block: 6px 5px;
-}
-.agent-path::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 0;
-  bottom: 10px;
-  width: 1px;
-  background: linear-gradient(var(--border) 74%, transparent);
-}
-.agent-step {
-  position: relative;
-  line-height: 1.8;
-}
-.agent-step + .agent-step {
-  margin-top: 7px;
-}
-.agent-step > svg,
-.agent-pulse {
-  position: absolute;
-  inset-inline-start: -37px;
-  top: 5px;
-  width: 15px;
-  height: 15px;
-  background: var(--paper);
-  box-shadow: 0 0 0 4px var(--paper);
-  color: var(--accent);
-}
-.agent-pulse {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  inset-inline-start: -33px;
-  top: 9px;
-}
-.agent-loading {
-  display: grid;
-  gap: 10px;
-  padding-block: 11px;
-  width: min(380px, 100%);
-}
-.agent-loading i {
-  display: block;
-  width: 94%;
-  height: 9px;
-  border-radius: 10px;
-}
-.agent-loading i:last-child {
-  width: 61%;
-  animation-delay: 0.15s;
-}
-.live .agent-caption,
-.agent-loading i {
-  --track: color-mix(in srgb, var(--ink) 8%, transparent);
-  --lit: color-mix(in srgb, var(--accent) 23%, var(--paper));
-  background-image: linear-gradient(
-    105deg,
-    var(--track) 35%,
-    var(--lit) 50%,
-    var(--track) 65%
-  );
-  background-size: 275% 100%;
-  animation: agent-shine 1.95s ease-in-out infinite;
+.agent-text {
+  margin-top: 5px;
+  border-inline-start: 2px solid var(--border);
+  max-height: 7em;
+  padding-inline: 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  unicode-bidi: plaintext;
 }
 .live .agent-caption {
-  --track: var(--sub);
-  --lit: var(--ink);
-  background-clip: text;
+  background: linear-gradient(
+      105deg,
+      var(--sub) 36%,
+      var(--ink) 50%,
+      var(--sub) 64%
+    )
+    100% 0 / 250% 100% text;
   color: transparent;
+  animation: agent-shine 2.2s ease-in-out infinite;
 }
 .agent-refs {
   display: flex;
@@ -770,11 +698,6 @@
 .talk-controls .talk-pop {
   max-height: min(40dvh, 290px);
 }
-@keyframes orbit-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @keyframes agent-shine {
   0% {
     background-position: 100% 0;
@@ -784,9 +707,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .live .agent-orbit::after,
-  .live .agent-caption,
-  .agent-loading i {
+  .live .agent-caption {
     animation: none;
   }
 }

@@ -1,3 +1,4 @@
+import { useDecision } from "../Decision";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -151,7 +152,8 @@ export function Studio({
   });
   const last = useRef(doc),
     inflight = useRef(false),
-    dialog = useRef<HTMLDialogElement>(null);
+    replay = useRef(false);
+  const { ask, modal, pending } = useDecision();
   const post = doc.kind === "post",
     product = doc.kind === "product",
     live = !!existing?.live,
@@ -186,13 +188,7 @@ export function Studio({
                 "Add a title to start autosave",
               );
   async function save(publish: boolean, exit = false) {
-    if (
-      inflight.current ||
-      !doc.title.trim() ||
-      bad ||
-      (!publish && dialog.current?.open)
-    )
-      return;
+    if (inflight.current || !doc.title.trim() || bad || pending.current) return;
     inflight.current = true;
     setSaving(true);
     const result = await run(
@@ -218,22 +214,47 @@ export function Studio({
       e.preventDefault();
       e.returnValue = true;
     };
-    const link = (e: MouseEvent) => {
+    const link = async (e: MouseEvent) => {
+      const anchor = (e.target as Element)?.closest("a");
       if (
-        (e.target as Element)?.closest("a") &&
-        last.current !== doc &&
-        !confirm(
-          t("مغادرة قبل حفظ التعديلات؟", "Leave without saving changes?"),
-        )
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
+        !anchor ||
+        !anchor.href ||
+        anchor.target === "_blank" ||
+        anchor.hasAttribute("download") ||
+        replay.current ||
+        last.current === doc ||
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button !== 0
+      )
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      const destination = anchor.href;
+      const leave = await ask({
+        kind: "leave",
+        title: t("تغادر من غير حفظ؟", "Leave without saving?"),
+        description: t(
+          "أي تعديلات لسه ما اتحفظتش هتضيع لو غادرت الصفحة.",
+          "Unsaved changes will be lost if you leave this page.",
+        ),
+        action: t("مغادرة", "Leave"),
+      });
+      if (!leave || !anchor.isConnected || anchor.href !== destination) return;
+      replay.current = true;
+      try {
+        anchor.click();
+      } finally {
+        replay.current = false;
       }
     };
     window.addEventListener("beforeunload", stop);
     document.addEventListener("click", link, true);
     const timer =
-      !live && !saving && state !== "fail" && doc.title.trim() && !bad
+      !modal && !live && !saving && state !== "fail" && doc.title.trim() && !bad
         ? setTimeout(() => save(false), 2200)
         : undefined;
     return () => {
@@ -241,7 +262,7 @@ export function Studio({
       window.removeEventListener("beforeunload", stop);
       document.removeEventListener("click", link, true);
     };
-  }, [doc, dirty, saving, bad, state]);
+  }, [doc, dirty, saving, bad, state, !!modal, ask]);
   function patch(p: Partial<DocumentData>) {
     edit((d) => ({ ...d, ...p }));
     set("");
@@ -268,27 +289,61 @@ export function Studio({
       new Set([...keep, ...files].map((f) => f.name)).size !==
         keep.length + files.length
     ) {
-      alert(error);
+      await ask({
+        kind: "notice",
+        title: t("تعذّر إضافة الملفات", "Could not add files"),
+        description: error,
+        action: t("حسنًا", "OK"),
+      });
       return;
     }
     const added = await Promise.all(
       files.map(async (f) => ({ name: f.name, code: await f.text() })),
     );
     if (added.some((f) => f.code.includes("\0"))) {
-      alert(error);
+      await ask({
+        kind: "notice",
+        title: t("تعذّر إضافة الملفات", "Could not add files"),
+        description: error,
+        action: t("حسنًا", "OK"),
+      });
       return;
     }
     patch({ files: keep.concat(added) });
     select(keep.length);
   }
+  async function publish() {
+    if (
+      await ask({
+        kind: "publish",
+        title: t("نشر للجميع؟", "Publish publicly?"),
+        description: product
+          ? t(
+              "سيظهر وصف المنتج وسعره باسمك العام.",
+              "Your description and price will be public.",
+            )
+          : t(
+              "راجع المحتوى واحذف أي كلمات مرور أو مفاتيح خاصة. سيتمكن الجميع من رؤية المحتوى المنشور.",
+              "Remove private keys and passwords. Everyone will be able to view published content.",
+            ),
+        preview: doc.title,
+        action: t("تأكيد النشر", "Confirm publication"),
+      })
+    )
+      await save(true, true);
+  }
   async function remove() {
     if (
-      confirm(
-        t(
-          "حذف هذا العمل وتعليقاته نهائيًا؟",
-          "Permanently delete this work and its comments?",
+      (await ask({
+        kind: "remove",
+        title: t("حذف العمل؟", "Delete work?"),
+        description: t(
+          "هيتم حذف العمل وكل تعليقاته نهائيًا. مش هتقدر تسترجعهم.",
+          "This permanently deletes the work and all its comments.",
         ),
-      ) &&
+        preview: doc.title,
+        action: t("حذف العمل", "Delete work"),
+      })) &&
       (await run({ type: "delete", item: rev.current.item }, false))
     ) {
       last.current = doc;
@@ -428,8 +483,19 @@ export function Studio({
               className="ac-icon"
               disabled={doc.files.length === 1}
               aria-label={t("حذف الملف", "Delete file")}
-              onClick={() => {
-                if (!active.code || confirm(t("حذف الملف؟", "Delete file?"))) {
+              onClick={async () => {
+                if (
+                  await ask({
+                    kind: "remove",
+                    title: t("حذف الملف؟", "Delete file?"),
+                    description: t(
+                      "هيتم حذف الملف ومحتواه من العمل.",
+                      "This removes the file and its contents from the work.",
+                    ),
+                    preview: active.name,
+                    action: t("حذف الملف", "Delete file"),
+                  })
+                ) {
                   patch({ files: doc.files.filter((_, i) => i !== ix) });
                   select(0);
                 }
@@ -475,7 +541,7 @@ export function Studio({
         <button
           className="ac-btn"
           disabled={saving || !canPublish}
-          onClick={() => dialog.current?.showModal()}
+          onClick={publish}
         >
           <Send />
           {live ? t("نشر التعديلات", "Publish changes") : t("نشر", "Publish")}
@@ -483,15 +549,19 @@ export function Studio({
         <button
           className="ac-soft"
           disabled={bad || saving || !doc.title.trim()}
-          onClick={() => {
+          onClick={async () => {
             if (
               !live ||
-              confirm(
-                t(
-                  "إلغاء النشر وإعادة العمل للمسودات؟",
-                  "Unpublish and move to drafts?",
+              (await ask({
+                kind: "unpublish",
+                title: t("إلغاء النشر؟", "Unpublish work?"),
+                description: t(
+                  "هنرجّع العمل للمسودات ومحدّش غيرك هيقدر يشوفه.",
+                  "This moves the work back to your private drafts.",
                 ),
-              )
+                preview: doc.title,
+                action: t("إلغاء النشر", "Unpublish"),
+              }))
             )
               save(false, live);
           }}
@@ -500,34 +570,7 @@ export function Studio({
         </button>
         <Link href={path("workspace")}>{t("مساحة العمل", "Workspace")}</Link>
       </div>
-      <dialog ref={dialog} className="ac-modal">
-        <h2>{t("نشر للجميع؟", "Publish publicly?")}</h2>
-        <p>
-          {product
-            ? t(
-                "سيظهر وصف المنتج وسعره باسمك العام.",
-                "Your description and price will be public.",
-              )
-            : t(
-                "راجع المحتوى واحذف أي كلمات مرور أو مفاتيح خاصة. سيتمكن الجميع من رؤية المحتوى المنشور.",
-                "Remove private keys and passwords. Everyone will be able to view published content.",
-              )}
-        </p>
-        <div className="ac-row">
-          <button
-            className="ac-btn"
-            onClick={() => {
-              dialog.current?.close();
-              save(true, true);
-            }}
-          >
-            {t("تأكيد النشر", "Confirm publication")}
-          </button>
-          <button onClick={() => dialog.current?.close()}>
-            {t("إلغاء", "Cancel")}
-          </button>
-        </div>
-      </dialog>
+      {modal}
     </section>
   );
 }
@@ -545,6 +588,7 @@ export function Detail({
   const { en, path, t } = useText(),
     w = data.works.find((w) => w.id === id)!,
     n = demos.indexOf(id);
+  const { ask, modal } = useDecision();
   const [msg, M] = useState(""),
     [ix, I] = useState(0),
     [sending, B] = useState(false);
@@ -689,6 +733,7 @@ export function Detail({
       </div>
       {!!w.live && (
         <section className="ac-box ac-stack" id="comments">
+          {modal}
           <h2>
             {t("التعليقات", "Comments")} ({w.replies + extra.length})
           </h2>
@@ -739,7 +784,16 @@ export function Detail({
                       aria-label={t("حذف التعليق", "Delete reply")}
                       onClick={async () => {
                         if (
-                          confirm(t("حذف التعليق؟", "Delete comment?")) &&
+                          (await ask({
+                            kind: "remove",
+                            title: t("حذف التعليق؟", "Delete comment?"),
+                            description: t(
+                              "هيتم حذف التعليق نهائيًا. مش هتقدر تسترجعه.",
+                              "This permanently deletes the comment. You can’t undo this.",
+                            ),
+                            preview: c.message,
+                            action: t("حذف", "Delete"),
+                          })) &&
                           (await run({ type: "removeComment", key: c.id }))
                         )
                           setLocal((old) => old.filter((x) => x.id !== c.id));

@@ -152,7 +152,8 @@ export async function POST(req: NextRequest) {
                     query = next.value;
                     break;
                   }
-                  send(next.value);
+                  if (mode !== "off" || next.value.phase !== "thinking")
+                    send(next.value);
                 }
               } finally {
                 await events.return(undefined);

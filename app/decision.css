@@ -1,0 +1,128 @@
+dialog.decision {
+  --action: #b45d42;
+  --emblem: var(--accent);
+  margin: auto;
+  padding: 0;
+  width: min(410px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow:
+    0 20px 70px #0003,
+    0 4px 12px #0001;
+  overscroll-behavior: contain;
+}
+dialog.decision[data-kind="remove"] {
+  --action: #c83e3e;
+  --emblem: #db5353;
+}
+dialog.decision::backdrop {
+  background: rgb(10 10 12 / 50%);
+  backdrop-filter: blur(4px);
+}
+.decision[open] {
+  animation: decision-in 0.16s ease-out;
+}
+.decision-content {
+  padding: 24px;
+}
+.decision-top,
+.decision-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.decision-top {
+  justify-content: space-between;
+  margin-bottom: 17px;
+}
+.decision-top span,
+.decision-close {
+  display: grid;
+  place-items: center;
+}
+.decision-top span {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--emblem);
+  background: color-mix(in srgb, var(--emblem) 12%, transparent);
+}
+.decision-top span svg {
+  width: 22px;
+  height: 22px;
+}
+.decision-close {
+  color: var(--sub);
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.decision-close:hover,
+.decision-buttons button:first-child:not(.decision-submit):hover {
+  background-color: var(--tint);
+}
+.decision h2 {
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.decision p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--sub);
+  margin: 7px 0 0;
+}
+.decision-preview {
+  margin-top: 14px;
+  background: var(--tint);
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.decision-preview span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.decision-buttons {
+  margin-top: 24px;
+}
+.decision-buttons button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 550;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+}
+.decision-buttons .decision-submit {
+  background: var(--action);
+  border-color: transparent;
+  color: white;
+}
+.decision-submit:hover {
+  background: color-mix(in srgb, var(--action) 92%, black);
+}
+@media (max-width: 480px) {
+  .decision-content {
+    padding: 19px;
+  }
+}
+@keyframes decision-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.99);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .decision[open] {
+    animation: none;
+  }
+}

@@ -91,6 +91,7 @@ export default function Portal({
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        if (document.querySelector("dialog.decision[open]")) return;
         drawer.current?.close();
         finder.current?.showModal();
       }

@@ -38,14 +38,14 @@ async function run(chunks: object[], complete = true) {
   return Array.fromAsync(readCompletion(src));
 }
 const split = await run([
-  { reasoning_content: "hidden" },
+  { reasoning_content: "نص النموذج", signature: "private" },
   { content: "<thi" },
   { content: "nk>hidden again</th" },
   { content: "ink>أهلاً" },
   { content: " <div>" },
 ]);
 assert.deepEqual(split, [
-  { phase: "thinking" },
+  { phase: "thinking", text: "نص النموذج" },
   { phase: "answer", text: "أهلاً" },
   { phase: "answer", text: " <div>" },
   { phase: "done" },
@@ -115,3 +115,19 @@ const empty = await Array.fromAsync(
   agentTurn(output("<summary>Preview only</summary>"), true),
 );
 assert.equal(empty.at(-1)?.phase, "error");
+
+const sequence = await run([
+  { reasoning_content: "جزء " },
+  { reasoning_content: "ثانٍ", content: "جواب" },
+  { reasoning_content: "too late" },
+]);
+assert.deepEqual(sequence, [
+  { phase: "thinking", text: "جزء " },
+  { phase: "thinking", text: "ثانٍ" },
+  { phase: "answer", text: "جواب" },
+  { phase: "done" },
+]);
+assert.deepEqual(
+  await run([{ reasoning: { encrypted: "omitted" }, content: "ok" }]),
+  [{ phase: "answer", text: "ok" }, { phase: "done" }],
+);

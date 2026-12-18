@@ -33,6 +33,7 @@ import {
   type StreamEvent,
 } from "../../lib/models";
 import { Answer, CopyText } from "./Answer";
+import { useDecision } from "../Decision";
 import { Activity } from "./Activity";
 import "./chat.css";
 type Reply = {
@@ -45,7 +46,7 @@ type Reply = {
     "waiting" | "thinking" | "answer" | "done" | "error" | "stopped" | "length";
   duration?: number;
   summary?: string;
-  contextPairs?: number;
+  reasoning?: string;
   searching?: boolean;
   sources?: Reference[];
   error?: number;
@@ -104,6 +105,7 @@ function pack(thread: Thread | undefined, text: string) {
   return rows;
 }
 export default function Chat({ storageKey }: { storageKey: string }) {
+  const { ask, modal } = useDecision();
   const prefs = usePreferences(),
     { en, t, lang } = prefs;
   const [model, choose] = useState(models[2]),
@@ -267,12 +269,19 @@ export default function Chat({ storageKey }: { storageKey: string }) {
     pin.current = true;
     if (!id) box.current?.focus();
   }
-  function remove(id: string) {
+  async function remove(id: string) {
     if (
       busy ||
-      !confirm(
-        t("تحذف المحادثة من التبويب؟", "Delete this chat from this tab?"),
-      )
+      !(await ask({
+        kind: "remove",
+        title: t("حذف المحادثة؟", "Delete chat?"),
+        description: t(
+          "هتتحذف كل رسائل المحادثة من التبويب ده. المسودات المحفوظة هتفضل موجودة.",
+          "This removes the chat from this tab. Saved drafts will stay in your workspace.",
+        ),
+        preview: threads.find((c) => c.id === id)?.turns[0]?.question,
+        action: t("حذف", "Delete"),
+      }))
     )
       return;
     save((list) => list.filter((c) => c.id !== id));
@@ -285,7 +294,6 @@ export default function Chat({ storageKey }: { storageKey: string }) {
     const previous = repeat ? current?.turns.slice(0, -1) : current?.turns;
     const messages = pack({ id: session, turns: previous || [] }, text);
     const reply: Reply = {
-      contextPairs: (messages.length - 1) / 2,
       question: text,
       id: crypto.randomUUID(),
       model: model.id,
@@ -355,10 +363,18 @@ export default function Chat({ storageKey }: { storageKey: string }) {
             turn.error = event.phase === "limited" ? 429 : 504;
             final = true;
           }
-          if (event.phase === "thinking" && turn.phase === "waiting") {
-            start.current = Date.now();
-            tick(0);
-            turn.phase = "thinking";
+          if (
+            event.phase === "thinking" &&
+            turn.phase !== "answer" &&
+            mode !== "off"
+          ) {
+            if (event.text)
+              turn.reasoning = (turn.reasoning || "") + event.text;
+            if (turn.phase === "waiting") {
+              start.current = Date.now();
+              tick(0);
+              turn.phase = "thinking";
+            }
           }
           if (event.phase === "answer") {
             if (turn.phase === "thinking")
@@ -385,6 +401,8 @@ export default function Chat({ storageKey }: { storageKey: string }) {
     } catch {
       turn.phase = control.signal.aborted ? "stopped" : "error";
     } finally {
+      if (turn.reasoning && !turn.duration)
+        turn.duration = Math.max(1, Date.now() - start.current);
       cancelAnimationFrame(frame.current);
       frame.current = 0;
       paint();
@@ -492,6 +510,7 @@ export default function Chat({ storageKey }: { storageKey: string }) {
         (has ? "has-chat" : "welcome")
       }
     >
+      {modal}
       {drawer && (
         <button
           className="talk-shade"
@@ -581,7 +600,7 @@ export default function Chat({ storageKey }: { storageKey: string }) {
                       </div>
                       <Activity
                         {...turn}
-                        mode={labels[turn.mode]}
+                        latest={i === current.turns.length - 1}
                         clock={i === current.turns.length - 1 ? clock : 0}
                       />
                       {!!turn.answer && (

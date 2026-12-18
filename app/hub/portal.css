@@ -878,16 +878,9 @@
   border: 1px solid var(--border);
   max-width: 92vw;
 }
-.ac .ac-modal,
-.ac .ac-finder {
-  width: 510px;
-  padding: 24px;
-}
-.ac-modal p {
-  margin: 14px 0;
-}
 .ac .ac-finder {
   width: 620px;
+  padding: 24px;
   max-height: 78dvh;
 }
 .ac-finder a {

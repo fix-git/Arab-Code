@@ -39,7 +39,11 @@ if (
           http = r.status;
           if (r.ok && r.body) {
             for await (const event of agentTurn(readCompletion(r.body), true))
-              phases.add(event.phase);
+              phases.add(
+                event.phase === "thinking" && event.text?.trim()
+                  ? "thinking-text"
+                  : event.phase,
+              );
           } else await r.body?.cancel();
         } catch {
           phases.add("interrupted");

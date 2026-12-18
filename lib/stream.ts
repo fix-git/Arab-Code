@@ -1,5 +1,5 @@
 import type { StreamEvent } from "./models";
-// Only final answer text and status notifications cross the server boundary.
+// Allow only documented text deltas. Never forward provider envelopes, signatures or opaque metadata.
 // Split tags and fragmented UTF-8 characters may span several network packets.
 export async function* readCompletion(
   body: ReadableStream<Uint8Array>,
@@ -59,14 +59,18 @@ export async function* readCompletion(
         const text = visible(
           typeof delta.content === "string" ? delta.content : "",
         );
-        if (
-          !seen &&
-          !thinking &&
-          (hidden ||
-            delta.reasoning_content ||
-            delta.reasoning ||
-            delta.thinking)
-        ) {
+        const progress = [
+          delta.reasoning_content,
+          delta.reasoning,
+          delta.thinking,
+        ].find(
+          (value): value is string =>
+            typeof value === "string" && value.length > 0,
+        );
+        if (!seen && progress) {
+          thinking = true;
+          yield { phase: "thinking", text: progress };
+        } else if (!seen && !thinking && hidden) {
           thinking = true;
           yield { phase: "thinking" };
         }
