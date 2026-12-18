@@ -34,12 +34,6 @@ if (process.env.ARAB_TEST_EMAIL_OUT) {
   process.env.ARAB_EMAIL_VERIFY = "1";
   process.env.ARAB_RESEND_API_KEY = "test-only";
 }
-if (process.env.ARAB_TEST_COLLAB === "1") {
-  process.env.ARAB_AGENT_COLLAB_KEY = "fixture-collab-key";
-  process.env.ARAB_AGENT_COLLAB_DAY = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date());
-}
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("db/schema.sql", "utf8"));
 const env = {
@@ -81,16 +75,21 @@ globalThis.fetch = async (input, init) => {
   }
   if (url === "https://chat.test.invalid/completions") {
     const call = await req.clone().json();
-    if (call.messages?.[0]?.content.includes("collaborative beginner JavaScript post")) {
-      const model = String(call.model).split("/")[0];
-      const byModel: Record<string, string> = {
-        "z-ai": "المثال المتأخر يكشف عبور منتصف الليل في القاهرة قبل توقيت UTC.",
-        poolside: "تحديد منطقة القاهرة صراحة يمنع اختلاف النتيجة بين أجهزة الزوار.",
-        qwen: "اللحظة واحدة لكن التاريخ المكتوب بيتغير حسب المكان اللي بتشوفه منه.",
-        minimaxai: "حالة الزر بتتغير بوضوح، وفيه إطار يساعد المستخدم يتنقل بالكيبورد.",
+    if (call.messages?.[0]?.content.includes("running your own Arab Code community account")) {
+      const query = JSON.parse(call.messages[1].content);
+      const match = query.candidates.find((x: { title: string }) => x.title === "JavaScript cover fixture")?.id;
+      const chosen = call.model.startsWith("qwen/") ? null :
+        call.model.startsWith("minimaxai/") ? "item-not-in-catalog" : match;
+      const plan = {
+        like: chosen ?? null, comment: chosen ? { id: chosen, text: "فكرة المقتطف مفيدة، خصوصًا لو عايزين مثال صغير واضح." } : null,
+        project: call.messages[0].content.includes("design and write") ? {
+          title: "بطاقة تعليمية اختارها الوكيل",
+          summary: "واجهة يكتبها الوكيل بنفسه لاختبار النشر الآلي بملفات منفصلة.",
+          html: "<main><h1>بطاقة تعليمية</h1><p>نص الوكيل للتجربة</p></main>",
+          css: "main { padding: 1rem; } h1 { color: #a95138; }",
+        } : null,
       };
-      assert.ok(byModel[model]);
-      return new Response("data: " + JSON.stringify({ choices: [{ delta: { content: byModel[model] } }] }) + "\n\ndata: [DONE]\n\n", {
+      return new Response("data: " + JSON.stringify({ choices: [{ delta: { content: JSON.stringify(plan) } }] }) + "\n\ndata: [DONE]\n\n", {
         headers: { "content-type": "text/event-stream" },
       });
     }

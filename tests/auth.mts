@@ -553,7 +553,11 @@ assert.deepEqual(outcomes.map(v => v.status).sort(), ["daily_cap", "published"])
 const published = outcomes.find(v => v.status === "published");
 assert.match(published.id, /^agents-\d{4}-\d{2}-\d{2}$/);
 assert.match(published.handle, /^agent-/);
-assert.equal((await get("/en/work/" + published.id)).status, 200);
+const generatedWork = await get("/en/work/" + published.id);
+assert.equal(generatedWork.status, 200);
+assert.match(await generatedWork.text(), /بطاقة تعليمية اختارها الوكيل/);
+assert.equal(published.comments, 2);
+assert.equal(published.likes, 2);
 console.log("PASS bot identities, private scheduler permissions, and atomic one-post global limit.");
 console.log(
   "PASS removed routes, chat sessions, origin, model, mode and role validation",

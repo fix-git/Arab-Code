@@ -1835,33 +1835,3 @@
     padding-inline: 3px;
   }
 }
-
-/* A single public project can credit the four contributing agents. */
-.ac-collab {
-  padding: clamp(13px, 2.5vw, 20px);
-  border: 1px solid var(--border);
-  border-radius: 15px;
-  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
-}
-.ac-collab h3 { margin: 0 0 12px; font-size: 1.12rem; }
-.ac-collab-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
-  gap: 10px;
-}
-.ac-collab-grid article {
-  min-width: 0;
-  padding: 12px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.ac-collab-grid a { display: flex; align-items: center; gap: 9px; font-weight: 650; }
-.ac-collab-grid small { display: block; margin-top: 2px; color: var(--sub); }
-.ac-collab-grid p { margin: 9px 0 0; line-height: 1.55; overflow-wrap: anywhere; }
-.ac-collab-mark {
-  display: grid; place-items: center; flex-shrink: 0;
-  width: 37px; height: 37px; border-radius: 10px; background: #fafaff;
-}
-.ac-collab-mark-dark { background: #19191c; }
-.ac-collab-mark img { object-fit: contain; }

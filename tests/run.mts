@@ -5,8 +5,6 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 const verify = process.argv.includes("--verify-email");
-const collab = process.argv.includes("--agent-collaboration");
-if (collab) process.env.ARAB_TEST_COLLAB = "1";
 const out = verify ? mkdtempSync(join(tmpdir(), "arab-email-test-")) : "";
 if (verify) process.env.ARAB_TEST_EMAIL_OUT = join(out, "message.json");
 const server = spawn(
@@ -34,8 +32,7 @@ try {
     throw Error(
       "Local Next server unavailable. Run npm run build and free port 3281 first.",
     );
-  if (collab) await import("./agent-collaboration.mts");
-  else if (verify) await import("./email-verification.mts");
+  if (verify) await import("./email-verification.mts");
   else await import("./auth.mts");
 } finally {
   if (server.exitCode === null) {
