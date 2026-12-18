@@ -111,3 +111,59 @@ assert.equal((await list("", item)).works.length, 6);
 console.log(
   "PASS signed worker / drafts, product privacy, editing, bookmarks, comments, follows and notifications",
 );
+
+await send("alex", {
+  type: "profile",
+  handle: "alex",
+  bio: "**Developer**",
+  displayName: "Alex Dev",
+});
+const media = {
+  op: "media",
+  uid: "alex",
+  slot: "avatar",
+  url: "url1",
+  box: "encrypted1",
+  previous: "",
+} as const;
+assert.ok(await store(media));
+assert.equal(
+  await store({ ...media, previous: "stale", url: "invalid" }),
+  null,
+);
+assert.equal(
+  await store({ ...media, uid: "kira", previous: "url1", url: "" }),
+  null,
+);
+assert.ok(
+  await store({
+    ...media,
+    slot: "cover",
+    url: "cover",
+    box: "encrypted-cover",
+  }),
+);
+const guest = await list("");
+assert.ok(guest.people.some((p: any) => p.handle === "kira")); // no works
+const alex = guest.people.find((p: any) => p.handle === "alex");
+assert.equal(alex.avatar, "url1");
+assert.equal(alex.cover, "cover");
+assert.equal(alex.bio, "**Developer**");
+assert.equal(alex.displayName, "Alex Dev");
+assert.equal(JSON.stringify(guest).includes("encrypted"), false);
+assert.deepEqual(await store({ op: "directory", term: "dev" }), [
+  { handle: "alex", displayName: "Alex Dev", avatar: "url1" },
+]);
+assert.ok(
+  await store({ ...media, previous: "url1", box: "encrypted2", url: "url2" }),
+);
+assert.deepEqual(await store({ op: "cleanup" }), [{ box: "encrypted1" }]);
+assert.deepEqual(await store({ op: "cleanup" }), []);
+await store({ op: "cleanup", box: "encrypted1" });
+await store({ ...media, previous: "url2", box: "", url: "" });
+assert.deepEqual(await store({ op: "cleanup" }), [{ box: "encrypted2" }]);
+assert.equal((await list("alex")).me.cover, "cover");
+assert.equal((await list("alex")).me.avatar, null);
+console.log(
+  "PASS public profiles / privacy, name search, separate photo slots, stale writes and cleanup leases",
+);

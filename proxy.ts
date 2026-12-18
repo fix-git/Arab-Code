@@ -37,7 +37,7 @@ export function proxy(req: NextRequest) {
       "' 'strict-dynamic'" +
       (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    "img-src 'self' data: blob: https://i.ibb.co",
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

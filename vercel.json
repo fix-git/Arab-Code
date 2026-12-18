@@ -1,4 +1,5 @@
 {
+  "crons": [{ "path": "/api/profile/cleanup", "schedule": "20 3 * * *" }],
   "redirects": [
     { "source": "/login.html", "destination": "/login", "permanent": true }
   ]

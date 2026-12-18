@@ -29,9 +29,13 @@ export type Work = Omit<DocumentData, "files"> & {
   saved: number;
   mine: number;
 };
-export type Creator = {
+export type Identity = {
   handle: string;
-  bio: string;
+  displayName?: string;
+  avatar?: string | null;
+};
+export type PublicProfile = Identity & { bio: string; cover?: string | null };
+export type Creator = PublicProfile & {
   followers: number;
   following: number;
 };
@@ -45,7 +49,7 @@ export type Activity = {
   title: string;
 };
 export type Snapshot = {
-  me: { handle: string; bio: string; seen: number };
+  me: PublicProfile & { seen: number };
   works: Work[];
   people: Creator[];
   events: Activity[];

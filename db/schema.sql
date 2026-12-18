@@ -28,7 +28,7 @@ CREATE INDEX IF NOT EXISTS limits_expiry ON request_limits(expires_at);
 -- The login profile is never reused as a public profile.
 CREATE TABLE IF NOT EXISTS creators (
   uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  handle TEXT UNIQUE NOT NULL, bio TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0
+  handle TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL DEFAULT '', bio TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS works (
   id TEXT PRIMARY KEY, uid TEXT REFERENCES users(id) ON DELETE CASCADE,
@@ -60,3 +60,25 @@ INSERT OR IGNORE INTO works(id,kind,title,tech,live) VALUES
 INSERT OR IGNORE INTO works(id,kind,title,tech,live,source) VALUES
  ('journal','project','Travel journal','HTML · CSS',1,'[{"name":"index.html","code":"<main>\n  <div>FIELD NOTES &nbsp; / &nbsp; 01</div>\n  <h1>Wadi Rum</h1>\n  <p>A night under a sky full of stars.</p>\n</main>"},{"name":"style.css","code":"body {\n  margin: 0;\n  display: grid;\n  place-items: center;\n  font: 16px system-ui;\n  color: #fee7cc;\n  min-height: 100vh;\n  background: linear-gradient(12deg, #43201b 35%, transparent 35%),\n    linear-gradient(-17deg, #95422d 43%, transparent 43%),\n    radial-gradient(circle at 72% 33%, #f9bd71 13%, transparent 13.3%),\n    linear-gradient(#2c2240, #ec875f);\n}\nmain { width: 82%; }\nh1 { font: bold 10vw Georgia; margin: 0; }\ndiv { letter-spacing: 3px; font-size: 11px; }"}]'),
  ('currency','snippet','Currency formatter','JavaScript',1,'[{"name":"money.js","code":"function money(value, currency = \"EGP\", locale = \"ar-EG\") {\n  return new Intl.NumberFormat(locale, {\n    style: \"currency\",\n    currency\n  }).format(value);\n}\nconsole.log(money(49.95));\nconsole.log(money(49.95, \"USD\", \"en-US\"));"}]');
+
+CREATE TABLE IF NOT EXISTS profile_images (
+  uid TEXT NOT NULL REFERENCES creators(uid) ON DELETE CASCADE,
+  slot TEXT NOT NULL CHECK(slot IN ('avatar','cover')),
+  url TEXT NOT NULL UNIQUE,
+  delete_box TEXT NOT NULL,
+  PRIMARY KEY(uid,slot)
+);
+CREATE TABLE IF NOT EXISTS profile_removals (
+  box TEXT PRIMARY KEY NOT NULL,
+  due INTEGER NOT NULL DEFAULT 0
+);
+CREATE TRIGGER IF NOT EXISTS profile_after_delete
+AFTER DELETE ON profile_images 
+BEGIN
+  INSERT OR IGNORE INTO profile_removals(box) VALUES(OLD.delete_box);
+END;
+CREATE TRIGGER IF NOT EXISTS profile_after_update
+AFTER UPDATE ON profile_images WHEN OLD.url <> NEW.url
+BEGIN
+  INSERT OR IGNORE INTO profile_removals(box) VALUES(OLD.delete_box);
+END;

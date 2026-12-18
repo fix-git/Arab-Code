@@ -1,3 +1,5 @@
+import { PhotoEditor } from "./Profile";
+import { Bio } from "./Bio";
 import { useState } from "react";
 import { Check, Crown, SunMoon, Globe, LogOut, CodeXml } from "lucide-react";
 import Link from "next/link";
@@ -20,6 +22,9 @@ export function SettingsPage({
     { toggleTheme, toggleLanguage } = usePreferences();
   const [handle, H] = useState(me.handle),
     [bio, B] = useState(me.bio),
+    [displayName, D] = useState(me.displayName || ""),
+    [preview, P] = useState(false),
+    [saving, save] = useState(false),
     [status, S] = useState("");
   async function logout() {
     try {
@@ -43,7 +48,10 @@ export function SettingsPage({
         onSubmit={async (e) => {
           e.preventDefault();
           S("");
-          const r = await run({ type: "profile", handle, bio });
+          if (saving) return;
+          save(true);
+          const r = await run({ type: "profile", handle, bio, displayName });
+          save(false);
           if (r?.handle) {
             H(r.handle);
             S(t("تم حفظ الملف", "Profile saved"));
@@ -51,6 +59,17 @@ export function SettingsPage({
         }}
       >
         <h2>{t("الملف العام", "Public profile")}</h2>
+        <PhotoEditor me={me} />
+        <label>
+          {t("اسم العرض", "Display name")}
+          <input
+            dir="auto"
+            maxLength={60}
+            value={displayName}
+            placeholder={t("اسمك كما يظهر للمجتمع", "Your public name")}
+            onChange={(e) => D(e.target.value)}
+          />
+        </label>
         <label>
           {t("اسم المستخدم", "Handle")}
           <input
@@ -68,18 +87,45 @@ export function SettingsPage({
             )}
           </small>
         </label>
-        <label>
-          {t("نبذة عنك", "Bio")}
+        <div className="ac-between">
+          <label htmlFor="ac-description">
+            {t("نبذة عنك", "Bio")} · Markdown
+          </label>
+          <button
+            type="button"
+            className="ac-soft"
+            aria-pressed={preview}
+            onClick={() => P(!preview)}
+          >
+            {preview ? t("تحرير", "Edit") : t("معاينة", "Preview")}
+          </button>
+        </div>
+        {preview ? (
+          <div className="ac-bio-preview">
+            <Bio text={bio || t("لم تكتب نبذة بعد.", "Your bio is empty.")} />
+          </div>
+        ) : (
           <textarea
+            id="ac-description"
+            rows={6}
             dir="auto"
-            rows={4}
-            maxLength={180}
+            maxLength={1000}
             value={bio}
             onChange={(e) => B(e.target.value)}
+            placeholder={t(
+              "اكتب عن نفسك ومشاريعك…",
+              "Tell us about yourself and your projects…",
+            )}
           />
-        </label>
+        )}
+        <div className="ac-between">
+          <small dir="ltr">
+            **bold** · *italic* · `code` · [link](https://…)
+          </small>
+          <small dir="ltr">{bio.length}/1000</small>
+        </div>
         <div className="ac-row ac-wrap">
-          <button className="ac-btn">
+          <button disabled={saving} className="ac-btn">
             {t("حفظ التعديلات", "Save changes")}
           </button>
           <Link href={path("u/" + me.handle)}>

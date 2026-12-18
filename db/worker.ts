@@ -26,7 +26,7 @@ type HubAction =
       revision: number;
     }
   | { type: "delete"; item: string }
-  | { type: "profile"; handle: string; bio: string }
+  | { type: "profile"; handle: string; bio: string; displayName?: string }
   | { type: "follow"; handle: string; on: boolean }
   | {
       type: "mark";
@@ -40,7 +40,7 @@ type HubAction =
   | { type: "read" };
 type HubCommand = { op: "hub"; uid: string; alias: string; action: HubAction };
 async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
-  const sql = (q: string, ...args: (string | number)[]) =>
+  const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   const now = Date.now();
   const ok = { ok: true };
@@ -50,10 +50,13 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
     alias,
   );
   if (a.type === "list") {
+    const identity = `c.handle,c.bio,c.display_name AS displayName,
+      (SELECT url FROM profile_images WHERE uid=c.uid AND slot='avatar') avatar,
+      (SELECT url FROM profile_images WHERE uid=c.uid AND slot='cover') cover`;
     const { item, person } = a;
     const results = (await db.batch([
       uid && alias ? setup : db.prepare("SELECT 1"),
-      sql("SELECT handle,bio,seen FROM creators WHERE uid=?", uid),
+      sql(`SELECT ${identity},c.seen FROM creators c WHERE c.uid=?`, uid),
       sql(
         `WITH pool AS (
        SELECT id FROM (SELECT id FROM works WHERE live=1 ORDER BY updated DESC LIMIT 100)
@@ -80,14 +83,10 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         uid,
       ),
       sql(
-        `SELECT c.handle,c.bio,(SELECT count(*) FROM follows WHERE target=c.uid) followers,
+        `SELECT ${identity},(SELECT count(*) FROM follows WHERE target=c.uid) followers,
       EXISTS(SELECT 1 FROM follows WHERE uid=? AND target=c.uid) following
-      FROM creators c WHERE c.uid=? OR c.handle=? OR EXISTS(SELECT 1 FROM works WHERE uid=c.uid AND live=1)
-      OR EXISTS(SELECT 1 FROM follows WHERE uid=? AND target=c.uid)
-      ORDER BY c.uid=? DESC,c.handle=? DESC,following DESC,followers DESC LIMIT 100`,
-        uid,
-        uid,
-        person,
+      FROM creators c
+      ORDER BY c.uid=? DESC,c.handle=? DESC,following DESC,followers DESC,c.rowid DESC LIMIT 100`,
         uid,
         uid,
         person,
@@ -132,9 +131,10 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
   switch (a.type) {
     case "profile":
       return sql(
-        "UPDATE OR IGNORE creators SET handle=?,bio=? WHERE uid=? RETURNING handle",
+        "UPDATE OR IGNORE creators SET handle=?,bio=?,display_name=COALESCE(?,display_name) WHERE uid=? RETURNING handle",
         a.handle,
         a.bio,
+        a.displayName ?? null,
         uid,
       ).first();
     case "read":
@@ -229,6 +229,17 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | {
+      op: "media";
+      uid: string;
+      slot: "avatar" | "cover";
+      url: string;
+      box: string;
+      previous: string;
+    }
+  | { op: "orphan"; box: string; url: string }
+  | { op: "cleanup"; box?: string }
+  | { op: "directory"; term: string }
   | { op: "view"; hash: string; item: string; person: string }
   | {
       op: "limitedMark";
@@ -259,6 +270,71 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "directory": {
+      const rows = (await sql(
+        `SELECT c.handle, c.display_name displayName, p.url avatar
+       FROM creators c LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
+       WHERE instr(c.handle,?) OR instr(lower(c.display_name),?)
+       ORDER BY c.handle=? DESC, c.handle LIMIT 25`,
+        cmd.term,
+        cmd.term,
+        cmd.term,
+      ).run()) as { results: unknown[] };
+      return rows.results;
+    }
+    case "media": {
+      // Only a signed server command can supply a removal capability. Compare the
+      // previous URL so a stale tab cannot replace or remove a newer image.
+      const { uid, slot, url, box, previous } = cmd;
+      if (!uid || (slot !== "avatar" && slot !== "cover"))
+        throw Error("Invalid media");
+      if (!url)
+        return sql(
+          "DELETE FROM profile_images WHERE uid=? AND slot=? AND url=? RETURNING url",
+          uid,
+          slot,
+          previous,
+        ).first();
+      if (!box) throw Error("Missing deletion link");
+      return previous
+        ? sql(
+            "UPDATE profile_images SET url=?,delete_box=? WHERE uid=? AND slot=? AND url=? RETURNING url",
+            url,
+            box,
+            uid,
+            slot,
+            previous,
+          ).first()
+        : sql(
+            "INSERT OR IGNORE INTO profile_images(uid,slot,url,delete_box) VALUES(?,?,?,?) RETURNING url",
+            uid,
+            slot,
+            url,
+            box,
+          ).first();
+    }
+    case "orphan":
+      return sql(
+        "INSERT OR IGNORE INTO profile_removals(box,due) SELECT ?,unixepoch()+300 WHERE NOT EXISTS (SELECT 1 FROM profile_images WHERE url=?) RETURNING 1 AS ok",
+        cmd.box,
+        cmd.url,
+      ).first();
+    case "cleanup": {
+      if (cmd.box)
+        return sql(
+          "DELETE FROM profile_removals WHERE box=? RETURNING 1 AS ok",
+          cmd.box,
+        ).first();
+      // Lease each job while waiting for the host, then allow retries.
+      const rows = (await db
+        .prepare(
+          `UPDATE profile_removals SET due=unixepoch()+300
+        WHERE box IN (SELECT box FROM profile_removals WHERE due<=unixepoch() ORDER BY due,rowid LIMIT 8)
+        RETURNING box`,
+        )
+        .run()) as { results: unknown[] };
+      return rows.results;
+    }
     case "view": {
       // Validate the session on every read. Only an authenticated user can load private rows.
       const user = await sql(

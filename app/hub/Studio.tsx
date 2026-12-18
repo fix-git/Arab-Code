@@ -1,3 +1,4 @@
+import { Byline } from "./Profile";
 import { useDecision } from "../Decision";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -651,7 +652,9 @@ export function Detail({
       <div className="ac-box ac-stack">
         <div className="ac-row ac-wrap">
           <Link href={path("u/" + w.handle)} dir="ltr">
-            @{w.handle}
+            <Byline
+              person={data.people.find((p) => p.handle === w.handle) || w}
+            />
           </Link>
           <small>{w.tech}</small>
           {!!w.mine && (
@@ -774,7 +777,9 @@ export function Detail({
             <div key={c.id}>
               <div className="ac-row">
                 <Link dir="ltr" href={path("u/" + c.handle)}>
-                  @{c.handle}
+                  <Byline
+                    person={data.people.find((p) => p.handle === c.handle) || c}
+                  />
                 </Link>
                 {c.id.startsWith("pending-") ? (
                   <small role="status">{t("جارٍ الإرسال…", "Sending…")}</small>

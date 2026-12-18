@@ -68,10 +68,19 @@ export function mutate(uid: string, input: Record<string, unknown>) {
       handle !== "dev-" + index("alias", uid).slice(0, 12).toLowerCase()
     )
       throw new RangeError();
+    const displayName =
+      type === "profile" && input.displayName !== undefined
+        ? str(input.displayName, 60)
+        : undefined;
+    if (
+      displayName &&
+      /[\x00-\x1F\x7f\u202a-\u202e\u2066-\u2069]/.test(displayName)
+    )
+      throw new RangeError();
     return execute(
       uid,
       type === "profile"
-        ? { type, handle, bio: str(input.bio, 180) }
+        ? { type, handle, displayName, bio: str(input.bio, 1000) }
         : { type, handle, on },
     );
   }

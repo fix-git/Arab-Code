@@ -36,6 +36,8 @@ import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
 import { Plans, SettingsPage } from "./Services";
 import { useReactions } from "./useReactions";
+import { Avatar, Byline, Cover, Directory, ShareProfile } from "./Profile";
+import { Bio } from "./Bio";
 import "./portal.css";
 const icons = [
   House,
@@ -157,11 +159,7 @@ export default function Portal({
   const { data, run } = useReactions(base, send);
   const { works } = data;
   const unseen = events.filter((e) => e.stamp > me.seen).length;
-  const avatar = (
-    <span className="ac-avatar">
-      {(name || me.handle || "A").slice(0, 1).toUpperCase()}
-    </span>
-  );
+  const avatar = <Avatar person={me} />;
   const brand = (
     <Link href={path(member ? "home" : "")} className="ac-brand" dir="ltr">
       <Mark />
@@ -340,8 +338,9 @@ export default function Portal({
           <article key={w.id} className="ac-box ac-post">
             <div className="ac-row">
               <Link className="ac-user" href={path("u/" + w.handle)}>
-                <span className="ac-avatar">{w.handle[0].toUpperCase()}</span>
-                <bdi>@{w.handle}</bdi>
+                <Byline
+                  person={people.find((p) => p.handle === w.handle) || w}
+                />
               </Link>
               <small>
                 {w.updated
@@ -378,39 +377,58 @@ export default function Portal({
     const items = published.filter((w) => w.handle === handle);
     return (
       <>
-        <div className="ac-box ac-profile">
-          <span className="ac-avatar">{handle[0].toUpperCase()}</span>
-          <div>
-            <h2 dir="ltr">@{handle}</h2>
-            <p dir="auto">
-              {other?.bio ||
-                (handle === "arabcode"
-                  ? t("أمثلة من فريق المنصة", "Examples by Arab code")
-                  : "")}
-            </p>
-            <small>
-              {items.length} {t("أعمال", "works")} • {other?.followers || 0}{" "}
-              {t("متابع", "followers")}
-            </small>
+        <section className="ac-box ac-public">
+          <Cover url={other?.cover} />
+          <div className="ac-public-body">
+            <div className="ac-between">
+              <Avatar person={other || { handle }} />
+              <div className="ac-row ac-wrap">
+                {owner ? (
+                  <Link className="ac-soft" href={path("settings")}>
+                    {t("تعديل الملف", "Edit profile")}
+                  </Link>
+                ) : handle !== "arabcode" ? (
+                  <button
+                    className="ac-btn"
+                    onClick={() =>
+                      run({ type: "follow", handle, on: !other?.following })
+                    }
+                  >
+                    {other?.following
+                      ? t("إلغاء المتابعة", "Unfollow")
+                      : t("متابعة", "Follow")}
+                  </button>
+                ) : null}
+                <ShareProfile handle={handle} />
+              </div>
+            </div>
+            <h2 dir="auto">
+              {other?.displayName ||
+                (handle === "arabcode" ? "Arab code" : "@" + handle)}
+            </h2>
+            {(other?.displayName || handle === "arabcode") && (
+              <bdi dir="ltr">@{handle}</bdi>
+            )}
+            {other?.bio ? (
+              <Bio text={other.bio} />
+            ) : handle === "arabcode" ? (
+              <p>{t("أمثلة من فريق المنصة", "Examples by Arab code")}</p>
+            ) : null}
+            <div className="ac-row">
+              <strong>{other?.followers || 0}</strong> {t("متابع", "followers")}
+              <span>·</span>
+              <strong>{items.length}</strong>{" "}
+              {t("أعمال منشورة", "published works")}
+            </div>
           </div>
-          {owner ? (
-            <Link className="ac-soft" href={path("settings")}>
-              {t("تعديل الملف", "Edit profile")}
-            </Link>
-          ) : handle !== "arabcode" ? (
-            <button
-              className="ac-btn"
-              onClick={() =>
-                run({ type: "follow", handle, on: !other?.following })
-              }
-            >
-              {other?.following
-                ? t("إلغاء المتابعة", "Unfollow")
-                : t("متابعة", "Follow")}
-            </button>
-          ) : null}
-        </div>
-        {grid(items)}
+        </section>
+        {items.length ? (
+          grid(items)
+        ) : (
+          <div className="ac-empty">
+            {t("لا توجد أعمال منشورة بعد.", "No published work yet.")}
+          </div>
+        )}
       </>
     );
   }
@@ -471,8 +489,7 @@ export default function Portal({
                         key={p.handle}
                         href={path("u/" + p.handle)}
                       >
-                        <UserRound />
-                        <bdi>@{p.handle}</bdi>
+                        <Byline person={p} />
                       </Link>
                     ))}
                 </div>
@@ -539,22 +556,7 @@ export default function Portal({
                   .slice(0, 30),
               )}
             </div>
-            <div className="ac-box">
-              <h2>{t("مطوّرون", "Developers")}</h2>
-              {[
-                "arabcode",
-                ...people
-                  .filter((p) => p.handle !== me.handle)
-                  .map((p) => p.handle),
-              ]
-                .slice(0, 8)
-                .map((h) => (
-                  <Link className="ac-person" key={h} href={path("u/" + h)}>
-                    <bdi>@{h}</bdi>
-                    <Next />
-                  </Link>
-                ))}
-            </div>
+            <Directory people={people} handle={me.handle} />
           </div>
         );
       case "workspace":
@@ -796,7 +798,9 @@ export default function Portal({
             ))}
           {people
             .filter((p) =>
-              p.handle.includes(term.toLowerCase().replace(/^@/, "")),
+              (p.handle + " " + (p.displayName || "").toLowerCase()).includes(
+                term.toLowerCase().replace(/^@/, ""),
+              ),
             )
             .slice(0, 6)
             .map((p) => (
@@ -805,13 +809,14 @@ export default function Portal({
                 onClick={() => finder.current?.close()}
                 key={p.handle}
               >
-                <UserRound />
-                <bdi>@{p.handle}</bdi>
+                <Byline person={p} />
               </Link>
             ))}
           {!filtered(published, term).length &&
             !people.some((p) =>
-              p.handle.includes(term.toLowerCase().replace(/^@/, "")),
+              (p.handle + " " + (p.displayName || "").toLowerCase()).includes(
+                term.toLowerCase().replace(/^@/, ""),
+              ),
             ) && <p>{t("لا توجد نتائج", "No results")}</p>}
         </div>
       </dialog>
