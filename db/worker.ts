@@ -884,7 +884,10 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           ),
           sql(
             `SELECT u.id,u.provider,u.role,u.email_verified emailVerified,u.created_at,
-            c.handle,c.display_name displayName,COALESCE(c.verified,0) verified
+            c.handle,c.display_name displayName,COALESCE(c.verified,0) verified,
+            (SELECT count(*) FROM follows f WHERE f.target=u.id) followers,
+            (SELECT count(*) FROM works w WHERE w.uid=u.id) works,
+            (SELECT count(*) FROM works w WHERE w.uid=u.id AND w.live=1) liveWorks
             FROM users u LEFT JOIN creators c ON c.uid=u.id ORDER BY u.created_at DESC LIMIT 200`,
           ),
           sql(

@@ -72,6 +72,17 @@ assert.equal(overviewRes.status, 200);
 const overview = await overviewRes.json();
 assert.ok(overview.counts.users >= 2);
 assert.ok(overview.users.some((u: { handle: string }) => u.handle === "victim"));
+// Demo developer seeds are present, two verified and two awaiting review.
+for (const handle of ["nour-dev", "omar-khaled", "sara-mahmoud", "youssef-dev"])
+  assert.ok(
+    overview.users.some((u: { handle: string }) => u.handle === handle),
+    handle,
+  );
+const demoOf = (h: string) =>
+  overview.users.find((u: { handle: string }) => u.handle === h);
+assert.equal(demoOf("nour-dev").verified, 1);
+assert.equal(demoOf("sara-mahmoud").verified, 0);
+assert.equal(typeof demoOf("victim").followers, "number");
 console.log("PASS admin console hidden from non-admins, overview for admins");
 
 // Verification grants the public badge through the directory.
@@ -127,6 +138,12 @@ const writeRes = await post(
 assert.equal(writeRes.status, 200);
 const workId = (await writeRes.json()).id as string;
 assert.ok(workId);
+const activityRes = await post("/api/admin", { type: "overview" }, adminCookie);
+const activity = await activityRes.json();
+const victimRow = activity.users.find(
+  (u: { handle: string }) => u.handle === "victim",
+);
+assert.ok(victimRow.works >= 1 && victimRow.followers === 0);
 const hideRes = await post(
   "/api/admin",
   { type: "setLive", item: workId, live: false },
