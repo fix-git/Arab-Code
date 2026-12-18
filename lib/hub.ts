@@ -43,6 +43,7 @@ export type PublicProfile = Identity & {
 export type Creator = PublicProfile & {
   followers: number;
   following: number;
+  followingCount: number;
 };
 export type Activity = {
   id: string;
@@ -64,7 +65,7 @@ export type CommentRow = Identity & {
 };
 export type CommentPage = { rows: CommentRow[]; more: boolean; total: number };
 export type Snapshot = {
-  me: PublicProfile & { seen: number };
+  me: PublicProfile & { seen: number; followers: number; followingCount: number };
   works: Work[];
   people: Creator[];
   team?: Creator;

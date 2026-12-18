@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Bell, ChevronLeft, ChevronRight, CodeXml, Eye, G
 import Link from "next/link";
 import { forgetChats, usePreferences } from "../Preferences";
 import { useEditorPreferences } from "./EditorPreferences";
-import { defaultMemberSettings, type CommentPolicy, type MemberSettings } from "../../lib/member-settings";
+import { defaultMemberSettings, type CommentPolicy, type FollowingVisibility, type MemberSettings } from "../../lib/member-settings";
 import AccountSecuritySettings from "./AccountSecuritySettings";
 import { Avatar } from "./Profile";
 import type { Identity } from "../../lib/hub";
@@ -18,7 +18,7 @@ type Localizer = (ar: string, en: string) => string;
 const groups = (t: Localizer) => [
   { id: "editor", icon: CodeXml, name: t("المحرّر والمعاينة", "Editor & preview"), sub: t("عرض الكود وطريقة فتح المشاريع", "Code display and how projects open") },
   { id: "notifications", icon: Bell, name: t("الإشعارات", "Notifications"), sub: t("الردود والإعجابات والمتابعات", "Replies, likes and follows") },
-  { id: "privacy", icon: Eye, name: t("الخصوصية", "Privacy"), sub: t("المسودات ومن يقدر يعلّق", "Drafts and comment permissions") },
+  { id: "privacy", icon: Eye, name: t("الخصوصية", "Privacy"), sub: t("المتابعة والمسودات والتعليقات", "Following, drafts and comments") },
   { id: "security", icon: ShieldCheck, name: t("الحساب والأمان", "Account & security"), sub: t("كلمة السر والجلسات المسجّلة", "Password and active sessions") },
 ] as const;
 
@@ -209,7 +209,15 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
               <option value="followers">{t("المتابعون فقط", "Followers only")}</option>
               <option value="only_me">{t("أنا فقط", "Only me")}</option>
             </select>
-          </Row> : <p className="ac-pref-note" role="status">{loading ? t("جارٍ التحميل…", "Loading…") : t("تعذّر تحميل خصوصية التعليقات.", "Comment privacy couldn’t load.")} {!loading && <button type="button" onClick={() => void load()}>{t("جرّب تاني", "Try again")}</button>}</p>}
+          </Row> : <p className="ac-pref-note" role="status">{loading ? t("جارٍ التحميل…", "Loading…") : t("تعذّر تحميل إعدادات الخصوصية.", "Privacy settings couldn’t load.")} {!loading && <button type="button" onClick={() => void load()}>{t("جرّب تاني", "Try again")}</button>}</p>}
+          {saved && <Row title={t("مين يقدر يشوف اللي بتتابعهم؟", "Who can see your following list?")}
+            hint={t("ده بيخص القائمة بس. عدد الحسابات اللي بتتابعها يفضل ظاهر.", "This controls the list. The following count stays visible.")}>
+            <select value={member.followingVisibility} disabled={busy}
+              onChange={e => update("followingVisibility", e.currentTarget.value as FollowingVisibility)}>
+              <option value="everyone">{t("الجميع", "Everyone")}</option>
+              <option value="only_me">{t("أنا فقط", "Only me")}</option>
+            </select>
+          </Row>}
           <Link className="ac-pref-textlink" href={path("privacy")}><LockKeyhole size={16} />{t("سياسة الخصوصية", "Privacy policy")}</Link>
         </>}
       </div>

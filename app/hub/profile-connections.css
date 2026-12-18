@@ -1,0 +1,110 @@
+.ac-stats.ac-connections-stats > :is(button, span) {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--sub);
+  font: inherit;
+  font-size: 14px;
+}
+.ac-stats.ac-connections-stats > button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.ac-stats.ac-connections-stats > button:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ac-stats.ac-connections-stats > :is(button, span) + :is(button, span) {
+  margin-inline-start: clamp(7px, 2vw, 24px);
+  padding-inline-start: clamp(7px, 2vw, 24px);
+  border-inline-start: 1px solid var(--border);
+}
+.ac-connections {
+  inline-size: min(500px, calc(100% - 28px));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 28px);
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ac-connections::backdrop { background: rgb(0 0 0 / 48%); }
+.ac-connections-body {
+  display: flex;
+  flex-direction: column;
+  height: min(650px, calc(100dvh - 30px));
+  min-block-size: 200px;
+}
+.ac-connections-body > header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 9px 12px;
+  min-height: 56px;
+}
+.ac-connections-body > header::after { content: ""; inline-size: 38px; }
+.ac-connections-body h3 { margin: 0; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 16px; }
+.ac-connections-back { display: none; }
+.ac-connections-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border-block-end: 1px solid var(--border); padding-inline: 13px; }
+.ac-connections-tabs button {
+  border: 0;
+  border-block-end: 2px solid transparent;
+  padding: 11px 5px;
+  min-block-size: 44px;
+  background: transparent;
+  color: var(--sub);
+  cursor: pointer;
+  font: inherit;
+}
+.ac-connections-tabs button[aria-pressed=true] { color: var(--ink); font-weight: 650; border-block-end-color: currentColor; }
+.ac-connections-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 11px;
+  margin: 11px 14px 6px;
+  min-block-size: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--sub);
+}
+.ac-connections-search:focus-within { outline: 2px solid currentColor; outline-offset: 1px; }
+.ac-connections-search svg { flex: none; }
+.ac-connections-search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 42px;
+  border: 0;
+  outline: none;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.ac-connections-body > :not(.ac-connections-results) { flex: none; }
+.ac-connections-results { flex: 1; min-block-size: 0; padding: 4px 14px 12px; overflow: auto; overscroll-behavior: contain; }
+.ac-connections-results ul { list-style: none; margin: 0; padding: 0; }
+.ac-connections-results li + li { border-block-start: 1px solid var(--border); }
+.ac-connections-results .ac-person { padding: 10px 4px; min-inline-size: 0; min-block-size: 56px; }
+.ac-connections-results .ac-byline { min-inline-size: 0; }
+.ac-connections-results p { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--sub); margin: 25px 0; }
+.ac-connections-results p svg { flex: none; }
+.ac-connections-more { margin: 9px auto 0; display: flex; }
+@media (max-width: 700px) {
+  .ac-stats.ac-connections-stats > :is(button, span) { flex: 1; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; font-size: 12px; }
+  .ac-stats.ac-connections-stats > :is(button, span) + :is(button, span) { margin-inline-start: 3px; padding-inline-start: 3px; }
+  .ac-connections { margin: 0; inline-size: 100%; max-block-size: 100dvh; border: 0; border-radius: 0; }
+  .ac-connections-body { height: 100dvh; }
+  .ac-connections-x { display: none; }
+  .ac-connections-back { display: block; }
+}

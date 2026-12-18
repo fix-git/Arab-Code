@@ -1,4 +1,4 @@
-import { defaultMemberSettings, parseMemberSettingsPatch, type MemberSettings, type CommentPolicy } from "../lib/member-settings.ts";
+import { defaultMemberSettings, parseMemberSettingsPatch, type MemberSettings, type CommentPolicy, type FollowingVisibility } from "../lib/member-settings.ts";
 // The Worker accepts only short-lived signed commands, never arbitrary SQL.
 type Statement = {
   bind(...args: (string | number | null)[]): Statement;
@@ -74,11 +74,14 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
     const identity = `c.handle,c.bio,c.display_name AS displayName,
       (SELECT url FROM profile_images WHERE uid=c.uid AND slot='avatar') avatar,
       (SELECT url FROM profile_images WHERE uid=c.uid AND slot='cover') cover`;
+    const counts = `(SELECT count(*) FROM follows WHERE target=c.uid) followers,
+      ((SELECT count(*) FROM follows WHERE uid=c.uid)
+       + EXISTS(SELECT 1 FROM team_followers WHERE uid=c.uid)) followingCount`;
     const { item, person } = a;
     const results = (await db.batch([
       uid && alias ? setup : db.prepare("SELECT 1"),
       sql(
-        `SELECT ${identity},c.seen,c.profile_links links FROM creators c WHERE c.uid=?`,
+        `SELECT ${identity},c.seen,c.profile_links links,${counts} FROM creators c WHERE c.uid=?`,
         uid,
       ),
       sql(
@@ -107,7 +110,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         uid,
       ),
       sql(
-        `SELECT ${identity},CASE WHEN c.handle=? THEN c.profile_links END links,(SELECT count(*) FROM follows WHERE target=c.uid) followers,
+        `SELECT ${identity},CASE WHEN c.handle=? THEN c.profile_links END links,${counts},
       EXISTS(SELECT 1 FROM follows WHERE uid=? AND target=c.uid) following
       FROM creators c
       ORDER BY c.uid=? DESC,c.handle=? DESC,following DESC,followers DESC,c.rowid DESC LIMIT 100`,
@@ -166,9 +169,10 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         handle: "arabcode",
         displayName: "Arab code",
         bio: "",
+        followingCount: 0,
         ...team[0],
       },
-      me: uid ? me[0] : { handle: "", bio: "", seen: 0 },
+      me: uid ? me[0] : { handle: "", bio: "", seen: 0, followers: 0, followingCount: 0 },
       works,
       people,
       events,
@@ -380,6 +384,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | { op: "followList"; hash: string; handle: string; kind: "followers" | "following"; term: string; after: string; limit: number }
   | { op: "memberSettings"; hash: string; patch?: Partial<MemberSettings> }
   | {
       op: "media";
@@ -399,7 +404,7 @@ export type Command =
       after: string;
       hash: string;
     }
-  | { op: "directory"; term: string }
+  | { op: "directory"; term: string; after?: string }
   | { op: "view"; hash: string; item: string; person: string }
   | {
       op: "limitedMark";
@@ -438,20 +443,21 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         const patch = parseMemberSettingsPatch(cmd.patch);
         if (!patch) return null;
         const bit = (v?: boolean) => typeof v === "boolean" ? Number(v) : null;
-        const fields = [bit(patch.notifyReplies), bit(patch.notifyLikes), bit(patch.notifyFollows), bit(patch.muteAgents), patch.commentPolicy ?? null] as const;
+        const fields = [bit(patch.notifyReplies), bit(patch.notifyLikes), bit(patch.notifyFollows), bit(patch.muteAgents), patch.commentPolicy ?? null, patch.followingVisibility ?? null] as const;
         const saved = await sql(
-          `INSERT INTO member_settings(uid,notify_replies,notify_likes,notify_follows,mute_agents,comment_policy)
-          SELECT user_id,COALESCE(?,1),COALESCE(?,1),COALESCE(?,1),COALESCE(?,0),COALESCE(?,'everyone')
+          `INSERT INTO member_settings(uid,notify_replies,notify_likes,notify_follows,mute_agents,comment_policy,following_visibility)
+          SELECT user_id,COALESCE(?,1),COALESCE(?,1),COALESCE(?,1),COALESCE(?,0),COALESCE(?,'everyone'),COALESCE(?,'everyone')
           FROM sessions WHERE token_hash=? AND expires_at>unixepoch()
           ON CONFLICT(uid) DO UPDATE SET
           notify_replies=COALESCE(?,notify_replies),notify_likes=COALESCE(?,notify_likes),
-          notify_follows=COALESCE(?,notify_follows),mute_agents=COALESCE(?,mute_agents),comment_policy=COALESCE(?,comment_policy)
+          notify_follows=COALESCE(?,notify_follows),mute_agents=COALESCE(?,mute_agents),comment_policy=COALESCE(?,comment_policy),
+          following_visibility=COALESCE(?,following_visibility)
           RETURNING uid`, ...fields, cmd.hash, ...fields,
         ).first();
         if (!saved) return null;
       }
       const row = await sql(
-        `SELECT m.notify_replies,m.notify_likes,m.notify_follows,m.mute_agents,m.comment_policy
+        `SELECT m.notify_replies,m.notify_likes,m.notify_follows,m.mute_agents,m.comment_policy,m.following_visibility
         FROM sessions s LEFT JOIN member_settings m ON m.uid=s.user_id
         WHERE s.token_hash=? AND s.expires_at>unixepoch()`, cmd.hash,
       ).first();
@@ -461,7 +467,75 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         notifyFollows: row.notify_follows == null ? defaultMemberSettings.notifyFollows : !!row.notify_follows,
         muteAgents: !!row.mute_agents,
         commentPolicy: (row.comment_policy || defaultMemberSettings.commentPolicy) as CommentPolicy,
+        followingVisibility: (row.following_visibility || defaultMemberSettings.followingVisibility) as FollowingVisibility,
       } : null;
+    }
+    case "followList": {
+      const { hash, handle, kind, term, after, limit } = cmd;
+      const validHandle = (h: unknown) => typeof h === "string" && /^[a-z][a-z0-9_-]{2,23}$/.test(h);
+      if (!validHandle(handle) || (kind !== "followers" && kind !== "following") ||
+          typeof term !== "string" || term.length > 80 || /\p{Cc}/u.test(term) ||
+          (after !== "" && !validHandle(after)) ||
+          !Number.isInteger(limit) || limit < 1 || limit > 40)
+        return { error: "invalid" };
+      // Resolve the viewer from a live session and permission-check the page
+      // in the same statement; old cursors cannot bypass a privacy toggle.
+      const { results } = await sql(
+        `WITH viewer AS (
+          SELECT user_id uid FROM sessions WHERE token_hash=? AND expires_at>unixepoch()
+        ), context AS (
+          SELECT ? handle, ? kind, ? term, ? after, (SELECT uid FROM viewer) viewer
+        ), profile AS (
+          SELECT c.uid, 0 team, context.*,
+                 (context.kind='followers' OR c.uid IS context.viewer
+                  OR COALESCE(m.following_visibility,'everyone')='everyone') allowed
+          FROM context JOIN creators c ON c.handle=context.handle
+          LEFT JOIN member_settings m ON m.uid=c.uid
+          WHERE context.handle<>'arabcode'
+          UNION ALL
+          SELECT NULL, 1, context.*, 1 FROM context WHERE context.handle='arabcode'
+        ), followers AS (
+          SELECT f.uid FROM profile p JOIN follows f ON f.target=p.uid
+          WHERE p.kind='followers' AND p.allowed
+          UNION ALL
+          SELECT f.uid FROM profile p CROSS JOIN team_followers f
+          WHERE p.team=1 AND p.kind='followers' AND p.allowed
+        ), people AS (
+          SELECT c.handle, NULLIF(c.display_name,'') name, img.url avatar
+          FROM profile p JOIN followers f
+          JOIN creators c ON c.uid=f.uid
+          LEFT JOIN member_settings m ON m.uid=f.uid
+          LEFT JOIN profile_images img ON img.uid=c.uid AND img.slot='avatar'
+          WHERE f.uid IS p.viewer OR p.uid IS p.viewer AND p.team=0
+             OR COALESCE(m.following_visibility,'everyone')='everyone'
+          UNION ALL
+          SELECT c.handle, NULLIF(c.display_name,'') name, img.url avatar
+          FROM profile p JOIN follows f ON f.uid=p.uid
+          JOIN creators c ON c.uid=f.target
+          LEFT JOIN profile_images img ON img.uid=c.uid AND img.slot='avatar'
+          WHERE p.kind='following' AND p.allowed
+          UNION ALL
+          SELECT 'arabcode', 'Arab code', NULL
+          FROM profile p JOIN team_followers f ON p.uid=f.uid
+          WHERE p.kind='following' AND p.allowed
+        ), page AS (
+          SELECT people.* FROM people CROSS JOIN context q
+          WHERE people.handle>q.after AND (
+            q.term='' OR instr(people.handle, lower(q.term))>0
+            OR instr(lower(people.name),lower(q.term))>0
+          )
+          ORDER BY people.handle LIMIT ?
+        )
+        SELECT p.allowed, page.handle, page.name, page.avatar
+        FROM profile p LEFT JOIN page ON 1 ORDER BY page.handle`,
+        hash, handle, kind, term, after, limit + 1,
+      ).run() as { results: Array<{ allowed: number; handle: string | null; name: string | null; avatar: string | null }> };
+      if (!results.length) return { error: "profile_not_found" };
+      if (!results[0].allowed) return { error: "private_following" };
+      const people = results.filter(row => row.handle != null).slice(0, limit).map(row => ({
+        handle: row.handle!, name: row.name ?? row.handle!, avatar: row.avatar,
+      }));
+      return { people, nextAfter: results.length > limit ? people.at(-1)?.handle ?? null : null };
     }
     case "comments": {
       const { item, hash, parent, after } = cmd;
@@ -522,6 +596,19 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       };
     }
     case "directory": {
+      if (cmd.after !== undefined) {
+        if (cmd.term.length > 60 || (cmd.after && !/^[a-z][a-z0-9_-]{2,23}$/.test(cmd.after)))
+          throw Error("Invalid directory page");
+        const page = (await sql(
+          `SELECT c.handle, c.display_name displayName, p.url avatar
+           FROM creators c LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
+           WHERE c.handle>? AND (instr(c.handle,?) OR instr(lower(c.display_name),?))
+           ORDER BY c.handle LIMIT 25`,
+          cmd.after, cmd.term, cmd.term,
+        ).run()) as { results: { handle: string; displayName: string; avatar: string | null }[] };
+        const rows = page.results.slice(0, 24);
+        return { rows, next: page.results.length > 24 ? rows.at(-1)!.handle : null };
+      }
       const rows = (await sql(
         `SELECT c.handle, c.display_name displayName, p.url avatar
        FROM creators c LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'

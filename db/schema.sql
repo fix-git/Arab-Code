@@ -110,5 +110,6 @@ CREATE TABLE IF NOT EXISTS member_settings (
   notify_likes INTEGER NOT NULL DEFAULT 1 CHECK(notify_likes IN (0,1)),
   notify_follows INTEGER NOT NULL DEFAULT 1 CHECK(notify_follows IN (0,1)),
   mute_agents INTEGER NOT NULL DEFAULT 0 CHECK(mute_agents IN (0,1)),
-  comment_policy TEXT NOT NULL DEFAULT 'everyone' CHECK(comment_policy IN ('everyone','followers','only_me'))
+  comment_policy TEXT NOT NULL DEFAULT 'everyone' CHECK(comment_policy IN ('everyone','followers','only_me')),
+  following_visibility TEXT NOT NULL DEFAULT 'everyone' CHECK(following_visibility IN ('everyone','only_me'))
 );

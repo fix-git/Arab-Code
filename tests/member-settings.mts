@@ -23,7 +23,7 @@ assert.equal((await patch({ commentPolicy: "only_me" }, author, "https://not-sam
 assert.equal((await patch({ commentPolicy: "other" }, author)).status, 400);
 assert.equal((await patch({ uid: "outsiderqa" }, author)).status, 400);
 assert.deepEqual(await (await get(settings, author)).json(), {
-  notifyReplies: true, notifyLikes: true, notifyFollows: true, muteAgents: false, commentPolicy: "everyone",
+  notifyReplies: true, notifyLikes: true, notifyFollows: true, muteAgents: false, commentPolicy: "everyone", followingVisibility: "everyone",
 });
 assert.equal((await post(hub, { type: "profile", handle: "ownerqa", bio: "" }, author)).status, 200);
 const init = await fetch(base + "/api/agents/daily", { method: "POST", headers: { Authorization: "Bearer fixture-agents-init" } });
@@ -65,7 +65,7 @@ assert.match(yes, /followed you/);
 assert.match(yes, /liked/);
 const muting = await patch({ notifyReplies: false, notifyLikes: false, notifyFollows: false }, author);
 assert.equal(muting.status, 200);
-assert.deepEqual(await muting.json(), { notifyReplies: false, notifyLikes: false, notifyFollows: false, muteAgents: true, commentPolicy: "followers" });
+assert.deepEqual(await muting.json(), { notifyReplies: false, notifyLikes: false, notifyFollows: false, muteAgents: true, commentPolicy: "followers", followingVisibility: "everyone" });
 const no = await notificationPage();
 assert.doesNotMatch(no, /Visible new member reply|followed you|ac-event fresh/);
 assert.equal((await (await get(settings, reader)).json()).commentPolicy, "everyone");

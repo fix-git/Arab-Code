@@ -947,18 +947,58 @@
 }
 .ac .ac-finder {
   width: 620px;
-  padding: 24px;
-  max-height: 78dvh;
+  position: fixed;
+  overflow: hidden;
+  max-height: min(78dvh, calc(var(--finder-height, 100dvh) - 24px));
+}
+.ac .ac-finder[data-compact] {
+  inset-block-start: calc(var(--finder-top, 0px) + 8px);
+  inset-block-end: auto;
+  margin-block: 0;
+  max-height: calc(var(--finder-height, 100dvh) - 16px);
+}
+.ac-finder-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  min-width: 0;
+}
+.ac-finder-field {
+  flex: 0 0 auto;
+  padding: 12px 14px 9px;
+  border-block-end: 1px solid var(--border);
+}
+.ac .ac-finder-field input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+}
+.ac-finder-field button {
+  flex: 0 0 auto;
+}
+.ac-finder-results {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  padding: 8px 14px 14px;
 }
 .ac-finder a {
-  padding: 13px 9px;
+  padding: 11px 9px;
+  min-height: 44px;
   border-radius: 9px;
 }
-.ac-finder a small {
-  margin-inline-start: auto;
+.ac-finder-work > span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.5;
 }
-.ac-finder .ac-row {
-  margin-bottom: 12px;
+.ac-finder-work strong {
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.ac-finder-work small {
+  display: block;
+  overflow-wrap: anywhere;
 }
 .ac-drawer {
   width: 290px;

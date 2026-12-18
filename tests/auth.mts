@@ -284,7 +284,7 @@ for (const locale of ["en", "ar"]) {
   );
   const html = (await response.text())
     .split('<div class="ac-bio"')[1]
-    ?.split('class="ac-stats"')[0];
+    ?.split('class="ac-stats')[0];
   assert.ok(html);
   assert.equal((html.match(/<img /g) || []).length, 5);
   assert.match(
@@ -472,7 +472,7 @@ assert.equal(await hub({ ...profile, bio: mixed }), 200);
 const mixedResponse = await get("/ar/u/qatester");
 const mixedHtml = (await mixedResponse.text())
   .split('<div class="ac-bio"')[1]
-  ?.split('class="ac-stats"')[0];
+  ?.split('class="ac-stats')[0];
 assert.ok(mixedHtml);
 assert.match(mixedHtml, /text-align:center/);
 assert.match(mixedHtml, /<b>Developer &amp; Designer<\/b><br/);

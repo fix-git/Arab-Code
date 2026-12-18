@@ -1,0 +1,96 @@
+.ac-developers {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+}
+.ac-developers-toolbar {
+  display: grid;
+  gap: 9px;
+}
+.ac-developers-toolbar p,
+.ac-developers-status {
+  margin: 0;
+}
+.ac-developers-input {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 13px;
+  margin-block-start: 4px;
+  width: min(100%, 660px);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--paper);
+  color: var(--sub);
+}
+.ac .ac-developers-input input {
+  min-height: 46px;
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.ac-developers-input:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ac .ac-developers-input input:focus-visible {
+  outline: none;
+}
+.ac-developers-results {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  scroll-margin-block: 86px;
+}
+.ac-developers-results:focus {
+  outline: none;
+}
+.ac-developers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 254px), 1fr));
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.ac-developers-grid li {
+  min-width: 0;
+}
+.ac .ac-developer-card {
+  padding: 13px 15px;
+  gap: 12px;
+  min-height: 70px;
+  transition: border-color .15s, background-color .15s;
+}
+.ac-developer-card:hover {
+  background-color: var(--tint);
+  border-color: var(--accent);
+}
+.ac-developer-card > svg,
+.ac-developer-card > small {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.ac-developers-loading {
+  min-height: 70px;
+  background-color: var(--tint);
+}
+.ac-developers-empty {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ac-developers-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block-start: 5px;
+}
+.ac-community-feed {
+  max-width: 800px;
+  width: 100%;
+}
+.ac-community-actions {
+  margin-block-end: 12px;
+}

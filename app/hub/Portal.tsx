@@ -13,6 +13,7 @@ import {
   House,
   Compass,
   Users,
+  ContactRound,
   FolderCode,
   Bookmark,
   Store,
@@ -44,8 +45,10 @@ import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
 import { EditProfilePage, Plans, SettingsPage } from "./Services";
 import { useReactions } from "./useReactions";
-import { Avatar, Byline, Cover, Directory, ShareProfile } from "./Profile";
+import { Avatar, Byline, Cover, ShareProfile } from "./Profile";
+import { Developers } from "./Developers";
 import { PublicLinks } from "./ProfileLinks";
+import ProfileConnections from "./ProfileConnections";
 import { Bio } from "./Bio";
 import "./portal.css";
 const icons = [
@@ -100,16 +103,37 @@ export default function Portal({
   const Arrow = en ? ArrowUpRight : ArrowUpLeft,
     Next = en ? ChevronRight : ChevronLeft;
   useEffect(() => {
+    const viewport = window.visualViewport;
+    const fit = () => {
+      const dialog = finder.current;
+      if (!dialog?.open) return;
+      dialog.style.setProperty("--finder-height", (viewport?.height ?? innerHeight) + "px");
+      dialog.style.setProperty("--finder-top", (viewport?.offsetTop ?? 0) + "px");
+      dialog.toggleAttribute("data-compact", (viewport?.height ?? innerHeight) < 510);
+    };
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (document.querySelector("dialog.decision[open],dialog.ac-discussion[open]")) return;
+        if (document.querySelector("dialog.decision[open],dialog.ac-discussion[open],dialog.ac-connections[open]")) return;
         drawer.current?.close();
         finder.current?.showModal();
+        fit();
       }
     };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener("resize", fit);
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    const dialog = finder.current;
+    const observer = new MutationObserver(fit);
+    if (dialog) observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("resize", fit);
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+    };
   }, []);
   useEffect(() => {
     if (!message) return;
@@ -204,7 +228,7 @@ export default function Portal({
   );
   function navLink(i: number) {
     const [p, ar, eng] = pages[i],
-      Icon = icons[i];
+      Icon = p === "developers" ? ContactRound : icons[i];
     const label = p === "u" ? t("ملفي الشخصي", "My profile") : en ? eng : ar;
     const active = p === "u" ? ownProfile : p === slug;
     return (
@@ -246,7 +270,7 @@ export default function Portal({
         </button>
       </div>
       <div className="ac-links">
-        {[0, 1, 2, 3, 4].map(navLink)}
+        {[0, 1, 2, pages.length - 1, 3, 4].map(navLink)}
         <hr />
         {[5, 6].map(navLink)}
         <hr />
@@ -394,7 +418,7 @@ export default function Portal({
   const [followingPending, followTransition] = useTransition();
   const [followIntent, setFollowIntent] = useOptimistic<boolean | null>(null);
   function profile(handle: string) {
-    const other = people.find((p) => p.handle === handle);
+    const other = handle === "arabcode" ? base.team : people.find((p) => p.handle === handle);
     const owner = handle === me.handle;
     const items = published.filter((w) => w.handle === handle);
     const likes = items.reduce((sum, w) => sum + w.likes, 0);
@@ -447,20 +471,9 @@ export default function Portal({
               <p>{t("أمثلة من فريق المنصة", "Examples by Arab code")}</p>
             ) : null}
             <PublicLinks links={owner ? me.links : other?.links} />
-            <div className="ac-stats" aria-live="polite">
-              <span>
-                <strong>{followers}</strong>
-                {t("متابع", "Followers")}
-              </span>
-              <span>
-                <strong>{likes}</strong>
-                {t("إعجاب", "Likes")}
-              </span>
-              <span>
-                <strong>{items.length}</strong>
-                {t("أعمال منشورة", "Published works")}
-              </span>
-            </div>
+            <ProfileConnections key={handle} handle={handle}
+              displayName={other?.displayName || (handle === "arabcode" ? "Arab code" : "@" + handle)}
+              followers={followers} following={(owner ? me.followingCount : other?.followingCount) ?? 0} likes={likes} published={items.length} />
           </div>
         </section>
         {items.length ? (
@@ -519,7 +532,10 @@ export default function Portal({
             {feed(published.filter((w) => w.kind === "post").slice(0, 2))}
             {people.some((p) => p.handle !== me.handle && !p.following) && (
               <>
-                <h2>{t("مطوّرون مقترحون", "Suggested developers")}</h2>
+                <div className="ac-between">
+                  <h2>{t("مطوّرون مقترحون", "Suggested developers")}</h2>
+                  {more("developers", t("دليل المطوّرين", "Developer directory"))}
+                </div>
                 <div className="ac-grid">
                   {people
                     .filter((p) => p.handle !== me.handle && !p.following)
@@ -572,7 +588,12 @@ export default function Portal({
       }
       case "community":
         return (
-          <div className="ac-columns">
+          <section className="ac-community-feed">
+            <div className="ac-row ac-community-actions">
+              <Link className="ac-soft" href={path("developers")}>
+                <ContactRound /> {t("دليل المطوّرين", "Developer directory")}
+              </Link>
+            </div>
             <div>
               <Link className="ac-compose ac-box" href={path("studio/post")}>
                 {avatar}
@@ -597,9 +618,10 @@ export default function Portal({
                   .slice(0, 30),
               )}
             </div>
-            <Directory people={people} handle={me.handle} />
-          </div>
+          </section>
         );
+      case "developers":
+        return <Developers ownHandle={me.handle} team={base.team} />;
       case "workspace":
         return (
           <>
@@ -804,12 +826,13 @@ export default function Portal({
       <dialog
         ref={finder}
         className="ac-finder"
+        aria-label={t("بحث في المنصة", "Search Arab Code")}
         onClick={(e) => {
           if (e.target === finder.current) finder.current.close();
         }}
       >
-        <div>
-          <div className="ac-row">
+        <div className="ac-finder-panel">
+          <div className="ac-row ac-finder-field">
             <input
               type="search"
               autoFocus
@@ -829,41 +852,46 @@ export default function Portal({
               <X />
             </button>
           </div>
-          {filtered(published, term)
-            .slice(0, 10)
-            .map((w) => (
-              <Link
-                key={w.id}
-                onClick={() => finder.current?.close()}
-                href={path("work/" + w.id)}
-              >
-                <CodeXml />
-                {titleOf(w, en)}
-                <small>{w.tech}</small>
-              </Link>
-            ))}
-          {people
-            .filter((p) =>
-              (p.handle + " " + (p.displayName || "").toLowerCase()).includes(
-                term.toLowerCase().replace(/^@/, ""),
-              ),
-            )
-            .slice(0, 6)
-            .map((p) => (
-              <Link
-                href={path("u/" + p.handle)}
-                onClick={() => finder.current?.close()}
-                key={p.handle}
-              >
-                <Byline person={p} />
-              </Link>
-            ))}
-          {!filtered(published, term).length &&
-            !people.some((p) =>
-              (p.handle + " " + (p.displayName || "").toLowerCase()).includes(
-                term.toLowerCase().replace(/^@/, ""),
-              ),
-            ) && <p>{t("لا توجد نتائج", "No results")}</p>}
+          <div className="ac-finder-results">
+            {filtered(published, term)
+              .slice(0, 10)
+              .map((w) => (
+                <Link
+                  key={w.id}
+                  className="ac-finder-work"
+                  onClick={() => finder.current?.close()}
+                  href={path("work/" + w.id)}
+                >
+                  <CodeXml />
+                  <span>
+                    <strong>{titleOf(w, en)}</strong>
+                    {w.tech && <small>{w.tech}</small>}
+                  </span>
+                </Link>
+              ))}
+            {people
+              .filter((p) =>
+                (p.handle + " " + (p.displayName || "").toLowerCase()).includes(
+                  term.toLowerCase().replace(/^@/, ""),
+                ),
+              )
+              .slice(0, 6)
+              .map((p) => (
+                <Link
+                  href={path("u/" + p.handle)}
+                  onClick={() => finder.current?.close()}
+                  key={p.handle}
+                >
+                  <Byline person={p} />
+                </Link>
+              ))}
+            {!filtered(published, term).length &&
+              !people.some((p) =>
+                (p.handle + " " + (p.displayName || "").toLowerCase()).includes(
+                  term.toLowerCase().replace(/^@/, ""),
+                ),
+              ) && <p>{t("لا توجد نتائج", "No results")}</p>}
+          </div>
         </div>
       </dialog>
       </CommentHost>

@@ -39,6 +39,16 @@ if (process.env.ARAB_TEST_EMAIL_OUT) {
 }
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("db/schema.sql", "utf8"));
+if (process.env.ARAB_TEST_DIRECTORY) {
+  const user = db.prepare("INSERT INTO users(id,provider,subject_key,profile_box,email_verified) VALUES (?,'github',?,'fixture',1)");
+  const creator = db.prepare("INSERT INTO creators(uid,handle,display_name) VALUES (?,?,?)");
+  for (let i=1; i<=31; i++) {
+    const handle = "fixture-" + String(i).padStart(2,"0");
+    user.run(handle, handle);
+    creator.run(handle, handle, i === 30 ? "مطوّر اختبار مميز" : "Fixture Developer " + i);
+  }
+}
+
 const env = {
   VERIFY_KEY: ec.publicKey
     .export({ format: "der", type: "spki" })
