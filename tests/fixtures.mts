@@ -49,6 +49,15 @@ if (process.env.ARAB_TEST_DIRECTORY) {
   }
 }
 
+if (process.env.ARAB_TEST_IMGBB) {
+  db.exec(`INSERT INTO users(id,provider,subject_key,profile_box,email_verified)
+    VALUES ('legacy-fixture','github','legacy-fixture','fixture',1);
+    INSERT INTO creators(uid,handle,display_name) VALUES ('legacy-fixture','legacy-fixture','Legacy fixture');
+    INSERT INTO profile_images(uid,slot,url,delete_box) VALUES
+      ('legacy-fixture','cover','https://i.ibb.co/fixture-good/photo.png','fixture-cover'),
+      ('legacy-fixture','avatar','https://i.ibb.co/fixture-outage/photo.png','fixture-avatar');`);
+}
+
 const env = {
   VERIFY_KEY: ec.publicKey
     .export({ format: "der", type: "spki" })
@@ -77,19 +86,39 @@ const env = {
 };
 const ballotVoters = new Set<string>();
 const native = globalThis.fetch;
-let imgbbUploads = 0;
-if (process.env.ARAB_TEST_IMGBB) process.env.IMGBB_API_KEY = "test-only";
+const fixtureStorage = new Map<string,Uint8Array>();
+let fixtureDeletes = 0;
+if (process.env.ARAB_TEST_SUPABASE) {
+  process.env.SUPABASE_MEDIA_GATEWAY_URL = "https://fixture.supabase.co/functions/v1/profile-media";
+  process.env.SUPABASE_MEDIA_GATEWAY_KEY = "only-a-test";
+}
 const fixturePhotoPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4nGNkSDnBQAgwEVQxqmgAFAEAG9oBRJzm0BAAAAAASUVORK5CYII=","base64");
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
   const url = req.url;
-  if (process.env.ARAB_TEST_IMGBB) {
-    if (url === "https://api.imgbb.com/1/upload") {
-      imgbbUploads++;
-      const domain = imgbbUploads === 1 ? "fixture-good" : "fixture-outage";
-      return Response.json({ success: true, data: { url: "https://i.ibb.co/" + domain + "/photo.png",
-        delete_url: "https://ibb.co/" + domain + "/0123456789abcdef0123456789abcdef" } });
+  if (process.env.ARAB_TEST_SUPABASE && url.startsWith("https://fixture.supabase.co/")) {
+    const id = /^https:\/\/fixture\.supabase\.co\/functions\/v1\/profile-media\/([A-Za-z0-9_-]{32})$/.exec(url)?.[1];
+    assert.ok(id);
+    assert.equal(req.headers.get("authorization"), "Bearer only-a-test");
+    if (req.method === "POST") {
+      assert.equal(req.headers.get("content-type"), "image/webp");
+      assert.equal(req.headers.get("x-upsert"), "false");
+      if (fixtureStorage.has(id)) return new Response(null, { status: 409 });
+      fixtureStorage.set(id, new Uint8Array(await req.arrayBuffer()));
+      return new Response(null, { status: 201 });
     }
+    if (req.method === "DELETE") {
+      if (++fixtureDeletes === 3) return new Response(null, { status: 503 });
+      fixtureStorage.delete(id);
+      return new Response(null, { status: 204 });
+    }
+    assert.equal(req.method, "GET");
+    const bytes = fixtureStorage.get(id);
+    return bytes ? new Response(new Uint8Array(bytes), { headers: { "Content-Type":"image/webp" } })
+      : new Response(null, { status: 404 });
+  }
+  if (process.env.ARAB_TEST_IMGBB) {
+    assert.notEqual(url, "https://api.imgbb.com/1/upload", "New uploads must not use ImgBB");
     if (url.startsWith("https://i.ibb.co/")) {
       assert.ok(url.includes("/fixture-good/") || url.includes("/fixture-outage/"), "Do not fetch unlinked URLs");
       return new Response(new Uint8Array(fixturePhotoPng), {

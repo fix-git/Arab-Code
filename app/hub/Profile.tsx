@@ -147,9 +147,9 @@ export function PhotoEditor({ me }: { me: PublicProfile }) {
           "Remove " + label(s).toLowerCase() + "?",
         ),
         description: legacyPhotoPattern.test(photos[s] || "") ? t(
-          "هتتشال من ملفك، وهنطلب من ImgBB يحذف النسخة القديمة.",
-          "It will be removed from your profile and we’ll ask ImgBB to delete the old copy.",
-        ) : t("هتتحذف الصورة من ملفك.", "The photo will be removed from your profile."),
+          "الحذف هيشيل الصورة من ملفك بعد تأكيد إزالتها من ImgBB.",
+          "We’ll remove the photo from your profile after ImgBB confirms deletion.",
+        ) : t("هتتحذف الصورة من ملفك ومن التخزين.", "The photo will be removed from your profile and storage."),
         action: t("حذف", "Delete"),
       }))
     )
@@ -183,9 +183,15 @@ export function PhotoEditor({ me }: { me: PublicProfile }) {
           );
           return;
         }
-        if (r.status === 503 && (await r.json().catch(() => null))?.error === "host_unavailable") {
-          say(t("مضيف الصور مش قادر يعرض الصورة الجديدة. الصورة المحفوظة ما اتغيرتش. جرّب تاني بعد شوية.",
-            "The image host can’t serve the new photo. Your saved photo hasn’t changed. Try again later."));
+        if (r.status === 503) {
+          const detail = await r.json().catch(() => null);
+          say(detail?.error === "delete_unavailable" ? t(
+            "المضيف ما أكّدش حذف الصورة القديمة. التغيير ما اكتملش، جرّب تاني بعد شوية.",
+            "The host didn’t confirm the old photo was deleted. The change didn’t complete. Try again later.",
+          ) : t(
+            "خدمة الصور مش متاحة مؤقتًا. ما قدرناش نأكد التغيير.",
+            "Photo storage is temporarily unavailable. We couldn’t confirm the change.",
+          ));
           return;
         }
         if (r.status === 429) {
@@ -312,8 +318,8 @@ export function PhotoEditor({ me }: { me: PublicProfile }) {
               )
             : t("احفظ الصورة لنشرها على ملفك.", "Save the photo to publish it.")
           : t(
-              "صور عامة مستضافة على ImgBB. حدّ الرفع ٤ ميجابايت. يفضّل غلاف بمقاس ١٥٠٠ × ٥٠٠.",
-              "Public photos hosted on ImgBB. Upload up to 4 MB. Recommended cover size: 1500 × 500.",
+              "الصور الجديدة مستضافة على Supabase وبتظهر للعامة على ملفك. حدّ الرفع ٤ ميجابايت.",
+              "New photos are hosted on Supabase and shown publicly on your profile. Upload up to 4 MB.",
             )}
       </small>
       {!pending && (["avatar", "cover"] as const).some(s => photos[s] && photos[s] === unavailable[s]) &&

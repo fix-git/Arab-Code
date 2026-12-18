@@ -1,3 +1,4 @@
+import { photoId, photoIdPattern, photoPath } from "../lib/profile-photo-path.ts";
 import { legacyPhotoPattern } from "../lib/profile-photo-path.ts";
 import { defaultMemberSettings, parseMemberSettingsPatch, type MemberSettings, type CommentPolicy, type FollowingVisibility } from "../lib/member-settings.ts";
 // The Worker accepts only short-lived signed commands, never arbitrary SQL.
@@ -417,6 +418,9 @@ export type Command =
       previous: string;
     }
   | { op: "legacyPhotoExists"; url: string }
+  | { op: "storedPhotoExists"; id: string }
+  | { op: "photoBegin"; hash: string; slot: string; previous: string; next: string; token: string }
+  | { op: "photoStage" | "photoCommit" | "photoAbort"; uid: string; slot: string; token: string }
   | { op: "orphan"; box: string; url: string }
   | { op: "cleanup"; box?: string }
   | {
@@ -729,35 +733,66 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     case "legacyPhotoExists":
       if (typeof cmd.url !== "string" || cmd.url.length > 512 || !legacyPhotoPattern.test(cmd.url)) return false;
       return !!await sql("SELECT 1 AS ok FROM profile_images WHERE url=?", cmd.url).first();
+    case "storedPhotoExists": {
+      if (typeof cmd.id !== "string" || !photoIdPattern.test(cmd.id)) return false;
+      return !!await sql("SELECT 1 AS ok FROM profile_images WHERE url=? AND delete_box=''", photoPath(cmd.id)).first();
+    }
+    case "photoBegin": {
+      const { hash, slot, previous, next, token } = cmd;
+      if ((slot !== "avatar" && slot !== "cover") || !photoIdPattern.test(token) ||
+          (next && !photoId(next)) || previous.length > 512) return null;
+      // Keep the pending unit of work if its owner timed out; the next visit
+      // resumes its cleanup or commit rather than deleting concurrently.
+      return sql(
+        `INSERT INTO profile_media_ops(uid,slot,token,expires,previous,previous_box,next,state)
+         SELECT c.uid,?,?,unixepoch()+120,COALESCE(p.url,''),COALESCE(p.delete_box,''),?,'uploading'
+         FROM sessions s JOIN creators c ON c.uid=s.user_id
+         LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot=?
+         WHERE s.token_hash=? AND s.expires_at>unixepoch() AND COALESCE(p.url,'')=?
+         ON CONFLICT(uid,slot) DO UPDATE SET token=excluded.token, expires=excluded.expires
+         WHERE profile_media_ops.expires<=unixepoch()
+         RETURNING uid,previous,previous_box,next,state`,
+        slot, token, next, slot, hash, previous,
+      ).first();
+    }
+    case "photoStage":
+    case "photoCommit":
+    case "photoAbort": {
+      const { uid, slot, token } = cmd;
+      if ((slot !== "avatar" && slot !== "cover") || !photoIdPattern.test(token)) return null;
+      if (cmd.op === "photoAbort")
+        return sql("DELETE FROM profile_media_ops WHERE uid=? AND slot=? AND token=? AND expires>unixepoch() RETURNING 1 ok", uid, slot, token).first();
+      return sql(
+        `UPDATE profile_media_ops SET state=?,expires=unixepoch()+120
+         WHERE uid=? AND slot=? AND token=? AND expires>unixepoch() AND state=?
+         AND previous=COALESCE((SELECT url FROM profile_images WHERE uid=? AND slot=?),'')
+         RETURNING 1 ok`,
+        cmd.op === "photoStage" ? "removing" : "committed", uid, slot, token,
+        cmd.op === "photoStage" ? "uploading" : "removing", uid, slot,
+      ).first();
+    }
     case "media": {
       // Only a signed server command can supply a removal capability. Compare the
       // previous URL so a stale tab cannot replace or remove a newer image.
       const { uid, slot, url, box, previous } = cmd;
-      if (!uid || (slot !== "avatar" && slot !== "cover"))
-        throw Error("Invalid media");
+      if (!uid || (slot !== "avatar" && slot !== "cover")) throw Error("Invalid media");
+      // Older callers cannot change a managed reference or bypass a pending operation.
+      if (photoId(previous) || photoId(url)) return null;
+      const unlocked = "NOT EXISTS(SELECT 1 FROM profile_media_ops WHERE uid=? AND slot=?)";
       if (!url)
         return sql(
-          "DELETE FROM profile_images WHERE uid=? AND slot=? AND url=? RETURNING url",
-          uid,
-          slot,
-          previous,
+          `DELETE FROM profile_images WHERE uid=? AND slot=? AND url=? AND ${unlocked} RETURNING url`,
+          uid, slot, previous, uid, slot,
         ).first();
       if (!box) throw Error("Missing deletion link");
       return previous
         ? sql(
-            "UPDATE profile_images SET url=?,delete_box=? WHERE uid=? AND slot=? AND url=? RETURNING url",
-            url,
-            box,
-            uid,
-            slot,
-            previous,
+            `UPDATE profile_images SET url=?,delete_box=? WHERE uid=? AND slot=? AND url=? AND ${unlocked} RETURNING url`,
+            url, box, uid, slot, previous, uid, slot,
           ).first()
         : sql(
-            "INSERT OR IGNORE INTO profile_images(uid,slot,url,delete_box) VALUES(?,?,?,?) RETURNING url",
-            uid,
-            slot,
-            url,
-            box,
+            `INSERT OR IGNORE INTO profile_images(uid,slot,url,delete_box) SELECT ?,?,?,? WHERE ${unlocked} RETURNING url`,
+            uid, slot, url, box, uid, slot,
           ).first();
     }
     case "orphan":

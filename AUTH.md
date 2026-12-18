@@ -35,3 +35,12 @@ Use Node.js 24 with a clean environment. Run `npm ci`, `npm run typecheck`, `npm
 Arab Code’s activation template is `fc66513c-5d37-4f09-a60a-95408caafcb9` in the Resend dashboard. It expects `ACTIVATION_URL` and sends from `no-reply@mail.arabcode.bmg-inc.web.id`. Verify that sending subdomain and leave link tracking off so activation links stay on the canonical site. Set a sending-only `ARAB_RESEND_API_KEY` for Vercel Production, then set `ARAB_EMAIL_VERIFY=1` and redeploy. Never paste credentials into source or chat. With the flag unset, legacy registration behavior is unchanged. Existing accounts and OAuth sessions are not modified.
 
 A new email signup only creates an account after the recipient opens the 30-minute link and enters the original signup password. The link carries an authenticated encrypted token in the URL fragment. GET does not activate accounts; the same-origin confirmation POST records a verified account using the existing atomic identity check.
+
+
+## Profile media storage
+
+New avatars and covers use a private Supabase Storage bucket (`profile-media`), not a binary column in D1. The existing account/profile database keeps the current display reference and upload/removal coordination only. The profile image endpoint serves referenced assets without long-lived caching.
+
+Apply `db/supabase-profile-media.sql` to existing D1 deployments before releasing the Worker or the frontend. On a fresh Supabase project, create a private bucket named `profile-media` with WebP as the only allowed MIME type and a 512 KiB object limit. With the bundled `supabase/profile-media/index.js` gateway, replace the digest placeholder in the deployed copy with the SHA-256 digest of a random 32-byte base64url token. Put the gateway URL and the token in **Production-only server variables** `SUPABASE_MEDIA_GATEWAY_URL` and `SUPABASE_MEDIA_GATEWAY_KEY`. Never commit the token. The gateway validates its integration token before accessing the private bucket. The direct Storage client alternative uses server-only `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
+
+Use the Storage API to delete file objects, not SQL against storage metadata. Keep legacy ImgBB deletion capabilities until their associated files can be removed; a legacy host failure is not a successful deletion.

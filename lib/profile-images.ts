@@ -1,8 +1,8 @@
 import "server-only";
 import sharp from "sharp";
-import { randomUUID } from "node:crypto";
-import { open, seal } from "./auth/crypto";
+import { open } from "./auth/crypto";
 import { store } from "./auth/store";
+import { legacyPhotoPattern, maxPhotoBytes } from "./profile-photo-path";
 
 export const maxImageBytes = 4 * 1024 * 1024;
 type Slot = "avatar" | "cover";
@@ -18,45 +18,35 @@ export async function normalizeImage(buffer: Buffer, slot: Slot) {
       (meta.pages ?? 1) !== 1
     )
       throw Error();
-    return await img
-      .rotate()
-      .resize(slot === "avatar" ? 512 : 1500, slot === "avatar" ? 512 : 500, {
-        fit: "cover",
-      })
-      .webp({ quality: 86 })
-      .toBuffer();
+    const width = slot === "avatar" ? 512 : 1500;
+    const height = slot === "avatar" ? 512 : 500;
+    for (const [scale, quality] of [[1, 86], [1, 70], [0.8, 58], [0.6, 48]]) {
+      const output = await img.clone().rotate().resize(
+        Math.round(width * scale), Math.round(height * scale), { fit: "cover" }
+      ).webp({ quality }).toBuffer();
+      if (output.length <= maxPhotoBytes) return output;
+    }
+    throw Error("Cannot encode photo within Storage limit");
   } catch {
     throw new RangeError("Invalid image");
   }
 }
 
 const purpose = "profile-removal";
-export async function uploadImage(buffer: Buffer) {
-  const key = process.env.IMGBB_API_KEY;
-  if (!key) throw Error("Missing host configuration");
-  const fd = new FormData();
-  fd.set("key", key);
-  fd.set(
-    "image",
-    new Blob([new Uint8Array(buffer)], { type: "image/webp" }),
-    randomUUID() + ".webp",
-  );
-  const r = await fetch("https://api.imgbb.com/1/upload", {
-    method: "POST",
-    body: fd,
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(18000),
+export function removeLegacyPhoto(box: string) {
+  return removeHosted(open<string>(purpose, box));
+}
+
+// Deletion-page success alone is not evidence that the photo gone from delivery.
+export async function verifyLegacyPhotoGone(url: string) {
+  if (!legacyPhotoPattern.test(url)) throw Error("Invalid legacy photo");
+  const check = await fetch(url, {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000),
+    headers: { "Cache-Control": "no-cache, no-store", Range: "bytes=0-15" },
   });
-  if (!r.ok) throw Error("Upload unavailable");
-  const { data, success } = await r.json();
-  if (
-    !success ||
-    !/^https:\/\/i\.ibb\.co\/[\w-]+\/[\w.-]+$/.test(data?.url) ||
-    !/^https:\/\/ibb\.co\/[\w-]+\/[a-f0-9]{32}$/i.test(data?.delete_url)
-  )
-    throw Error("Invalid image response");
-  return { url: data.url as string, box: seal(purpose, data.delete_url) };
+  await check.body?.cancel();
+  if (check.status !== 404 && check.status !== 410)
+    throw Error("Legacy photo absence could not be verified");
 }
 
 // ImgBB currently presents a confirmation page for each unguessable deletion URL.

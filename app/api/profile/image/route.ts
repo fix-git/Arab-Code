@@ -1,113 +1,103 @@
-import { NextRequest, after } from "next/server";
-import {
-  currentUser,
-  json,
-  origin,
-  throttle,
-} from "../../../../lib/auth/session";
+import { randomBytes } from "node:crypto";
+import type { NextRequest } from "next/server";
+import { currentUser, json, origin, sessionDigest, throttle } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
-import { readHostedPhoto } from "../../../../lib/legacy-profile-photo";
-import {
-  drainImages,
-  maxImageBytes,
-  normalizeImage,
-  uploadImage,
-} from "../../../../lib/profile-images";
+import { maxImageBytes, normalizeImage, removeLegacyPhoto, verifyLegacyPhotoGone } from "../../../../lib/profile-images";
+import { photoId, photoPath } from "../../../../lib/profile-photo-path";
+import { putPhoto, readPhoto, removePhoto, requirePhotoStorage } from "../../../../lib/supabase-profile-media";
 
 export const maxDuration = 60;
+type Journal = { uid: string; previous: string; previous_box: string; next: string; state: "uploading" | "removing" };
+
+async function readUpload(req: NextRequest, slot: "avatar" | "cover") {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(req.headers.get("content-type") || ""))
+    return 415;
+  const reader = req.body?.getReader();
+  if (!reader || Number(req.headers.get("content-length")) > maxImageBytes) return 413;
+  let size = 0;
+  const chunks: Uint8Array[] = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > maxImageBytes) {
+      await reader.cancel();
+      return 413;
+    }
+    chunks.push(value);
+  }
+  return normalizeImage(Buffer.concat(chunks), slot);
+}
+
 async function change(req: NextRequest) {
   const site = process.env.VERCEL ? origin : req.nextUrl.origin;
-  if (
-    req.headers.get("origin") !== site ||
-    (req.headers.has("sec-fetch-site") &&
-      req.headers.get("sec-fetch-site") !== "same-origin")
-  )
+  if (req.headers.get("origin") !== site ||
+      (req.headers.has("sec-fetch-site") && req.headers.get("sec-fetch-site") !== "same-origin"))
     return json({ error: "origin" }, 403);
   const slot = req.nextUrl.searchParams.get("slot");
   const previous = req.headers.get("x-previous-image") || "";
-  if (
-    (slot !== "avatar" && slot !== "cover") ||
-    previous.length > 512 ||
-    (!previous && req.method === "DELETE")
-  )
+  if ((slot !== "avatar" && slot !== "cover") || previous.length > 512 || (!previous && req.method === "DELETE"))
     return json({ error: "input" }, 400);
+
   try {
     const user = await currentUser();
-    if (!user) return json({ error: "session" }, 401);
-    if (
-      (await throttle(req, "media", 20, user.id)) ||
-      (await throttle(req, "media-ip", 160))
-    )
+    const hash = await sessionDigest();
+    if (!user || !hash) return json({ error: "session" }, 401);
+    if ((await throttle(req, "media", 20, user.id)) || (await throttle(req, "media-ip", 160)))
       return json({ error: "limit" }, 429);
-    let next = { url: "", box: "" };
-    if (req.method === "POST") {
-      if (
-        !["image/jpeg", "image/png", "image/webp"].includes(
-          req.headers.get("content-type") || "",
-        )
-      )
-        return json({ error: "format" }, 415);
-      const reader = req.body?.getReader();
-      if (!reader || Number(req.headers.get("content-length")) > maxImageBytes)
-        return json({ error: "size" }, 413);
-      let size = 0;
-      const chunks: Uint8Array[] = [];
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        if (size > maxImageBytes) {
-          await reader.cancel();
-          return json({ error: "size" }, 413);
-        }
-        chunks.push(value);
+
+    const bytes = req.method === "POST" ? await readUpload(req, slot) : null;
+    if (typeof bytes === "number") return json({ error: bytes === 413 ? "size" : "format" }, bytes);
+    requirePhotoStorage();
+    const next = bytes ? photoPath(randomBytes(24).toString("base64url")) : "";
+    const token = randomBytes(24).toString("base64url");
+    const job = await store<Journal | null>({ op: "photoBegin", hash, slot, previous, next, token });
+    if (!job) return json({ error: "conflict" }, 409);
+    const action = (op: "photoStage" | "photoAbort" | "photoCommit") =>
+      store<{ ok: number } | null>({ op, uid: job.uid, slot, token });
+    const newId = photoId(job.next);
+    const oldId = photoId(job.previous);
+
+    if (job.state === "uploading") {
+      if (job.next !== next) {
+        // An abandoned upload never deleted the old photo. Confirm cleanup of
+        // its staged object before releasing the lock and asking for a retry.
+        if (newId) await removePhoto(newId);
+        await action("photoAbort");
+        return json({ error: "conflict" }, 409);
       }
-      const normalized = await normalizeImage(Buffer.concat(chunks), slot);
-      try {
-        next = await uploadImage(normalized);
-      } catch {
-        return json({ error: "host_unavailable" }, 503);
-      }
-    }
-    let result;
-    try {
-      if (next.url) {
-        // Upload success does not guarantee the provider can serve the bytes.
-        // Briefly retry for CDN propagation, without touching the saved photo.
-        let readable = await readHostedPhoto(next.url, 3300);
-        if (!readable) {
-          await new Promise(resolve => setTimeout(resolve, 300));
-          readable = await readHostedPhoto(next.url, 3300);
-        }
-        if (!readable) return json({ error: "host_unavailable" }, 503);
-      }
-      result = await store({
-        op: "media",
-        uid: user.id,
-        slot,
-        previous,
-        ...next,
-      });
-    } finally {
-      // A network timeout can occur after a successful write. Only queue an
-      // abandoned upload when the database confirms it is not currently in use.
-      if (!result && next.box) {
-        await store({ op: "orphan", ...next }).catch(() => console.warn("Could not queue unused hosted image"));
-      }
-      after(async () => {
+      if (bytes && newId) {
         try {
-          await drainImages();
+          await putPhoto(newId, bytes);
         } catch {
-          console.warn("Image cleanup will retry");
+          // A timeout may happen after Storage wrote it. Don't orphan it.
+          await removePhoto(newId);
+          await action("photoAbort");
+          return json({ error: "host_unavailable" }, 503);
         }
-      });
+      }
+      if (!await action("photoStage")) return json({ error: "conflict" }, 409);
+    } else if (newId && !await readPhoto(newId)) {
+      // Don't delete the old file if the previously staged successor vanished.
+      await action("photoAbort");
+      return json({ error: "host_unavailable" }, 503);
     }
-    if (!result) return json({ error: "conflict" }, 409);
-    return json({ url: next.url });
+
+    if (oldId) await removePhoto(oldId);
+    else if (job.previous && (!job.previous_box || !await removeLegacyPhoto(job.previous_box))) {
+      // A definitive legacy refusal preserves the old reference.
+      if (newId) await removePhoto(newId);
+      await action("photoAbort");
+      return json({ error: "delete_unavailable" }, 503);
+    }
+    if (!oldId && job.previous) await verifyLegacyPhotoGone(job.previous);
+    // If a timeout occurs after removal, keep the durable journal. The next
+    // attempt confirms absence again and finishes rather than losing the photo.
+    if (!await action("photoCommit")) return json({ error: "conflict" }, 409);
+    if (job.next !== next) return json({ error: "conflict" }, 409);
+    return json({ url: job.next });
   } catch (e) {
-    return e instanceof RangeError
-      ? json({ error: "format" }, 415)
-      : json({ error: "service" }, 503);
+    return e instanceof RangeError ? json({ error: "format" }, 415) : json({ error: "service" }, 503);
   }
 }
 export { change as POST, change as DELETE };
