@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { codeCoverPalette } from "../lib/code-cover.ts";
 
 const base = "http://localhost:3281";
 const post = (route: string, data: object, cookie = "", origin = base) =>
@@ -161,7 +162,9 @@ assert.equal(await blank.text(), "");
 const workspace = await get("/ar/workspace", cookie);
 assert.equal(workspace.status, 200);
 const workspaceHtml = await workspace.text();
-assert.match(workspaceHtml, /data-palette="gold"/);
+assert.ok(workspaceHtml.includes('data-palette="' + codeCoverPalette(codeOnlyMeta.id) + '"'));
+assert.doesNotMatch(workspaceHtml, /ac-code-badge/);
+assert.equal(new Set(Array.from({ length: 80 }, (_, n) => codeCoverPalette("example-" + n))).size, 8);
 assert.match(workspaceHtml, /JavaScript cover fixture/);
 assert.equal((await get("/ar/workspace")).status, 307);
 assert.equal((await get("/ar/workspace", "__Host-arab-session=" + "x".repeat(43))).status, 307);

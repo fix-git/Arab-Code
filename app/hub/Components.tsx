@@ -9,7 +9,7 @@ import {
   Download,
 } from "lucide-react";
 import Link from "next/link";
-import { codeCover } from "../../lib/code-cover";
+import { codeCoverPalette } from "../../lib/code-cover";
 import { demos, types, type Work, type FileItem } from "../../lib/hub";
 import { Demo } from "../Showcase";
 import { usePreferences } from "../Preferences";
@@ -105,18 +105,12 @@ export function Art({
         <Demo item={n} sources={sources} en={en} />
       </div>
     );
-  const cover = w.kind === "post" || w.kind === "product" ? null : codeCover(w.tech);
+  const isCode = w.kind !== "post" && w.kind !== "product";
   return (
     <div
-      className={"ac-art ac-cover ac-" + w.kind + (cover ? " ac-code-cover" : "")}
-      data-palette={cover?.palette}
+      className={"ac-art ac-cover ac-" + w.kind + (isCode ? " ac-code-cover" : "")}
+      data-palette={isCode ? codeCoverPalette(w.id) : undefined}
     >
-      {cover && (
-        <div className="ac-code-badge" dir="ltr" aria-hidden="true">
-          <FileCode />
-          <b>{cover.label}</b>
-        </div>
-      )}
       <span dir="ltr">{w.tech || types(t)[w.kind]}</span>
       <strong dir="auto">{w.title}</strong>
       <small dir="ltr">@{w.handle}</small>
