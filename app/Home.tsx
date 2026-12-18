@@ -311,6 +311,9 @@ export default function Home({
       <footer>
         <div className="wrap">
           <Brand />
+          <a className="policyLink" href={`/${lang}/privacy`}>
+            {t("سياسة الخصوصية", "Privacy Policy")}
+          </a>
           <span dir="ltr">© 2026 Bmg, Inc.</span>
         </div>
       </footer>

@@ -35,11 +35,26 @@ assert.equal(
   "/en/login",
 );
 for (const lang of ["ar", "en"]) {
+  const policyPath = "/" + lang + "/privacy";
+  const link = 'href="' + policyPath + '"';
+  const home = await get("/" + lang);
+  assert.equal(home.status, 200);
+  const markup = await home.text();
+  assert.ok(markup.includes(link));
+  assert.doesNotMatch(markup.slice(0, markup.indexOf(link)), /<div hidden id="S:/);
+  const policy = await get(policyPath);
+  assert.equal(policy.status, 200);
+  const html = await policy.text();
+  assert.ok(html.includes(lang === "en" ? "Privacy Policy" : "سياسة الخصوصية"));
+  assert.ok(html.includes("Google"));
+  assert.ok(html.includes("mailto:s.arabcode@gmail.com"));
   const res = await get("/" + lang + "/login");
-  assert.match(await res.text(), new RegExp('<html lang="' + lang + '"'));
+  const loginPage = await res.text();
+  assert.ok(loginPage.includes(link));
+  assert.match(loginPage, new RegExp('<html lang="' + lang + '"'));
   assert.match(res.headers.get("set-cookie")!, new RegExp("arab-lang=" + lang));
 }
-console.log("PASS locales");
+console.log("PASS locales and public privacy links");
 assert.equal(
   (await post("register", credentials, "", "https://example.invalid")).status,
   403,

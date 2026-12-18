@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import Home from "../Home";
-import { currentUser } from "../../lib/auth/session";
+import { cookies } from "next/headers";
+import { currentUser, sessionName } from "../../lib/auth/session";
 import { Suspense } from "react";
 import LoadingMark from "../LoadingMark";
 export default async function Page({
@@ -10,6 +11,8 @@ export default async function Page({
   params: Promise<{ lang: string }>;
 }) {
   const { lang } = await params;
+  // Keep the public page and privacy link visible without hydration.
+  if (!(await cookies()).has(sessionName)) return <Content />;
   return (
     <Suspense fallback={<LoadingMark en={lang === "en"} pending />}>
       <Content />

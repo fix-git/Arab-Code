@@ -1,0 +1,54 @@
+.top {
+  border-bottom: 1px solid var(--border);
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 68px;
+  gap: 12px;
+}
+.row > a:last-child {
+  font-size: .96rem;
+  font-weight: 550;
+  padding: 8px;
+}
+.article {
+  width: min(89%, 750px);
+  margin: clamp(36px, 7vw, 84px) auto;
+  overflow-wrap: anywhere;
+}
+.article h1 {
+  font-size: clamp(2.15rem, 5vw, 3.35rem);
+  margin-bottom: 12px;
+}
+.article time {
+  display: block;
+  color: var(--sub);
+  font-size: .94rem;
+  margin-bottom: 22px;
+}
+.article p {
+  line-height: 1.94;
+  font-size: 1.06rem;
+}
+.article p + p { margin-top: 12px; }
+.article section {
+  border-top: 1px solid var(--border);
+  padding-top: 28px;
+  margin-top: 30px;
+}
+.article h2 {
+  font-size: clamp(1.3rem, 3vw, 1.52rem);
+  line-height: 1.45;
+  letter-spacing: normal;
+  margin-bottom: 10px;
+}
+.article a, .row > a:last-child {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--accent);
+}
+.article a:hover, .row > a:last-child:hover {
+  text-decoration-thickness: 2px;
+}

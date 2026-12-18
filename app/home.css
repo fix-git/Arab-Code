@@ -294,6 +294,15 @@ footer .wrap {
   gap: 15px;
   flex-wrap: wrap;
 }
+footer .policyLink {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding-block: 8px;
+  font-weight: 500;
+}
+footer .policyLink:hover {
+  text-decoration-color: var(--accent);
+}
 footer span {
   color: var(--sub);
   font-size: 0.94rem;

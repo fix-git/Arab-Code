@@ -14,9 +14,7 @@ type Notice =
   | "oauth"
   | "limit"
   | "unavailable"
-  | "service"
-  | "terms"
-  | "privacy";
+  | "service";
 
 function PasswordField({
   id,
@@ -115,14 +113,6 @@ export default function LoginForm({
     service: t(
       "الخدمة غير متاحة مؤقتًا. حاول لاحقًا.",
       "Service temporarily unavailable. Try again later.",
-    ),
-    terms: t(
-      "شروط الاستخدام غير منشورة بعد.",
-      "The terms have not been published yet.",
-    ),
-    privacy: t(
-      "سياسة الخصوصية غير منشورة بعد.",
-      "The privacy policy has not been published yet.",
     ),
   };
   async function send(action: string, body: Record<string, string>) {
@@ -315,15 +305,9 @@ export default function LoginForm({
       </main>
       <footer className={styles.footer}>
         <p>
-          {t("بالمتابعة، توافق على ", "By continuing, you agree to our ")}
-          <button className={styles.link} onClick={() => setNotice("terms")}>
-            {t("شروط الاستخدام", "Terms")}
-          </button>
-          {t(" و", " and ")}
-          <button className={styles.link} onClick={() => setNotice("privacy")}>
-            {t("سياسة الخصوصية", "Privacy policy")}
-          </button>
-          .
+          <a className={styles.link} href={`/${lang}/privacy`}>
+            {t("سياسة الخصوصية", "Privacy Policy")}
+          </a>
         </p>
         <p dir="ltr">© 2026 Bmg, Inc.</p>
       </footer>
