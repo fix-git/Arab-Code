@@ -121,3 +121,11 @@ export function PreferenceButtons({
     </>
   );
 }
+
+export function forgetChats() {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith("arab-chat:")) sessionStorage.removeItem(key);
+    }
+  } catch {}
+}

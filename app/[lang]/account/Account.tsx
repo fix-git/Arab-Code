@@ -1,7 +1,7 @@
 "use client";
 import LoadingMark from "../../LoadingMark";
 import { useState } from "react";
-import { Mark, usePreferences } from "../../Preferences";
+import { Mark, usePreferences, forgetChats } from "../../Preferences";
 import styles from "../../login/login.module.css";
 type Props = {
   name: string;
@@ -21,6 +21,7 @@ export default function Account({ name, email, provider, verified }: Props) {
         body: "{}",
       });
       if (!res.ok) throw new Error();
+      forgetChats();
       window.location.replace("/" + lang);
     } catch {
       setStatus("failed");

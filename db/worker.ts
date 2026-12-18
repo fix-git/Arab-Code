@@ -52,7 +52,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
   if (a.type === "list") {
     const { item, person } = a;
     const results = (await db.batch([
-      uid ? setup : db.prepare("SELECT 1"),
+      uid && alias ? setup : db.prepare("SELECT 1"),
       sql("SELECT handle,bio,seen FROM creators WHERE uid=?", uid),
       sql(
         `WITH pool AS (
@@ -128,7 +128,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
     };
   }
   if (!uid) throw new Error("Session required");
-  await setup.run();
+  if (a.type !== "mark" || alias) await setup.run();
   switch (a.type) {
     case "profile":
       return sql(
@@ -191,25 +191,33 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
           a.handle,
         ).run();
       return ok;
-    case "mark":
-      if (a.on)
-        await sql(
-          "INSERT OR IGNORE INTO interactions SELECT ?,?,id,?,?,? FROM works WHERE id=? AND live=1",
+    case "mark": {
+      if (a.on) {
+        const created = await sql(
+          "INSERT OR IGNORE INTO interactions SELECT ?,?,id,?,?,? FROM works WHERE id=? AND live=1 RETURNING id,stamp",
           a.key,
           uid,
           a.kind,
           a.message,
           now,
           a.item,
-        ).run();
-      else
-        await sql(
-          "DELETE FROM interactions WHERE uid=? AND target=? AND kind=?",
+        ).first();
+        if (created) return created;
+        return sql(
+          "SELECT i.id,i.stamp FROM interactions i JOIN works w ON w.id=i.target WHERE i.id=? AND i.uid=? AND i.target=? AND w.live=1",
+          a.key,
           uid,
           a.item,
-          a.kind,
-        ).run();
+        ).first();
+      }
+      await sql(
+        "DELETE FROM interactions WHERE uid=? AND target=? AND kind=?",
+        uid,
+        a.item,
+        a.kind,
+      ).run();
       return ok;
+    }
     case "removeComment":
       return sql(
         "DELETE FROM interactions WHERE id=? AND kind='comment' AND (uid=? OR target IN (SELECT id FROM works WHERE uid=?)) RETURNING id",
@@ -221,6 +229,13 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | { op: "view"; hash: string; item: string; person: string }
+  | {
+      op: "limitedMark";
+      bucket: string;
+      uid: string;
+      action: Extract<HubAction, { type: "mark" }>;
+    }
   | HubCommand
   | { op: "limit"; bucket: string; seconds: number }
   | { op: "lookup"; key: string }
@@ -240,10 +255,44 @@ export type Command =
 const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const response = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
-async function run(db: Bindings["DB"], cmd: Command) {
+async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "view": {
+      // Validate the session on every read. Only an authenticated user can load private rows.
+      const user = await sql(
+        `SELECT users.id,provider,profile_box,email_verified,creators.handle
+       FROM sessions JOIN users ON users.id=sessions.user_id LEFT JOIN creators ON creators.uid=users.id
+       WHERE token_hash=? AND expires_at>unixepoch()`,
+        cmd.hash,
+      ).first();
+      if (!user) return null;
+      const data = user.handle
+        ? await hub(db, {
+            op: "hub",
+            uid: String(user.id),
+            alias: "",
+            action: { type: "list", item: cmd.item, person: cmd.person },
+          })
+        : null;
+      return { user, data };
+    }
+    case "limitedMark": {
+      const row = (await run(db, {
+        op: "limit",
+        bucket: cmd.bucket,
+        seconds: 900,
+      })) as { hits: number };
+      if (!row?.hits || row.hits > (cmd.action.kind === "comment" ? 45 : 420))
+        return { limited: true };
+      return hub(db, {
+        op: "hub",
+        uid: cmd.uid,
+        alias: "",
+        action: cmd.action,
+      });
+    }
     case "hub":
       return hub(db, cmd);
     case "limit": {

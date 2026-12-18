@@ -1,5 +1,6 @@
 import "server-only";
 import { index, open, seal } from "./auth/crypto";
+import { sessionDigest, decodeUser, type Row } from "./auth/session";
 import { store } from "./auth/store";
 import { kinds, maxBytes, type Snapshot, type FileItem } from "./hub";
 import type { Command } from "../db/worker";
@@ -15,14 +16,33 @@ function execute<R>(uid: string, action: Action) {
     action,
   });
 }
-export async function snapshot(uid: string, item: string, person: string) {
-  const data = await execute<Snapshot>(uid, { type: "list", item, person });
+export async function readPortal(
+  item: string,
+  person: string,
+  allowGuest: boolean,
+) {
+  const hash = await sessionDigest();
+  const view = hash
+    ? await store<{ user: Row; data: Snapshot | null } | null>({
+        op: "view",
+        hash,
+        item,
+        person,
+      })
+    : null;
+  const user = decodeUser(view?.user ?? null);
+  if (!user && !allowGuest) return null;
+  const uid = user?.id || "";
+  const data =
+    view?.data ??
+    (await execute<Snapshot>(uid, { type: "list", item, person }));
+
   if (!data.me) throw Error("Missing profile");
   if (data.source?.startsWith("v1:"))
     data.source = JSON.stringify(
       open<FileItem[]>("files:" + uid + ":" + item, data.source.slice(3)),
     );
-  return data;
+  return { data, user };
 }
 function str(raw: unknown, max: number) {
   if (typeof raw !== "string" || raw.length > max || raw.includes("\0"))
@@ -134,16 +154,24 @@ export function mutate(uid: string, input: Record<string, unknown>) {
     if (kind === "like" || kind === "save" || kind === "comment") {
       const message = kind === "comment" ? str(input.message, 800) : "";
       if (kind === "comment" && (!message || !on)) throw new RangeError();
-      return execute(uid, {
-        type,
-        kind,
-        on,
-        message,
-        item,
-        key:
-          kind === "comment"
-            ? randomUUID()
-            : index("event", uid + ":" + kind + ":" + item),
+      return store<{ limited?: boolean; id?: string; stamp?: number } | null>({
+        op: "limitedMark",
+        uid,
+        bucket: index(
+          "limit",
+          (kind === "comment" ? "publish" : "workspace") + ":user:" + uid,
+        ),
+        action: {
+          type,
+          kind,
+          on,
+          message,
+          item,
+          key:
+            kind === "comment"
+              ? randomUUID()
+              : index("event", uid + ":" + kind + ":" + item),
+        },
       });
     }
   }

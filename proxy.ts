@@ -65,7 +65,7 @@ export const config = {
     "/login",
     "/login.html",
     "/account",
-    "/:area(home|explore|community|workspace|saved|marketplace|tools|ai|learn|notifications|settings|pricing|studio|create|u|work)/:path*",
+    "/:area(home|explore|community|workspace|saved|marketplace|ai|notifications|settings|pricing|studio|create|u|work)/:path*",
     "/ar/:path*",
     "/en/:path*",
   ],

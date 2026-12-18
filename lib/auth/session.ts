@@ -61,16 +61,23 @@ export async function logout(req: NextRequest) {
   response.cookies.set(sessionName, "", { ...flags, maxAge: 0 });
   return response;
 }
-type Row = {
+export type Row = {
   id: string;
   provider: "google" | "github" | "email";
   profile_box: string;
   email_verified: number;
 };
-export async function currentUser() {
+export async function sessionDigest() {
   const token = (await cookies()).get(sessionName)?.value;
   if (!token || !/^[-_a-zA-Z0-9]{43}$/.test(token)) return null;
-  const row = await store<Row | null>({ op: "session", hash: digest(token) });
+  return digest(token);
+}
+export async function currentUser() {
+  const hash = await sessionDigest();
+  if (!hash) return null;
+  return decodeUser(await store<Row | null>({ op: "session", hash }));
+}
+export function decodeUser(row: Row | null) {
   if (!row) return null;
   const profile = open<{ email: string; name: string }>(
     "profile",

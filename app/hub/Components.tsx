@@ -90,7 +90,7 @@ export function MarkButton({
 }) {
   const { t } = useText();
   const selected = !!(like ? w.liked : w.saved);
-  const [working, set] = useState(false);
+
   const label = like
     ? selected
       ? t("إلغاء الإعجاب", "Unlike")
@@ -104,16 +104,13 @@ export function MarkButton({
       aria-label={label}
       title={label}
       aria-pressed={selected}
-      disabled={working}
       onClick={async () => {
-        set(true);
         await run({
           type: "mark",
           kind: like ? "like" : "save",
           on: !selected,
           item: w.id,
         });
-        set(false);
       }}
     >
       {like ? (

@@ -5,9 +5,7 @@ export const pages = [
   ["workspace", "مساحة العمل", "Workspace"],
   ["saved", "المحفوظات", "Saved"],
   ["marketplace", "المتجر", "Marketplace"],
-  ["tools", "أدوات المطورين", "Developer tools"],
   ["ai", "المساعد الذكي", "AI assistant"],
-  ["learn", "تعلّم", "Learn"],
   ["notifications", "الإشعارات", "Notifications"],
   ["u", "الملف الشخصي", "Profile"],
   ["settings", "الإعدادات", "Settings"],
@@ -19,4 +17,9 @@ export const pages = [
 export type Run = (
   payload: Record<string, unknown>,
   refresh?: boolean,
-) => Promise<{ id?: string; updated?: number; handle?: string } | null>;
+) => Promise<{
+  id?: string;
+  updated?: number;
+  stamp?: number;
+  handle?: string;
+} | null>;

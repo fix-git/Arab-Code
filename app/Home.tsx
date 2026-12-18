@@ -78,7 +78,7 @@ export default function Home({
     },
     {
       photo: "/services/community.webp",
-      title: t("تعلّم مع المجتمع", "Learn together"),
+      title: t("مجتمع المطوّرين", "Developer community"),
       body: t(
         "اسأل عن جزء حيّرك في الكود، وناقش مع مطورين عرب طرقًا مختلفة لحل المشكلة نفسها.",
         "Ask about a tricky line of code and compare different solutions with other Arab developers.",
@@ -94,7 +94,7 @@ export default function Home({
     },
     {
       photo: "/services/tools.webp",
-      title: t("أدوات للمطوّرين", "Developer tools"),
+      title: t("المساعد الذكي", "AI assistant"),
       body: t(
         "عاين الصفحات وانسخ المقتطفات، واستعن بأدوات الذكاء الاصطناعي لفهم الكود وتطويره.",
         "Preview pages, copy snippets, and use AI tools to understand and improve your code.",
@@ -127,10 +127,10 @@ export default function Home({
       ),
     ],
     [
-      t("متى تتاح أدوات الذكاء الاصطناعي؟", "When can I use the AI tools?"),
+      t("أين أجد المساعد الذكي؟", "Where can I find the AI assistant?"),
       t(
-        "أدوات الذكاء الاصطناعي قيد التجهيز. سنعلن تفاصيل الإتاحة وحدود الاستخدام مع إطلاقها.",
-        "AI tools are in development. Access and usage limits will be announced at launch.",
+        "سجّل الدخول واختر المساعد الذكي من القائمة لبدء محادثة أو مراجعة كودك.",
+        "Sign in and open AI assistant in the menu to start a conversation or review your code.",
       ),
     ],
   ];
@@ -183,9 +183,7 @@ export default function Home({
               className="login"
               href={`/${lang}/${signedIn ? "home" : "login"}`}
             >
-              {signedIn
-                ? t("مساحتي", "My space")
-                : t("تسجيل الدخول", "Log in")}
+              {signedIn ? t("مساحتي", "My space") : t("تسجيل الدخول", "Log in")}
             </a>
             <a className="action start" href="#explore" onClick={tryDemo}>
               {t("ابدأ الآن", "Get started")}
@@ -287,8 +285,8 @@ export default function Home({
             </h3>
             <p>
               {t(
-                "للوصول إلى أدوات إضافية للمطوّرين. سنعلن المزايا والأسعار عند الإطلاق.",
-                "For access to additional developer tools. Features and pricing will be announced at launch.",
+                "سنعلن المزايا والأسعار عند الإطلاق.",
+                "Features and pricing will be announced at launch.",
               )}
             </p>
           </div>

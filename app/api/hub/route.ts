@@ -31,6 +31,12 @@ export async function POST(req: NextRequest) {
       return json({ error: "invalid" }, 400);
     const user = await currentUser();
     if (!user) return json({ error: "session" }, 401);
+    if (input.type === "mark") {
+      const result = await mutate(user.id, input);
+      if (result && typeof result === "object" && "limited" in result)
+        return json({ error: "limit" }, 429);
+      return result ? json(result) : json({ error: "missing" }, 404);
+    }
     const publish = input.live === true || input.kind === "comment";
     if (
       await throttle(

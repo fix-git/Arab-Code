@@ -80,6 +80,31 @@ assert.equal(
   await send("alex", { type: "profile", handle: "kira", bio: "" }),
   null,
 );
+const hash = randomUUID();
+const view = () => store<any>({ op: "view", hash, item, person: "" });
+assert.equal(await view(), null);
+await store({ op: "issue", hash, id: "kira", previous: "" });
+assert.equal((await view()).data.works[0].saved, 1);
+await store({ op: "revoke", hash });
+assert.equal(await view(), null);
+const bucket = randomUUID();
+const mark = () =>
+  store<any>({
+    op: "limitedMark",
+    uid: "kira",
+    bucket,
+    action: {
+      type: "mark",
+      item,
+      key: randomUUID(),
+      on: true,
+      kind: "comment",
+      message: "test",
+    },
+  });
+assert.ok((await mark()).id);
+for (let i = 1; i < 45; i++) await store({ op: "limit", bucket, seconds: 900 });
+assert.equal((await mark()).limited, true);
 await send("alex", { type: "delete", item });
 assert.equal((await list("kira", item)).comments.length, 0);
 assert.equal((await list("", item)).works.length, 6);

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { notFound, redirect } from "next/navigation";
-import { currentUser } from "../../../lib/auth/session";
-import { keyPattern, snapshot } from "../../../lib/portal";
+
+import { keyPattern, readPortal } from "../../../lib/portal";
 import { kinds } from "../../../lib/hub";
 import Portal from "../../hub/Portal";
 import { pages } from "../../hub/pages";
@@ -27,18 +27,13 @@ export default async function Page({ params }: Props) {
   )
     notFound();
   const en = lang === "en";
-  const user = await currentUser().catch(() => undefined);
-  if (user === null && !((slug === "u" || slug === "work") && id))
-    redirect("/" + lang + "/login");
-  const data =
-    user === undefined
-      ? null
-      : await snapshot(
-          user?.id || "",
-          slug === "work" || slug === "studio" ? id : "",
-          slug === "u" ? id.toLowerCase() : "",
-        ).catch(() => null);
-  if (!data)
+  const result = await readPortal(
+    slug === "work" || slug === "studio" ? id : "",
+    slug === "u" ? id.toLowerCase() : "",
+    !!id && (slug === "work" || slug === "u"),
+  ).catch(() => undefined);
+  if (result === null) redirect("/" + lang + "/login");
+  if (!result)
     return (
       <main style={{ maxWidth: 550, margin: "18vh auto", padding: 24 }}>
         <h1>Arab code</h1>
@@ -53,6 +48,7 @@ export default async function Page({ params }: Props) {
         · <a href={"/" + lang + "/account"}>{en ? "Account" : "حسابي"}</a>
       </main>
     );
+  const { data, user } = result;
   if (slug === "work" && !data.works.some((x) => x.id === id)) notFound();
   if (
     slug === "studio" &&
@@ -68,8 +64,25 @@ export default async function Page({ params }: Props) {
     !data.people.some((p) => p.handle === id.toLowerCase())
   )
     notFound();
+  const demos = ["dunes", "orbit", "timer", "palette"];
   const sources = ["Dunes.tsx", "Orbit.html", "Timer.tsx", "Palette.tsx"].map(
-    (f) => readFileSync(join(process.cwd(), "app", "examples", f), "utf8"),
+    (file, i) => {
+      const needs =
+        slug === "work"
+          ? id === demos[i]
+          : i === 1 &&
+            [
+              "home",
+              "explore",
+              "community",
+              "marketplace",
+              "saved",
+              "u",
+            ].includes(slug);
+      return needs
+        ? readFileSync(join(process.cwd(), "app", "examples", file), "utf8")
+        : "";
+    },
   );
   return (
     <Portal

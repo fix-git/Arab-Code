@@ -30,6 +30,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Uiverse • Galahhad • https://github.com/uiverse-io/galaxy/blob/adbd2adde0a299a3956ea288fb444ec01891ca41/Checkboxes/Galahhad_mighty-warthog-42.html
+Uiverse • ashish-yadv • https://github.com/uiverse-io/galaxy/blob/adbd2adde0a299a3956ea288fb444ec01891ca41/loaders/ashish-yadv_hungry-otter-20.html
 MIT License
 
 Copyright (c) 2023 Uiverse.io

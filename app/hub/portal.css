@@ -1238,3 +1238,9 @@
     contain: layout paint;
   }
 }
+.ac-failed {
+  padding: 12px;
+  overflow-wrap: anywhere;
+  border-radius: 12px;
+  background: var(--tint);
+}

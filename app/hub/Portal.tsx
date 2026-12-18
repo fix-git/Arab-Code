@@ -9,9 +9,7 @@ import {
   FolderCode,
   Bookmark,
   Store,
-  Braces,
-  Sparkles,
-  GraduationCap,
+  BotMessageSquare,
   Bell,
   UserRound,
   Settings,
@@ -36,7 +34,8 @@ import { pages, type Run } from "./pages";
 import { Art, Grid, Empty, titleOf, MarkButton } from "./Components";
 import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
-import { Tools, Assistant, Learn, Plans, SettingsPage } from "./Services";
+import { Plans, SettingsPage } from "./Services";
+import { useReactions } from "./useReactions";
 import "./portal.css";
 const icons = [
   House,
@@ -45,9 +44,7 @@ const icons = [
   FolderCode,
   Bookmark,
   Store,
-  Braces,
-  Sparkles,
-  GraduationCap,
+  BotMessageSquare,
   Bell,
   UserRound,
   Settings,
@@ -64,7 +61,7 @@ type Props = {
 export default function Portal({
   slug,
   id,
-  data,
+  data: base,
   sources,
   name,
   account,
@@ -84,7 +81,7 @@ export default function Portal({
   }, []);
   const drawer = useRef<HTMLDialogElement>(null),
     finder = useRef<HTMLDialogElement>(null);
-  const { me, works, people, events } = data;
+  const { me, people, events } = base;
   const member = !!me.handle;
   const path = (p: string) => "/" + lang + "/" + p;
   const title = pages.find(([s]) => slug === s)![en ? 2 : 1];
@@ -106,7 +103,7 @@ export default function Portal({
     const id = setTimeout(() => notify(""), 4200);
     return () => clearTimeout(id);
   }, [message]);
-  const run: Run = async (payload, refresh = true) => {
+  const send: Run = async (payload, refresh = true) => {
     if (!member) {
       router.push(path("login"));
       return null;
@@ -114,6 +111,7 @@ export default function Portal({
     try {
       const res = await fetch("/api/hub", {
         method: "POST",
+        keepalive: payload.type === "mark",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -155,6 +153,8 @@ export default function Portal({
       return null;
     }
   };
+  const { data, run } = useReactions(base, send);
+  const { works } = data;
   const unseen = events.filter((e) => e.stamp > me.seen).length;
   const avatar = (
     <span className="ac-avatar">
@@ -196,7 +196,7 @@ export default function Portal({
       >
         <Icon />
         <span>{en ? eng : ar}</span>
-        {i === 9 && !!unseen && <b>{unseen}</b>}
+        {p === "notifications" && !!unseen && <b>{unseen}</b>}
       </Link>
     );
   }
@@ -226,9 +226,9 @@ export default function Portal({
       <div className="ac-links">
         {[0, 1, 2, 3, 4].map(navLink)}
         <hr />
-        {[5, 6, 7, 8].map(navLink)}
+        {[5, 6].map(navLink)}
         <hr />
-        {[9, 10, 11, 12].map(navLink)}
+        {[7, 8, 9, 10].map(navLink)}
       </div>
       <div className="ac-sidefoot">
         {tools}
@@ -582,12 +582,6 @@ export default function Portal({
         return <Studio {...{ id, run, data }} />;
       case "work":
         return <Detail {...{ id, data, sources, run }} />;
-      case "tools":
-        return <Tools />;
-      case "ai":
-        return <Assistant />;
-      case "learn":
-        return <Learn />;
       case "pricing":
         return <Plans />;
       case "settings":
