@@ -19,7 +19,6 @@
     .talk-controls,
     .talk-actions,
     .talk-author,
-    .talk-phase,
     .talk-list > div,
     .talk-ideas
   ) {
@@ -45,7 +44,6 @@
 .talk small,
 .talk-hint,
 .talk-actions,
-.talk-phase,
 .talk-list p {
   color: var(--sub);
 }
@@ -430,42 +428,6 @@
 .talk-author {
   margin-bottom: 13px;
 }
-.talk-phase {
-  font-size: 14px;
-  margin-bottom: 12px;
-}
-.talk-phase svg {
-  width: 16px;
-}
-.talk-dots {
-  display: inline-flex;
-  gap: 4px;
-  padding-inline: 3px;
-}
-.talk-dots i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: talk-dots 0.6s ease infinite;
-}
-.talk-dots i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.talk-dots i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes talk-dots {
-  50% {
-    opacity: 0.1;
-    transform: translateY(-0.3em);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .talk-dots i {
-    animation: none;
-  }
-}
 .talk-error {
   color: var(--ink);
   background: var(--tinted);
@@ -640,4 +602,227 @@
 .talk-logo:has(img:not([src="/logo_Gml_Ai.svg"])) {
   background: #fafaff;
   border-color: #e7e7f4;
+}
+
+.talk-author small {
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--border);
+  line-height: 1.2;
+}
+.agent-trace {
+  color: var(--sub);
+  font-size: 14px;
+  margin-block: 0 15px;
+}
+.talk .agent-title {
+  gap: 9px;
+  min-height: 36px;
+  font-weight: 550;
+  padding: 3px 8px;
+  margin-inline-start: -6px;
+}
+.agent-title > svg {
+  transition: transform 0.2s ease;
+  width: 15px;
+}
+.agent-title[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.agent-orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--accent);
+  border-radius: 50%;
+  background: var(--tinted);
+}
+.live .agent-orbit::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  background: conic-gradient(transparent 25%, var(--accent));
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 1.5px),
+    black 100%
+  );
+  animation: orbit-turn 1.8s linear infinite;
+}
+.agent-seconds {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 450;
+}
+.agent-path {
+  position: relative;
+  padding-inline-start: 30px;
+  margin-inline-start: 15px;
+  padding-block: 6px 5px;
+}
+.agent-path::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  bottom: 10px;
+  width: 1px;
+  background: linear-gradient(var(--border) 74%, transparent);
+}
+.agent-step {
+  position: relative;
+  line-height: 1.8;
+}
+.agent-step + .agent-step {
+  margin-top: 7px;
+}
+.agent-step > svg,
+.agent-pulse {
+  position: absolute;
+  inset-inline-start: -37px;
+  top: 5px;
+  width: 15px;
+  height: 15px;
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--paper);
+  color: var(--accent);
+}
+.agent-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  inset-inline-start: -33px;
+  top: 9px;
+}
+.agent-loading {
+  display: grid;
+  gap: 10px;
+  padding-block: 11px;
+  width: min(380px, 100%);
+}
+.agent-loading i {
+  display: block;
+  width: 94%;
+  height: 9px;
+  border-radius: 10px;
+}
+.agent-loading i:last-child {
+  width: 61%;
+  animation-delay: 0.15s;
+}
+.live .agent-caption,
+.agent-loading i {
+  --track: color-mix(in srgb, var(--ink) 8%, transparent);
+  --lit: color-mix(in srgb, var(--accent) 23%, var(--paper));
+  background-image: linear-gradient(
+    105deg,
+    var(--track) 35%,
+    var(--lit) 50%,
+    var(--track) 65%
+  );
+  background-size: 275% 100%;
+  animation: agent-shine 1.95s ease-in-out infinite;
+}
+.live .agent-caption {
+  --track: var(--sub);
+  --lit: var(--ink);
+  background-clip: text;
+  color: transparent;
+}
+.agent-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 6px 0 16px;
+}
+.agent-refs a {
+  max-width: 100%;
+  padding: 5px 11px;
+  background: var(--tint);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.agent-refs span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-refs a:hover {
+  text-decoration: underline;
+}
+.talk .agent-draft {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  margin: 6px 12px 12px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.talk .agent-draft svg {
+  color: var(--accent);
+}
+.talk .talk-pop {
+  max-height: min(52dvh, 370px);
+  overflow-y: auto;
+}
+.talk-controls .talk-pop {
+  max-height: min(40dvh, 290px);
+}
+@keyframes orbit-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes agent-shine {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live .agent-orbit::after,
+  .live .agent-caption,
+  .agent-loading i {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .live .agent-caption {
+    color: CanvasText;
+  }
+}
+@media (max-width: 520px) {
+  .talk .talk-ideas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 345px;
+    margin-inline: auto;
+  }
+  .talk .talk-ideas button {
+    width: 100%;
+    justify-content: center;
+    padding-inline: 5px;
+  }
+  .talk-author {
+    flex-wrap: wrap;
+  }
+  .talk-author small {
+    font-size: 12px;
+  }
+  .talk-head b {
+    font-size: 14px;
+  }
+  .talk-head .talk-picker > button {
+    gap: 6px;
+  }
+  .talk .talk-head .talk-pop {
+    min-width: min(263px, calc(100vw - 56px));
+  }
+  .talk-head .talk-pop button {
+    padding-inline: 7px;
+  }
 }

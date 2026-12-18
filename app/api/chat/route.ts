@@ -6,9 +6,18 @@ import {
   throttle,
   noStore,
 } from "../../../lib/auth/session";
-import { completion, models, type Line } from "../../../lib/models";
-import { readCompletion } from "../../../lib/nvidia";
-export const maxDuration = 120;
+import { models, type StreamEvent, type Line } from "../../../lib/models";
+import { readCompletion } from "../../../lib/stream";
+import {
+  agentTurn,
+  completion,
+  connection,
+  budget,
+  routes,
+  type Result,
+} from "../../../lib/agents";
+import { publicCatalog } from "../../../lib/catalog";
+export const maxDuration = 300;
 export const runtime = "nodejs";
 async function parse(req: NextRequest) {
   const reader = req.body?.getReader();
@@ -27,7 +36,9 @@ async function parse(req: NextRequest) {
     chunks.push(value);
   }
   const data = JSON.parse(Buffer.concat(chunks).toString());
-  const model = models.find((m) => m.id === data?.model);
+  const model = models.find(
+    (m) => m.id === data?.model || routes[m.id] === data?.model,
+  );
   if (
     !model ||
     !model.modes.includes(data.mode) ||
@@ -47,7 +58,7 @@ async function parse(req: NextRequest) {
       throw new RangeError();
     return { role, content: m.content };
   });
-  return completion(model, data.mode, lines);
+  return { model, mode: data.mode as string, lines };
 }
 export async function POST(req: NextRequest) {
   const site = process.env.VERCEL ? origin : req.nextUrl.origin;
@@ -64,13 +75,13 @@ export async function POST(req: NextRequest) {
   const signal = AbortSignal.any([
     req.signal,
     stop.signal,
-    AbortSignal.timeout(110000),
+    AbortSignal.timeout(budget(input.model.id)),
   ]);
   try {
     const user = await currentUser();
     if (!user) return json({ error: "session" }, 401);
-    const key = process.env.NVIDIA_API_KEY?.trim();
-    if (!key) return json({ error: "offline" }, 503);
+    const config = connection();
+    if (!config) return json({ error: "offline" }, 503);
     if (
       (
         await Promise.all([
@@ -80,40 +91,73 @@ export async function POST(req: NextRequest) {
       ).some(Boolean)
     )
       return json({ error: "busy" }, 429);
-    const upstream = await fetch(
-      "https://integrate.api.nvidia.com/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + key,
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-        },
-        body: JSON.stringify(input),
-        cache: "no-store",
-        redirect: "error",
-        signal,
-      },
-    );
-    if (!upstream.ok || !upstream.body) {
-      await upstream.body?.cancel();
-      return upstream.status === 429
-        ? json({ error: "busy" }, 429)
-        : json({ error: "upstream" }, 502);
-    }
     const encoder = new TextEncoder();
+    const { url, key } = config;
+    const { model, mode, lines } = input;
     return new Response(
       new ReadableStream({
-        async start(controller) {
-          const send = (ev: unknown) =>
-            controller.enqueue(encoder.encode(JSON.stringify(ev) + "\n"));
-          try {
-            for await (const ev of readCompletion(upstream.body!)) send(ev);
-          } catch {
-            if (!stop.signal.aborted) send({ phase: "error" });
-          } finally {
-            if (!stop.signal.aborted) controller.close();
+        start(controller) {
+          const send = (ev: StreamEvent) => {
+            if (!stop.signal.aborted)
+              controller.enqueue(encoder.encode(JSON.stringify(ev) + "\n"));
+          };
+          // Return headers immediately and keep the connection open during queueing.
+          send({ phase: "waiting" });
+          const ping = setInterval(() => send({ phase: "waiting" }), 15000);
+          async function run() {
+            let results: Result[] | undefined;
+            for (let round = 0; round < 2; round++) {
+              const upstream = await fetch(url, {
+                method: "POST",
+                headers: {
+                  Authorization: "Bearer " + key,
+                  "Content-Type": "application/json",
+                  Accept: "text/event-stream",
+                },
+                body: JSON.stringify(completion(model, mode, lines, results)),
+                signal,
+                cache: "no-store",
+                redirect: "error",
+              });
+              if (!upstream.ok || !upstream.body) {
+                await upstream.body?.cancel();
+                send({ phase: upstream.status === 429 ? "limited" : "error" });
+                return;
+              }
+              const events = agentTurn(
+                readCompletion(upstream.body),
+                round === 0,
+              );
+              let query: string | undefined;
+              try {
+                while (true) {
+                  const next = await events.next();
+                  if (next.done) {
+                    query = next.value;
+                    break;
+                  }
+                  send(next.value);
+                }
+              } finally {
+                await events.return(undefined);
+              }
+              if (!query) return;
+              signal.throwIfAborted();
+              send({ phase: "search" });
+              results = await publicCatalog(query);
+              signal.throwIfAborted();
+              send({
+                phase: "sources",
+                sources: results.map(({ title, path }) => ({ title, path })),
+              });
+            }
           }
+          void run()
+            .catch(() => send({ phase: signal.aborted ? "timeout" : "error" }))
+            .finally(() => {
+              clearInterval(ping);
+              if (!stop.signal.aborted) controller.close();
+            });
         },
         cancel() {
           stop.abort();

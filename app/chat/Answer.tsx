@@ -1,3 +1,4 @@
+import { Draft } from "./Draft";
 import { memo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 export function CopyText({ text, en }: { text: string; en: boolean }) {
@@ -41,8 +42,10 @@ function inline(value: string) {
 export const Answer = memo(function Answer({
   value,
   en,
+  complete,
 }: {
   value: string;
+  complete: boolean;
   en: boolean;
 }) {
   return (
@@ -67,6 +70,7 @@ export const Answer = memo(function Answer({
               <pre>
                 <code>{code}</code>
               </pre>
+              {complete && <Draft code={code} language={lang} />}
             </div>
           );
         }

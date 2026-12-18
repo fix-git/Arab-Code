@@ -19,7 +19,7 @@ import {
   Paperclip,
   RotateCcw,
   Brain,
-  Clock3,
+  Search,
   PanelLeftOpen,
   SquarePen,
 } from "lucide-react";
@@ -27,11 +27,13 @@ import { Mark, PreferenceButtons, usePreferences } from "../Preferences";
 import SpotlightCard from "../hub/SpotlightCard";
 import {
   models,
+  type Reference,
   type Model,
   type Line,
   type StreamEvent,
 } from "../../lib/models";
 import { Answer, CopyText } from "./Answer";
+import { Activity } from "./Activity";
 import "./chat.css";
 type Reply = {
   id: string;
@@ -42,6 +44,9 @@ type Reply = {
   phase:
     "waiting" | "thinking" | "answer" | "done" | "error" | "stopped" | "length";
   duration?: number;
+  summary?: string;
+  searching?: boolean;
+  sources?: Reference[];
   error?: number;
 };
 type Thread = { id: string; turns: Reply[] };
@@ -53,19 +58,9 @@ function Brand({ model }: { model: Model }) {
     </span>
   );
 }
-function Dots() {
-  return (
-    <span className="talk-dots" aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
-function seconds(ms: number, en: boolean) {
-  return en
-    ? Math.max(1, Math.round(ms / 1000)) + "s"
-    : Math.max(1, Math.round(ms / 1000)) + " ث";
+function modelKey(id: string) {
+  const key = id.split("/").pop() || "";
+  return models.find((m) => key.startsWith(m.id))?.id || "qwen";
 }
 function HistoryButton({
   label,
@@ -133,34 +128,41 @@ export default function Chat({ storageKey }: { storageKey: string }) {
     start = useRef(0),
     frame = useRef(0);
   const errorText = (status?: number) =>
-    status === 429
+    status === 504
       ? t(
-          "وصلنا لحدّ الطلبات. حاول بعد شوية.",
-          "Request limit reached. Try again later.",
+          "انتهت مهلة الوكيل. جرّب مرة تانية أو غيّر الوكيل.",
+          "The agent timed out. Retry or select another agent.",
         )
-      : status === 401
+      : status === 429
         ? t(
-            "انتهت الجلسة. سجّل الدخول مجددًا.",
-            "Your session expired. Sign in again.",
+            "وصلنا لحدّ الطلبات. حاول بعد شوية.",
+            "Request limit reached. Try again later.",
           )
-        : status === 400
+        : status === 401
           ? t(
-              "الرسالة طويلة. اختصرها وحاول تاني.",
-              "Shorten your message and retry.",
+              "انتهت الجلسة. سجّل الدخول مجددًا.",
+              "Your session expired. Sign in again.",
             )
-          : status === 503
+          : status === 400
             ? t(
-                "المساعد غير متاح حاليًا.",
-                "The assistant is unavailable right now.",
+                "الرسالة طويلة. اختصرها وحاول تاني.",
+                "Shorten your message and retry.",
               )
-            : t(
-                "تعذّر إكمال الرد. جرّب مرة تانية أو غيّر النموذج.",
-                "Could not finish the reply. Try again or switch models.",
-              );
+            : status === 503
+              ? t(
+                  "المساعد غير متاح حاليًا.",
+                  "The assistant is unavailable right now.",
+                )
+              : t(
+                  "تعذّر إكمال الرد. جرّب مرة تانية أو غيّر النموذج.",
+                  "Could not finish the reply. Try again or switch models.",
+                );
   const labels: Record<string, string> = {
     off: t("من غير تفكير", "Thinking off"),
     on: t("تفكير", "Thinking on"),
     low: t("تفكير خفيف", "Low effort"),
+    medium: t("تفكير متوسط", "Medium effort"),
+    xhigh: t("تفكير مكثّف", "Extra high effort"),
     high: t("تفكير عميق", "High effort"),
     max: t("أقصى تفكير", "Max effort"),
   };
@@ -171,16 +173,28 @@ export default function Chat({ storageKey }: { storageKey: string }) {
         save(
           stored.threads.map((thread: Thread) => ({
             ...thread,
-            turns: thread.turns.map((turn) =>
-              ["waiting", "thinking", "answer"].includes(turn.phase)
-                ? { ...turn, phase: "stopped" }
-                : turn,
-            ),
+            turns: thread.turns.map((turn) => ({
+              ...turn,
+              model: modelKey(turn.model),
+              phase: ["waiting", "thinking", "answer"].includes(turn.phase)
+                ? "stopped"
+                : turn.phase,
+            })),
           })),
         );
         activate(stored.active);
-        choose(models.find((m) => m.id === stored.model) || models[2]);
-        setModes(stored.modes || {});
+        choose(
+          models.find((m) => m.id === modelKey(stored.model || "")) ||
+            models[2],
+        );
+        setModes(
+          Object.fromEntries(
+            Object.entries(stored.modes || {}).map(([k, v]) => [
+              modelKey(k),
+              String(v),
+            ]),
+          ),
+        );
       }
     } catch {}
     ready(true);
@@ -326,6 +340,18 @@ export default function Chat({ storageKey }: { storageKey: string }) {
         buffer = parts.pop()!;
         for (const row of parts) {
           const event: StreamEvent = JSON.parse(row);
+          if (event.phase === "waiting") continue;
+          if (event.phase === "search") turn.searching = true;
+          if (event.phase === "sources") {
+            turn.searching = false;
+            turn.sources = event.sources;
+          }
+          if (event.phase === "summary") turn.summary = event.text;
+          if (event.phase === "limited" || event.phase === "timeout") {
+            turn.phase = "error";
+            turn.error = event.phase === "limited" ? 429 : 504;
+            final = true;
+          }
           if (event.phase === "thinking" && turn.phase === "waiting") {
             start.current = Date.now();
             tick(0);
@@ -333,11 +359,15 @@ export default function Chat({ storageKey }: { storageKey: string }) {
           }
           if (event.phase === "answer") {
             if (turn.phase === "thinking")
-              turn.duration = Date.now() - start.current;
+              turn.duration = Math.max(1, Date.now() - start.current);
             turn.phase = "answer";
             turn.answer += event.text || "";
           }
-          if (["error", "length", "done"].includes(event.phase)) {
+          if (
+            event.phase === "error" ||
+            event.phase === "length" ||
+            event.phase === "done"
+          ) {
             turn.phase = event.phase;
             final = true;
           }
@@ -361,6 +391,14 @@ export default function Chat({ storageKey }: { storageKey: string }) {
     }
   }
   const suggestions = [
+    [
+      Search,
+      t("ابحث في المنصة", "Search Arab code"),
+      t(
+        "ابحث في أعمال Arab code المنشورة عن مشاريع ويب وورّيني الأنسب للمبتدئين.",
+        "Search the public Arab code catalog for web projects suitable for beginners.",
+      ),
+    ],
     [
       CodeXml,
       t("اكتب كود", "Write code"),
@@ -483,7 +521,7 @@ export default function Chat({ storageKey }: { storageKey: string }) {
             </button>
             {menu === "models" && (
               <div className="talk-pop">
-                <small>{t("اختر النموذج", "Choose model")}</small>
+                <small>{t("وكلاء Arab code", "Arab code agents")}</small>
                 {models.map((m) => (
                   <button
                     key={m.id}
@@ -536,33 +574,20 @@ export default function Chat({ storageKey }: { storageKey: string }) {
                       <div className="talk-author">
                         <Brand model={m} />
                         <b dir="ltr">{m.name}</b>
+                        <small>{t("وكيل Arab code", "Arab code agent")}</small>
                       </div>
-                      {turn.phase === "waiting" && (
-                        <div role="status" className="talk-phase">
-                          <Dots />
-                          {clock < 15000
-                            ? t("جارٍ تحضير الرد", "Preparing response")
-                            : t(
-                                "النموذج اتأخّر. تقدر توقف الطلب وتجرّب نموذج تاني.",
-                                "Still waiting for the model. You can stop and retry with another model.",
-                              )}
-                        </div>
+                      <Activity
+                        {...turn}
+                        mode={labels[turn.mode]}
+                        clock={clock}
+                      />
+                      {!!turn.answer && (
+                        <Answer
+                          en={en}
+                          value={turn.answer}
+                          complete={turn.phase === "done"}
+                        />
                       )}
-                      {turn.phase === "thinking" && (
-                        <div role="status" className="talk-phase">
-                          <Brain />
-                          {t("بيفكّر", "Thinking")} · {seconds(clock, en)}
-                          <Dots />
-                        </div>
-                      )}
-                      {!!turn.duration && (
-                        <div className="talk-phase">
-                          <Clock3 />
-                          {t("مدة التفكير", "Thought for")}{" "}
-                          {seconds(turn.duration, en)}
-                        </div>
-                      )}
-                      {!!turn.answer && <Answer en={en} value={turn.answer} />}
                       {turn.phase === "error" && (
                         <p className="talk-error" role="alert">
                           {errorText(turn.error)}
@@ -795,8 +820,8 @@ export default function Chat({ storageKey }: { storageKey: string }) {
           )}
           <p className="talk-hint">
             {t(
-              "تُرسل رسائلك إلى NVIDIA. تجنّب مشاركة الأسرار.",
-              "Messages are sent to NVIDIA. Keep secrets out of chat.",
+              "راجع الكود قبل تشغيله وتجنّب مشاركة الأسرار.",
+              "Review code before running it. Keep secrets out of chat.",
             )}{" "}
             <Link href={"/" + lang + "/privacy"}>
               {t("الخصوصية", "Privacy")}

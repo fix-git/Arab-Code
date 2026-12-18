@@ -1,6 +1,6 @@
 export const models = [
   {
-    id: "z-ai/glm-5.3-flash",
+    id: "glm",
     name: "GLM 5.3 Flash",
     maker: "Z.ai",
     logo: "/logo_Gml_Ai.svg",
@@ -8,7 +8,7 @@ export const models = [
     initial: "low",
   },
   {
-    id: "poolside/laguna-xs-2.1",
+    id: "laguna",
     name: "Laguna XS 2.1",
     maker: "Poolside",
     logo: "/logo_Laguna_Ai.svg",
@@ -16,40 +16,38 @@ export const models = [
     initial: "on",
   },
   {
-    id: "qwen/qwen4-35b-a3b",
+    id: "qwen",
     name: "Qwen4 35B A3B",
     maker: "Qwen",
     logo: "/logo_Queen_Ai.svg",
     modes: ["off", "on"],
     initial: "on",
   },
+  {
+    id: "minimax",
+    name: "MiniMax M3.1 Flash",
+    maker: "MiniMax",
+    logo: "/logo_minimax_Ai.svg",
+    modes: ["low", "medium", "high", "xhigh", "max"],
+    initial: "medium",
+  },
 ];
 export type Model = (typeof models)[number];
 export type Line = { role: "user" | "assistant"; content: string };
+export type Reference = { title: string; path: string };
 export type StreamEvent = {
-  phase: "thinking" | "answer" | "done" | "length" | "error";
+  phase:
+    | "thinking"
+    | "answer"
+    | "done"
+    | "length"
+    | "error"
+    | "summary"
+    | "search"
+    | "sources"
+    | "waiting"
+    | "timeout"
+    | "limited";
   text?: string;
+  sources?: Reference[];
 };
-export function completion(model: Model, mode: string, messages: Line[]) {
-  const glm = model === models[0];
-  return {
-    model: model.id,
-    stream: true,
-    max_tokens: 8192,
-    temperature: model === models[1] ? 1 : 0.5,
-    ...(glm
-      ? {
-          reasoning_effort: mode,
-          chat_template_kwargs: { clear_thinking: true },
-        }
-      : { chat_template_kwargs: { enable_thinking: mode === "on" } }),
-    messages: [
-      {
-        role: "system",
-        content:
-          "You are Arab code, a programming assistant. Answer in the language of the user. Give concise, useful answers. Use fenced code blocks with language labels for code. Return only your final response in the answer, without hidden reasoning or internal notes.",
-      },
-      ...messages,
-    ],
-  };
-}

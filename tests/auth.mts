@@ -88,7 +88,7 @@ const chat = async (data: object, sessionCookie = "", origin = base) =>
     })
   ).status;
 const valid = {
-  model: "z-ai/glm-5.3-flash",
+  model: "glm",
   mode: "low",
   messages: [{ role: "user", content: "test" }],
 };
