@@ -1,5 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="Verified admin">
   <title>Verified admin</title>
-  <path d="M12 2.8 19 5.2v5.6c0 4.6-2.9 8-7 9.7-4.1-1.7-7-5.1-7-9.7V5.2Z" fill="#b45309"/>
-  <path d="m8.6 11.8 2.4 2.4 4.4-4.7" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="admin-g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6ad2d"/>
+      <stop offset="1" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <path d="M12 2.4 19.4 5v5.9c0 4.8-3 8.4-7.4 10.2-4.4-1.8-7.4-5.4-7.4-10.2V5Z" fill="url(#admin-g)"/>
+  <path d="m8.5 11.9 2.4 2.4 4.6-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
