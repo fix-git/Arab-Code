@@ -1,0 +1,76 @@
+.ac .ac-official-cover {
+  position: relative;
+  background: linear-gradient(128deg, #18151a 4%, #301d26 57%, #20171c 100%);
+  isolation: isolate;
+}
+.ac .ac-official-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ac-official-glow,
+.ac-official-plate,
+.ac-official-signal {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ac-official-glow {
+  animation: ac-official-glow 8s ease-in-out infinite alternate;
+}
+.ac-official-plate {
+  animation: ac-official-rise 6s ease-in-out infinite alternate;
+}
+.ac-official-packet {
+  animation: ac-official-current 8s linear infinite;
+}
+.ac-official-signal {
+  animation: ac-official-ping 3.7s ease-out infinite;
+}
+.ac .ac-official-cover-toggle {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: clamp(6px, 1.7vw, 14px);
+  inset-inline-end: clamp(6px, 1.7vw, 14px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffc8ac63;
+  border-radius: 50%;
+  color: #ffe6d8;
+  background: #20171ae8;
+}
+.ac .ac-official-cover-toggle:hover {
+  background: #513228;
+}
+.ac .ac-official-cover-toggle:focus-visible {
+  outline: 2px solid #ffe6d8;
+  outline-offset: 2px;
+}
+.ac-official-cover[data-paused] :is(.ac-official-glow, .ac-official-plate, .ac-official-signal, .ac-official-packet) {
+  animation-play-state: paused;
+}
+@keyframes ac-official-rise {
+  from { transform: translateY(6px); }
+  to { transform: translateY(-7px); }
+}
+@keyframes ac-official-current {
+  to { stroke-dashoffset: -216; }
+}
+@keyframes ac-official-glow {
+  from { opacity: .59; transform: translateX(-4%); }
+  to { opacity: 1; transform: translateX(4%); }
+}
+@keyframes ac-official-ping {
+  0% { opacity: .95; transform: scale(.35); }
+  70%, 100% { opacity: 0; transform: scale(1.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-official-cover :is(.ac-official-glow, .ac-official-plate, .ac-official-signal, .ac-official-packet) {
+    animation: none;
+  }
+  .ac .ac-official-cover-toggle {
+    display: none;
+  }
+}

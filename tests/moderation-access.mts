@@ -49,9 +49,30 @@ const [member] = await search.json();
 assert.deepEqual(member, { handle: "memberflow", displayName: "عضو تجريبي", avatar: null, verification: "pro" });
 const profile = await get("/en/u/memberflow");
 assert.match(await profile.text(), /"verification"[^a-z]+pro|verification\\?"[^a-z]+pro/);
+for (const query of ["arabcode", "Arab code", "عرب كود", "@arabcode"]) {
+  const officialRes = await get(endpoint + "?q=" + encodeURIComponent(query), moderator);
+  assert.equal(officialRes.status, 200);
+  assert.deepEqual((await officialRes.json()).people[0], {
+    handle: "arabcode", displayName: "Arab code", avatar: null, verification: "none", role: "official",
+  });
+}
+assert.equal((await patch({ handle: "arabcode", verification: "pro" })).status, 403);
+assert.equal((await patch({ handle: "arabcode", verification: "pro" }, moderator)).status, 403);
+assert.equal((await patch({ handle: "arabcode", role: "moderator" }, owner)).status, 403);
+assert.equal((await patch({ handle: "arabcode", verification: "pro" }, owner)).status, 200);
+const officialPage = await get("/en/u/arabcode");
+assert.equal(officialPage.status, 200);
+assert.match((await officialPage.text()).replaceAll('\\"', '"'), /"handle":"arabcode","displayName":"Arab code","verification":"pro"/);
+assert.equal((await send("/api/hub", { type: "follow", handle: "arabcode", on: true }, owner)).status, 200);
+const teamConnection = await (await get("/api/hub/follows?handle=ownerflow&kind=following", owner)).json();
+assert.equal(teamConnection.people.find((row: {handle: string}) => row.handle === "arabcode")?.verification, "pro");
+for (const verification of ["standard", "none"]) {
+  assert.equal((await patch({ handle: "arabcode", verification }, owner)).status, 200);
+  assert.equal((await (await get(endpoint + "?q=arabcode", owner)).json()).people[0].verification, verification);
+}
 assert.equal((await patch({ handle: "staffflow", role: "member" }, owner)).status, 200);
 assert.equal((await get(endpoint, moderator)).status, 403);
 const fresh = await oauth("google");
 assert.equal((await get(endpoint, owner)).status, 403);
 assert.equal((await get(endpoint, fresh)).status, 200);
-console.log("PASS private admin, exact-email provider isolation, fresh Google binding, moderator permissions and public badge");
+console.log("PASS private admin, exact-email provider isolation, fresh Google binding, moderator permissions public badge and owner-only virtual official profile");

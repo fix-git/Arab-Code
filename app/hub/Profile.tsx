@@ -1,5 +1,5 @@
 import { AccountName } from "./AccountName";
-import { Mark } from "../Preferences";
+import { OfficialCover } from "./OfficialCover";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,7 @@ export function Avatar({ person }: { person: Identity }) {
   if (person.handle === "arabcode")
     return (
       <span className="ac-avatar ac-team" aria-hidden="true">
-        <Mark />
+        <img src="/arab-code-email-mark.png" alt="" />
       </span>
     );
   const brand = agentBrand(person.handle);
@@ -49,7 +49,8 @@ export function Byline({ person }: { person: Identity }) {
     </>
   );
 }
-export function Cover({ url }: { url?: string | null }) {
+export function Cover({ url, handle }: { url?: string | null; handle?: string }) {
+  if (handle === "arabcode") return <OfficialCover />;
   return (
     <div className="ac-profile-cover">
       {url && <img src={url} alt="" referrerPolicy="no-referrer" />}

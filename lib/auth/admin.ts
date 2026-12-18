@@ -7,7 +7,7 @@ export type AdminRole = "owner" | "moderator";
 export type Verification = "none" | "standard" | "pro";
 export type AdminPerson = {
   handle: string; displayName: string; avatar: string | null;
-  verification: Verification; role: AdminRole | "member";
+  verification: Verification; role: AdminRole | "member" | "official";
 };
 export type AdminMutation = { role: "moderator" | "member" } | { verification: Verification };
 

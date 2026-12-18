@@ -76,6 +76,8 @@ const actorSql = `SELECT u.id,
     AND (${ownerSql("u", "s.token_hash")} OR (m.role='moderator' AND u.email_verified=1))`;
 const badgeSql = (uid: string) => `COALESCE((SELECT verification FROM moderation_access WHERE uid=${uid}),'none')`;
 
+const teamBadgeSql = "COALESCE((SELECT verification FROM official_team_settings WHERE singleton=1),'none')";
+
 async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
@@ -108,7 +110,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
        UNION SELECT id FROM works WHERE id=? OR uid IS NULL OR uid=(SELECT uid FROM creators WHERE handle=?)
      )
      SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,
-       COALESCE(c.handle,'arabcode') handle, ${badgeSql("c.uid")} verification, COALESCE(w.uid=?,0) mine,
+       COALESCE(c.handle,'arabcode') handle, CASE WHEN w.uid IS NULL THEN ${teamBadgeSql} ELSE ${badgeSql("c.uid")} END verification, COALESCE(w.uid=?,0) mine,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='like') likes,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='save') saves,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='comment') replies,
@@ -169,7 +171,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         uid,
       ),
       sql(
-        `SELECT count(*) followers, EXISTS(SELECT 1 FROM team_followers WHERE uid=?) following FROM team_followers`,
+        `SELECT count(*) followers, EXISTS(SELECT 1 FROM team_followers WHERE uid=?) following, ${teamBadgeSql} verification FROM team_followers`,
         uid,
       ),
     ])) as { results: Record<string, unknown>[] }[];
@@ -470,17 +472,22 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         const term = cmd.term ?? "";
         if (typeof term !== "string" || term.length > 80 || /\p{Cc}/u.test(term)) return null;
         const { results } = await sql(
-          `${cte}, people AS (
+          `${cte}, matches AS (
             SELECT c.handle, c.display_name displayName,
               p.url avatar, COALESCE(m.verification,'none') verification,
               CASE WHEN ${ownerSql("u")} THEN 'owner' ELSE COALESCE(m.role,'member') END role
             FROM actor CROSS JOIN creators c JOIN users u ON u.id=c.uid
             LEFT JOIN moderation_access m ON m.uid=c.uid
             LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
-            WHERE ?<>'' AND (instr(c.handle,?) OR instr(lower(c.display_name),?))
-            ORDER BY c.handle=? DESC,c.handle LIMIT 30
-          ) SELECT actor.role actor_role, people.* FROM actor LEFT JOIN people ON 1`,
-          cmd.ownerKey, cmd.hash, term, term, term, term,
+            WHERE ?<>'' AND c.handle<>'arabcode' AND (instr(c.handle,?) OR instr(lower(c.display_name),?))
+            UNION ALL
+            SELECT 'arabcode','Arab code',NULL,${teamBadgeSql},'official'
+            FROM actor WHERE ?<>'' AND (instr('arabcode',?) OR instr('arab code',?) OR instr('عرب كود',?))
+          ), people AS (
+            SELECT * FROM matches ORDER BY (role='official') DESC, handle=? DESC,handle LIMIT 30
+          ) SELECT actor.role actor_role, people.* FROM actor LEFT JOIN people ON 1
+            ORDER BY (people.role='official') DESC, people.handle=? DESC, people.handle`,
+          cmd.ownerKey, cmd.hash, term, term, term, term, term, term, term, term, term,
         ).run() as { results: Record<string, unknown>[] };
         if (!results.length) return null;
         return { role: results[0].actor_role, people: results.filter(row => row.handle !== null)
@@ -493,6 +500,18 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       const role = "role" in patch && (patch.role === "member" || patch.role === "moderator") ? patch.role : null;
       const badge = "verification" in patch && ["none","standard","pro"].includes(patch.verification) ? patch.verification : null;
       if ((role === null) === (badge === null)) return { error: "forbidden" };
+      if (cmd.handle === "arabcode") {
+        if (badge === null || role !== null) return { error: "forbidden" };
+        const official = await sql(
+          `${cte}
+          INSERT INTO official_team_settings(singleton,verification)
+          SELECT 1,? FROM actor WHERE role='owner'
+          ON CONFLICT(singleton) DO UPDATE SET verification=excluded.verification
+          RETURNING 1 ok`,
+          cmd.ownerKey, cmd.hash, badge,
+        ).first();
+        return official ? { ok: true } : { error: "forbidden" };
+      }
       // Write with live actor/target authorization in the same statement.
       const saved = await sql(
         `${cte}
@@ -604,7 +623,8 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           )
           ORDER BY people.handle LIMIT ?
         )
-        SELECT p.allowed, page.handle, page.name, page.avatar, ${badgeSql("page.uid")} verification,
+        SELECT p.allowed, page.handle, page.name, page.avatar,
+               CASE WHEN page.handle='arabcode' THEN ${teamBadgeSql} ELSE ${badgeSql("page.uid")} END verification,
                CASE WHEN p.viewer IS NULL THEN NULL
                     WHEN page.handle='arabcode' THEN EXISTS(SELECT 1 FROM team_followers WHERE uid=p.viewer)
                     ELSE EXISTS(SELECT 1 FROM follows WHERE uid=p.viewer AND target=page.uid)

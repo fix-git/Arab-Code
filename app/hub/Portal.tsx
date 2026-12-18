@@ -435,7 +435,7 @@ export default function Portal({
     return (
       <>
         <section className="ac-box ac-public">
-          <Cover url={agentBrand(handle)?.cover || other?.cover} />
+          <Cover handle={handle} url={agentBrand(handle)?.cover || other?.cover} />
           <div className="ac-public-body">
             <div className="ac-between">
               <Avatar person={other || { handle }} />

@@ -24,9 +24,10 @@ function AdminAccount({ person, actor, onChange }: { person: Person; actor: Admi
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const requestPending = useRef(false);
   const allowBadge = actor === "owner" || person.role === "member";
-  const allowRole = person.role !== "owner" && actor === "owner";
+  const official = person.role === "official";
+  const allowRole = !official && person.role !== "owner" && actor === "owner";
   const roleLabel = person.role === "owner" ? t("المالك", "Owner") :
-    person.role === "moderator" ? t("مشرف", "Moderator") : t("عضو", "Member");
+    person.role === "moderator" ? t("مشرف", "Moderator") : official ? t("الصفحة الرسمية", "Official page") : t("عضو", "Member");
 
   async function save(change: Change) {
     if (requestPending.current || ("role" in change ? !allowRole : !allowBadge)) return;
@@ -63,6 +64,7 @@ function AdminAccount({ person, actor, onChange }: { person: Person; actor: Admi
         </Link>
         <small className="ac-admin-pill">{roleLabel}</small>
       </div>
+      {official && <p className="ac-admin-note">{t("دي صفحة المنصة، مش حساب تسجيل دخول.", "This is the platform’s page, not a sign-in account.")}</p>}
       {!allowBadge && !allowRole && (
         <p className="ac-admin-note">{t("صلاحيات حسابك لا تسمح بتعديل هذا الحساب.", "You can't edit this account.")}</p>
       )}
