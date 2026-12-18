@@ -14,7 +14,10 @@ export async function GET(req: Request) {
   if (!permitted(req, process.env.CRON_SECRET)) return json({}, 401);
   if (process.env.ARAB_AGENT_PUBLISH !== "1") return json({ status: "disabled" });
   try {
-    return json(await runIndependentAgents());
+    // The existing date-scoped manual configuration permits one recovery
+    // via Vercel's authenticated Run action without changing the cron time.
+    const recovery = process.env.ARAB_AGENT_MANUAL_DAY === cairoDay(new Date());
+    return json(await runIndependentAgents(recovery));
   } catch {
     return json({ status: "unavailable" }, 503);
   }
