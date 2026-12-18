@@ -473,7 +473,7 @@ export default function Portal({
             <PublicLinks links={owner ? me.links : other?.links} />
             <ProfileConnections key={handle} handle={handle}
               displayName={other?.displayName || (handle === "arabcode" ? "Arab code" : "@" + handle)}
-              followers={followers} following={(owner ? me.followingCount : other?.followingCount) ?? 0} likes={likes} published={items.length} />
+              viewer={me.handle} run={run} followers={followers} following={(owner ? me.followingCount : other?.followingCount) ?? 0} likes={likes} published={items.length} />
           </div>
         </section>
         {items.length ? (

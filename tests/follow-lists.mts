@@ -68,7 +68,13 @@ try {
   const page = await list("ownertest", "following", a, { limit: "1" });
   assert.deepEqual(handles(page), ["alpha"]);
   assert.equal(typeof page.nextCursor, "string");
-  assert.deepEqual(Object.keys(page.people[0]).sort(), ["avatar", "handle", "name"]);
+  assert.equal(page.people[0].following, false);
+  const followed = await list("ownertest", "following", owner);
+  assert.ok(followed.people.every(p => p.following === true));
+  const publicPage = await list("ownertest");
+  assert.ok(publicPage.people.every(p => !("following" in p)));
+
+  assert.deepEqual(Object.keys(page.people[0]).sort(), ["avatar", "following", "handle", "name"]);
   assert.deepEqual(handles(await list("ownertest", "following", "", { limit: "2", cursor: page.nextCursor })), ["arabcode", "beta"]);
   assert.equal((await list("ownertest", "following", "", { limit: "2", cursor: page.nextCursor })).nextCursor, null);
   assert.deepEqual(handles(await list("ownertest", "following", "", { q: "@BETA" })), ["beta"]);

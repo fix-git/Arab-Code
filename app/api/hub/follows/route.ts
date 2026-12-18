@@ -3,7 +3,7 @@ import { json, sessionDigest } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
 
 const handlePattern = /^[a-z][a-z0-9_-]{2,23}$/;
-type Person = { handle: string; name: string; avatar: string | null };
+type Person = { handle: string; name: string; avatar: string | null; following?: boolean };
 type Page = { people: Person[]; nextAfter: string | null };
 type Failure = { error: "invalid" | "private_following" | "profile_not_found" };
 

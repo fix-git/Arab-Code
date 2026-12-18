@@ -501,7 +501,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           SELECT f.uid FROM profile p CROSS JOIN team_followers f
           WHERE p.team=1 AND p.kind='followers' AND p.allowed
         ), people AS (
-          SELECT c.handle, NULLIF(c.display_name,'') name, img.url avatar
+          SELECT c.handle, NULLIF(c.display_name,'') name, img.url avatar, c.uid
           FROM profile p JOIN followers f
           JOIN creators c ON c.uid=f.uid
           LEFT JOIN member_settings m ON m.uid=f.uid
@@ -509,13 +509,13 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           WHERE f.uid IS p.viewer OR p.uid IS p.viewer AND p.team=0
              OR COALESCE(m.following_visibility,'everyone')='everyone'
           UNION ALL
-          SELECT c.handle, NULLIF(c.display_name,'') name, img.url avatar
+          SELECT c.handle, NULLIF(c.display_name,'') name, img.url avatar, c.uid
           FROM profile p JOIN follows f ON f.uid=p.uid
           JOIN creators c ON c.uid=f.target
           LEFT JOIN profile_images img ON img.uid=c.uid AND img.slot='avatar'
           WHERE p.kind='following' AND p.allowed
           UNION ALL
-          SELECT 'arabcode', 'Arab code', NULL
+          SELECT 'arabcode', 'Arab code', NULL, NULL
           FROM profile p JOIN team_followers f ON p.uid=f.uid
           WHERE p.kind='following' AND p.allowed
         ), page AS (
@@ -526,14 +526,19 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           )
           ORDER BY people.handle LIMIT ?
         )
-        SELECT p.allowed, page.handle, page.name, page.avatar
+        SELECT p.allowed, page.handle, page.name, page.avatar,
+               CASE WHEN p.viewer IS NULL THEN NULL
+                    WHEN page.handle='arabcode' THEN EXISTS(SELECT 1 FROM team_followers WHERE uid=p.viewer)
+                    ELSE EXISTS(SELECT 1 FROM follows WHERE uid=p.viewer AND target=page.uid)
+               END viewer_follows
         FROM profile p LEFT JOIN page ON 1 ORDER BY page.handle`,
         hash, handle, kind, term, after, limit + 1,
-      ).run() as { results: Array<{ allowed: number; handle: string | null; name: string | null; avatar: string | null }> };
+      ).run() as { results: Array<{ allowed: number; handle: string | null; name: string | null; avatar: string | null; viewer_follows: number | null }> };
       if (!results.length) return { error: "profile_not_found" };
       if (!results[0].allowed) return { error: "private_following" };
       const people = results.filter(row => row.handle != null).slice(0, limit).map(row => ({
         handle: row.handle!, name: row.name ?? row.handle!, avatar: row.avatar,
+        ...(row.viewer_follows === null ? {} : { following: !!row.viewer_follows }),
       }));
       return { people, nextAfter: results.length > limit ? people.at(-1)?.handle ?? null : null };
     }

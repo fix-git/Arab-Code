@@ -108,3 +108,73 @@
   .ac-connections-x { display: none; }
   .ac-connections-back { display: block; }
 }
+
+/* The shared portal styles also target dialogs and inputs. Override those
+   explicitly here so mobile width and the single search surface stay intact. */
+.ac dialog.ac-connections {
+  max-width: none;
+  max-height: calc(var(--connections-height, 100dvh) - 28px);
+  padding: 0;
+}
+.ac-connections-body {
+  height: min(650px, calc(var(--connections-height, 100dvh) - 30px));
+  background: var(--panel);
+}
+.ac-connections-body > header {
+  background: var(--panel);
+  padding-inline: 12px;
+}
+.ac-connections-body > header .ac-icon { min-width: 44px; min-height: 44px; background: transparent; border: 0; }
+.ac-connections-body > header::after { width: 44px; }
+.ac-connections-tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.ac-connections-tabs button bdi { font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.ac-connections-tabs button[aria-pressed=true] { border-block-end-color: var(--accent); }
+.ac-connections-tabs button[aria-pressed=true] bdi { color: var(--ink); }
+.ac-connections-search {
+  margin: 10px 14px 6px;
+  background: color-mix(in srgb, var(--panel) 93%, var(--ink));
+  border: 1px solid transparent;
+}
+.ac .ac-connections-search input[type=search] {
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 4px 0;
+  outline: none;
+  min-width: 0;
+}
+.ac-connections-results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  min-block-size: 69px;
+}
+.ac-connections-results li + li { border-block-start-color: color-mix(in srgb, var(--border) 60%, transparent); }
+.ac-connections-results .ac-person { border-bottom: 0; padding: 8px 0; gap: 10px; }
+.ac-connections-results .ac-avatar { width: 46px; height: 46px; flex: 0 0 46px; }
+.ac-connections-results .ac-byline bdi { justify-self: start; }
+.ac .ac-connections-results .ac-connection-action {
+  font-size: 13px;
+  min-block-size: 38px;
+  padding-inline: 10px;
+  border-radius: 9px;
+  justify-content: center;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .ac dialog.ac-connections {
+    position: fixed;
+    inset: var(--connections-top, 0px) 0 auto;
+    width: 100%;
+    max-width: none;
+    height: var(--connections-height, 100dvh);
+    max-height: var(--connections-height, 100dvh);
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .ac-connections-body { height: 100%; }
+}

@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useText } from "./Components";
 import { Byline } from "./Profile";
+import type { Run } from "./pages";
 import "./profile-connections.css";
 
 type Kind = "followers" | "following";
-type Person = { handle: string; name: string; avatar?: string | null };
+type Person = { handle: string; name: string; avatar?: string | null; following?: boolean };
+type ListProps = { handle: string; kind: Kind; viewer: string; run: Run };
 type Page = { people: Person[]; nextCursor: string | null };
 
-function ConnectionsList({ handle, kind, session }: { handle: string; kind: Kind; session: number }) {
+function ConnectionsList({ handle, kind, viewer, run }: ListProps) {
   const { t, path } = useText();
   const [query, setQuery] = useState("");
   const term = query.trim().replace(/^@/, "");
@@ -23,12 +25,12 @@ function ConnectionsList({ handle, kind, session }: { handle: string; kind: Kind
         aria-label={t("ابحث بالاسم أو اسم المستخدم", "Search by name or username")}
         placeholder={t("الاسم أو اسم المستخدم", "Name or username")} />
     </label>
-    <ConnectionResults key={JSON.stringify([session, term])} handle={handle} kind={kind} term={term} t={t} path={path} />
+    <ConnectionResults key={term} {...{ handle, kind, viewer, run, term, t, path }} />
   </>;
 }
 
-function ConnectionResults({ handle, kind, term, t, path }: {
-  handle: string; kind: Kind; term: string;
+function ConnectionResults({ handle, kind, viewer, run, term, t, path }: ListProps & {
+  term: string;
   t: (ar: string, en: string) => string; path: (url: string) => string;
 }) {
   const [rows, setRows] = useState<Person[]>([]);
@@ -36,6 +38,8 @@ function ConnectionResults({ handle, kind, term, t, path }: {
   const [status, setStatus] = useState<"loading" | "ready" | "private" | "error">("loading");
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [changing, setChanging] = useState<string | null>(null);
+  const [actionError, setActionError] = useState(false);
   const request = useRef<AbortController | null>(null);
 
   async function read(next: string | null, controller: AbortController) {
@@ -90,6 +94,20 @@ function ConnectionResults({ handle, kind, term, t, path }: {
     void read(cursor, controller);
   }
 
+  async function toggle(person: Person) {
+    if (changing || person.following === undefined) return;
+    setChanging(person.handle);
+    setActionError(false);
+    const on = !person.following;
+    const saved = await run({ type: "follow", handle: person.handle, on });
+    if (saved) {
+      setRows(current => viewer === handle && kind === "following" && !on
+        ? current.filter(row => row.handle !== person.handle)
+        : current.map(row => row.handle === person.handle ? { ...row, following: on } : row));
+    } else setActionError(true);
+    setChanging(null);
+  }
+
   return <div className="ac-connections-results" aria-busy={busy || status === "loading"}>
     {status === "loading" && <p role="status">{t("جارٍ التحميل…", "Loading…")}</p>}
     {status === "private" && <p role="status"><LockKeyhole size={19} aria-hidden />{t("صاحب الحساب مخلي قائمة اللي بيتابعهم خاصة.", "This account’s following list is private.")}</p>}
@@ -99,7 +117,17 @@ function ConnectionResults({ handle, kind, term, t, path }: {
       }}>
         <Byline person={{ handle: person.handle, displayName: person.name, avatar: person.avatar }} />
       </Link>
+      {viewer && viewer !== person.handle && person.following !== undefined &&
+        <button type="button" className={person.following ? "ac-soft ac-connection-action" : "ac-btn ac-connection-action"}
+          disabled={changing !== null} aria-label={person.following
+            ? t("إلغاء متابعة " + person.name, "Unfollow " + person.name)
+            : t("متابعة " + person.name, "Follow " + person.name)}
+          onClick={() => void toggle(person)}>
+          {person.following ? t("إلغاء المتابعة", "Unfollow")
+            : kind === "followers" && viewer === handle ? t("رد المتابعة", "Follow back") : t("متابعة", "Follow")}
+        </button>}
     </li>)}</ul>}
+    {actionError && <p role="alert">{t("المتابعة ما اتغيّرتش. جرّب تاني.", "Couldn’t update the follow. Try again.")}</p>}
     {status === "ready" && !rows.length && <p role="status">{term ? t("مفيش نتائج للبحث ده.", "No matching accounts.") : kind === "followers" ? t("مفيش متابعين لسه.", "No followers yet.") : t("القائمة فاضية.", "This list is empty.")}</p>}
     {status === "error" && <p role="status">{t("تعذّر تحميل القائمة.", "Couldn’t load the list.")}</p>}
     {cursor ? <button className="ac-soft ac-connections-more" type="button" disabled={busy} onClick={more}>
@@ -111,8 +139,8 @@ function ConnectionResults({ handle, kind, term, t, path }: {
   </div>;
 }
 
-export default function ProfileConnections({ handle, displayName, followers, following, likes, published }: {
-  handle: string; displayName: string; followers: number; following: number; likes: number; published: number;
+export default function ProfileConnections({ handle, displayName, viewer, run, followers, following, likes, published }: {
+  handle: string; displayName: string; viewer: string; run: Run; followers: number; following: number; likes: number; published: number;
 }) {
   const { t, en } = useText();
   const label = useId();
@@ -128,6 +156,21 @@ export default function ProfileConnections({ handle, displayName, followers, fol
       close.current?.focus();
     }
   }
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport || !view) return;
+    const resize = () => {
+      dialog.current?.style.setProperty("--connections-height", viewport.height + "px");
+      dialog.current?.style.setProperty("--connections-top", viewport.offsetTop + "px");
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, [view]);
   const Back = en ? ChevronLeft : ChevronRight;
   return <>
     <div className="ac-stats ac-connections-stats">
@@ -147,10 +190,10 @@ export default function ProfileConnections({ handle, displayName, followers, fol
         </header>
         {view && <>
           <div className="ac-connections-tabs" aria-label={t("قوائم المتابعة", "Connection lists")} role="group">
-            {tabs.map(([kind, title]) => <button key={kind} type="button" aria-pressed={view.kind === kind}
-              onClick={() => { if (view.kind !== kind) open(kind); }}>{title}</button>)}
+            {tabs.map(([kind, title, count]) => <button key={kind} type="button" aria-pressed={view.kind === kind}
+              onClick={() => { if (view.kind !== kind) open(kind); }}><span>{title}</span> <bdi>{count}</bdi></button>)}
           </div>
-          <ConnectionsList key={view.session} {...{ handle, kind: view.kind, session: view.session }} />
+          <ConnectionsList key={view.session} {...{ handle, kind: view.kind, viewer, run }} />
         </>}
       </section>
     </dialog>
