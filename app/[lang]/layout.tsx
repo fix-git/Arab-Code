@@ -7,13 +7,16 @@ import { logoUrl } from "../../lib/logo";
 import "../home.css";
 import FocusMode from "../FocusMode";
 
-// Existing visitors may only have a localStorage preference. Apply it before
-// the browser can paint the body, even if the React bundle is still loading.
-const restoreTheme = `try {
-  if (localStorage.getItem("bmg-theme") === "dark") {
-    document.documentElement.classList.add("dark");
+// Use the browser's theme before first paint. A valid cookie is
+// authoritative; users from older releases may have only a stored mode.
+const restoreTheme = `(() => {
+  let mode = document.documentElement.dataset.themePreference;
+  if (!mode) {
+    try { mode = localStorage.getItem("bmg-theme") || ""; } catch {}
   }
-} catch {}`;
+  const dark = mode === "dark" || (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.classList.toggle("dark", dark);
+})();`;
 
 type Props = { params: Promise<{ lang: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -44,6 +47,7 @@ export default async function Layout({
       lang={lang}
       dir={lang === "en" ? "ltr" : "rtl"}
       className={theme === "dark" ? "dark" : undefined}
+      data-theme-preference={theme === "dark" || theme === "light" || theme === "system" ? theme : undefined}
       suppressHydrationWarning
     >
       <head>

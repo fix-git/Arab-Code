@@ -129,6 +129,10 @@ export default function Portal({
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
+        if (payload.type === "mark" && payload.kind === "comment" && res.status === 403) {
+          const reason = await res.json();
+          if (reason.error === "comments_restricted") return { error: "comments_restricted" as const };
+        }
         // Comment conflicts are handled in the open discussion, above the page.
         if (payload.type === "removeComment" && res.status === 409) return null;
         const err =
@@ -168,6 +172,11 @@ export default function Portal({
       return null;
     }
   };
+  useEffect(() => {
+    const refresh = () => router.refresh();
+    window.addEventListener("arab-member-settings", refresh);
+    return () => window.removeEventListener("arab-member-settings", refresh);
+  }, [router]);
   const { data, run } = useReactions(base, send);
   const { works } = data;
   const unseen = events.filter((e) => e.stamp > me.seen).length;

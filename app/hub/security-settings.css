@@ -1,0 +1,54 @@
+.ac-security-settings { min-width: 0; }
+.ac-security-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+}
+.ac-security-row h3 { margin: 0; font-size: .96rem; line-height: 1.55; }
+.ac-security-row p, .ac-security-message { color: var(--muted, #897e74); margin: 3px 0 0; font-size: .85rem; line-height: 1.5; }
+.ac-security-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: color-mix(in srgb,var(--accent,#c27350) 12%,transparent);
+  color: var(--accent,#c27350);
+  border-radius: 12px;
+}
+.ac-security-session-heading { border-top: 1px solid var(--line, #7772); }
+.ac-security-form { display: grid; gap: 12px; margin: 2px 0 16px; max-width: 460px; }
+.ac-security-form label { display: grid; gap: 5px; font-size: .9rem; }
+.ac-security-form input {
+  border: 1px solid var(--line, #7774);
+  background: var(--panel, transparent);
+  color: inherit;
+  border-radius: 9px;
+  padding: 10px;
+  min-width: 0;
+  min-height: 44px;
+}
+.ac-security-form button { justify-self: start; }
+.ac-security-devices { margin: 0; padding: 0 0 8px; list-style: none; }
+.ac-security-devices li { border-bottom: 1px solid var(--line, #7772); }
+.ac-security-device {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 0; min-width: 0;
+}
+.ac-security-device bdi { font-weight: 600; }
+.ac-security-device small { display: block; color: var(--muted, #897e74); margin-top: 3px; }
+.ac-security-current {
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: color-mix(in srgb,var(--accent,#c27350) 14%,transparent);
+  margin-inline-start: 6px; font-size: .72rem;
+  white-space: nowrap;
+}
+.ac-security-message, .ac-security-other { margin: 4px 0 12px; }
+.ac-security-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 6px 0 12px; font-size: .86rem; }
+@media (max-width: 390px) {
+  .ac-security-row { grid-template-columns: 33px minmax(0, 1fr) auto; gap: 8px; }
+  .ac-security-icon { width: 32px; height: 34px; }
+  .ac-security-device .ac-soft { flex-shrink: 0; }
+}

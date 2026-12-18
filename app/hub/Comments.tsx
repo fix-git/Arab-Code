@@ -386,7 +386,9 @@ function Sheet({
       update(count);
       edit(draft);
       fail(
-        t(
+        res?.error === "comments_restricted"
+          ? t("صاحب المنشور محدد مين يقدر يعلّق. احتفظنا بنصّك.", "The author restricts who can comment. Your draft is still here.")
+          : t(
           "تعذّر النشر. احتفظنا بنصّك، حاول تاني.",
           "Couldn’t post. Your draft is here. Try again.",
         ),

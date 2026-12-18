@@ -242,7 +242,7 @@ const settings = await get("/en/settings", cookie);
 assert.equal(settings.status, 200);
 const settingsHtml = await settings.text();
 assert.match(settingsHtml, /Account &amp; security/);
-assert.match(settingsHtml, /Switch theme/);
+assert.match(settingsHtml, /Site theme/);
 assert.doesNotMatch(settingsHtml, /id="ac-description"/);
 const editor = await get("/en/edit-profile", cookie);
 assert.equal(editor.status, 200);

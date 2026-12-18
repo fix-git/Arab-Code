@@ -26,6 +26,7 @@ export async function emailAuth(
   )
     return json({ error: "limit" }, 429);
   let id: string;
+  let expectedPassword: string | undefined;
   if (register) {
     const name = typeof data.username === "string" ? data.username.trim() : "";
     if (
@@ -68,6 +69,7 @@ export async function emailAuth(
     if (!(await verifyPassword(password, user?.password_hash)) || !user)
       return json({ error: "credentials" }, 401);
     id = user.id;
+    expectedPassword = user.password_hash;
   }
-  return issue(req, json({ ok: true }), id);
+  return issue(req, json({ ok: true }), id, expectedPassword);
 }

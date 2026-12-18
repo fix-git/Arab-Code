@@ -7,9 +7,8 @@ import {
 import { PhotoEditor } from "./Profile";
 import { Bio } from "./Bio";
 import { useState } from "react";
-import { Check, Crown, SunMoon, Globe, LogOut, CodeXml } from "lucide-react";
+import { Check, Crown, CodeXml } from "lucide-react";
 import Link from "next/link";
-import { usePreferences, forgetChats } from "../Preferences";
 import { maxBioLength, type Snapshot } from "../../lib/hub";
 import type { Run } from "./pages";
 import { useText } from "./Components";
@@ -162,72 +161,7 @@ export function EditProfilePage({
     </div>
   );
 }
-export function SettingsPage({
-  name,
-  account,
-}: {
-  name: string;
-  account: { email: string; provider: string; verified: boolean };
-}) {
-  const { t, path } = useText();
-  const { toggleTheme, toggleLanguage } = usePreferences();
-  const [status, S] = useState("");
-  async function logout() {
-    try {
-      const r = await fetch("/api/auth/logout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      if (r.ok) {
-        forgetChats();
-        location.replace(path(""));
-        return;
-      }
-    } catch {}
-    S(t("تعذّر تسجيل الخروج", "Sign out failed"));
-  }
-  return (
-    <div className="ac-settings">
-        <div className="ac-box ac-stack">
-          <h2>{t("الحساب والأمان", "Account & security")}</h2>
-          <strong dir="auto">{name}</strong>
-          <bdi>{account.email}</bdi>
-          <p>
-            {account.provider} ·{" "}
-            {account.verified
-              ? t("موثّق", "Verified")
-              : t("البريد غير موثّق", "Email not verified")}
-          </p>
-          <small>
-            {t(
-              "بيانات الدخول دي خاصة بيك.",
-              "These sign-in details are private.",
-            )}
-          </small>
-          <button type="button" className="ac-soft" onClick={logout}>
-            <LogOut />
-            {t("تسجيل الخروج", "Sign out")}
-          </button>
-          <small role="status">{status}</small>
-        </div>
-        <div className="ac-box ac-stack">
-          <h2>{t("التفضيلات", "Preferences")}</h2>
-          <button onClick={toggleTheme}>
-            <SunMoon />
-            {t("تبديل المظهر", "Switch theme")}
-          </button>
-          <button onClick={toggleLanguage}>
-            <Globe />
-            {t("English", "العربية")}
-          </button>
-          <Link href={path("privacy")}>
-            {t("سياسة الخصوصية", "Privacy policy")}
-          </Link>
-        </div>
-    </div>
-  );
-}
+export { SettingsPage } from "./SettingsPage";
 export function Plans() {
   const { path, t } = useText();
   return (

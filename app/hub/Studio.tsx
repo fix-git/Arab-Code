@@ -42,6 +42,7 @@ import {
   titleOf,
 } from "./Components";
 import { Preview } from "./Preview";
+import { useEditorPreferences } from "./EditorPreferences";
 import { isAgentHandle } from "../../lib/agent-identity";
 const icons = [
   FolderCode,
@@ -132,6 +133,7 @@ export function Studio({
 }) {
   const { t, path } = useText(),
     router = useRouter();
+  const { fontSize, wrapLines, draftsFirst } = useEditorPreferences();
   const existing = data.works.find((w) => w.id === id);
   const [doc, edit] = useState<DocumentData>(() =>
     existing
@@ -354,6 +356,43 @@ export function Studio({
       router.refresh();
     }
   }
+  const draftPrimary = !live && draftsFirst;
+  const publishButton = (
+    <button
+      key="publish"
+      className={draftPrimary ? "ac-soft" : "ac-btn"}
+      disabled={saving || !canPublish}
+      onClick={publish}
+    >
+      <Send />
+      {live ? t("نشر التعديلات", "Publish changes") : t("نشر", "Publish")}
+    </button>
+  );
+  const draftButton = (
+    <button
+      key="draft"
+      className={draftPrimary ? "ac-btn" : "ac-soft"}
+      disabled={bad || saving || !doc.title.trim()}
+      onClick={async () => {
+        if (
+          !live ||
+          (await ask({
+            kind: "unpublish",
+            title: t("إلغاء النشر؟", "Unpublish work?"),
+            description: t(
+              "هنرجّع العمل للمسودات ومحدّش غيرك هيقدر يشوفه.",
+              "This moves the work back to your private drafts.",
+            ),
+            preview: doc.title,
+            action: t("إلغاء النشر", "Unpublish"),
+          }))
+        )
+          await save(false, live);
+      }}
+    >
+      {live ? t("إلغاء النشر", "Unpublish") : t("حفظ مسودة", "Save draft")}
+    </button>
+  );
   return (
     <section className="ac-editor">
       <div className="ac-row">
@@ -512,6 +551,12 @@ export function Studio({
               className="ac-code"
               aria-label={t("محرر الكود", "Code editor")}
               dir="ltr"
+              wrap={wrapLines ? "soft" : "off"}
+              style={{
+                fontSize,
+                whiteSpace: wrapLines ? "pre-wrap" : "pre",
+                overflowWrap: wrapLines ? "anywhere" : "normal",
+              }}
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="off"
@@ -540,36 +585,7 @@ export function Studio({
         </div>
       )}
       <div className="ac-row ac-wrap">
-        <button
-          className="ac-btn"
-          disabled={saving || !canPublish}
-          onClick={publish}
-        >
-          <Send />
-          {live ? t("نشر التعديلات", "Publish changes") : t("نشر", "Publish")}
-        </button>
-        <button
-          className="ac-soft"
-          disabled={bad || saving || !doc.title.trim()}
-          onClick={async () => {
-            if (
-              !live ||
-              (await ask({
-                kind: "unpublish",
-                title: t("إلغاء النشر؟", "Unpublish work?"),
-                description: t(
-                  "هنرجّع العمل للمسودات ومحدّش غيرك هيقدر يشوفه.",
-                  "This moves the work back to your private drafts.",
-                ),
-                preview: doc.title,
-                action: t("إلغاء النشر", "Unpublish"),
-              }))
-            )
-              save(false, live);
-          }}
-        >
-          {live ? t("إلغاء النشر", "Unpublish") : t("حفظ مسودة", "Save draft")}
-        </button>
+        {draftPrimary ? [draftButton, publishButton] : [publishButton, draftButton]}
         <Link href={path("workspace")}>{t("مساحة العمل", "Workspace")}</Link>
       </div>
       {modal}
@@ -590,6 +606,7 @@ export function Detail({
   const { en, path, t } = useText(),
     w = data.works.find((w) => w.id === id)!,
     n = demos.indexOf(id);
+  const { fontSize, wrapLines, defaultWorkTab } = useEditorPreferences();
   const [ix, I] = useState(0);
   const files: FileItem[] =
     n >= 0
@@ -603,7 +620,8 @@ export function Detail({
         ? JSON.parse(data.source)
         : [];
   const hasPreview = n >= 0 || files.some((f) => /\.html?$/i.test(f.name));
-  const [preview, P] = useState(hasPreview);
+  const [choice, P] = useState<{ id: string; preview: boolean }>();
+  const preview = hasPreview && (choice?.id === id ? choice.preview : defaultWorkTab === "preview");
   return (
     <div className="ac-stack">
       <div className="ac-box ac-stack">
@@ -637,7 +655,7 @@ export function Detail({
           <>
             <div className="ac-chips">
               {hasPreview && (
-                <button aria-pressed={preview} onClick={() => P(true)}>
+                <button aria-pressed={preview} onClick={() => P({ id, preview: true })}>
                   <Eye />
                   {t("المعاينة", "Preview")}
                 </button>
@@ -648,7 +666,7 @@ export function Detail({
                   aria-pressed={!preview && ix === i}
                   onClick={() => {
                     I(i);
-                    P(false);
+                    P({ id, preview: false });
                   }}
                 >
                   <CodeXml />
@@ -669,7 +687,11 @@ export function Detail({
               )
             ) : (
               <>
-                <pre className="ac-code" dir="ltr">
+                <pre className="ac-code" dir="ltr" style={{
+                  fontSize,
+                  whiteSpace: wrapLines ? "pre-wrap" : "pre",
+                  overflowWrap: wrapLines ? "anywhere" : "normal",
+                }}>
                   {files[ix].code}
                 </pre>
                 <div className="ac-row">

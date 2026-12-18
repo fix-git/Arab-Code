@@ -23,4 +23,5 @@ export type Run = (
   updated?: number;
   stamp?: number;
   handle?: string;
+  error?: "comments_restricted";
 } | null>;

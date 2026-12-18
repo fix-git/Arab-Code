@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at INTEGER NOT NULL,
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
+-- Coarse browser/OS labels only: never store a raw user agent or IP.
+CREATE TABLE IF NOT EXISTS session_devices (
+  token_hash TEXT PRIMARY KEY NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE,
+  device TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
 CREATE TABLE IF NOT EXISTS request_limits (
@@ -99,3 +104,11 @@ AFTER UPDATE ON profile_images WHEN OLD.url <> NEW.url
 BEGIN
   INSERT OR IGNORE INTO profile_removals(box) VALUES(OLD.delete_box);
 END;
+CREATE TABLE IF NOT EXISTS member_settings (
+  uid TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  notify_replies INTEGER NOT NULL DEFAULT 1 CHECK(notify_replies IN (0,1)),
+  notify_likes INTEGER NOT NULL DEFAULT 1 CHECK(notify_likes IN (0,1)),
+  notify_follows INTEGER NOT NULL DEFAULT 1 CHECK(notify_follows IN (0,1)),
+  mute_agents INTEGER NOT NULL DEFAULT 0 CHECK(mute_agents IN (0,1)),
+  comment_policy TEXT NOT NULL DEFAULT 'everyone' CHECK(comment_policy IN ('everyone','followers','only_me'))
+);

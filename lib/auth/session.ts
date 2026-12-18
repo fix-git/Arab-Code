@@ -38,19 +38,41 @@ export async function throttle(
   });
   return !result?.hits || result.hits > max;
 }
+export function sessionDevice(req: NextRequest) {
+  // Keep only a coarse platform/browser label, not the raw User-Agent.
+  const ua = (req.headers.get("user-agent") || "").slice(0, 600);
+  const platform = /iPhone|iPad|iPod/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua) ? "Android"
+    : /Windows/.test(ua) ? "Windows"
+    : /CrOS/.test(ua) ? "ChromeOS"
+    : /Macintosh|Mac OS X/.test(ua) ? "macOS"
+    : /Linux/.test(ua) ? "Linux" : "";
+  const browser = /Edg(iOS|A)?\//.test(ua) ? "Edge"
+    : /OPR\/|Opera/.test(ua) ? "Opera"
+    : /SamsungBrowser\//.test(ua) ? "Samsung Internet"
+    : /Firefox\/|FxiOS\//.test(ua) ? "Firefox"
+    : /Chrome\/|CriOS\//.test(ua) ? "Chrome"
+    : /Safari\//.test(ua) ? "Safari" : "";
+  return [browser, platform].filter(Boolean).join(" · ");
+}
 export async function issue(
   req: NextRequest,
   result: NextResponse,
   id: string,
+  expectedPassword?: string,
 ) {
   const token = random();
   const old = req.cookies.get(sessionName)?.value;
-  await store({
+  const issued = await store<{ ok: boolean } | null>({
     op: "issue",
     hash: digest(token),
     id,
     previous: old ? digest(old) : "",
+    device: sessionDevice(req),
+    expectedPassword,
   });
+  if (!issued?.ok) return json({ error: "credentials" }, 401);
   result.cookies.set(sessionName, token, { ...flags, maxAge: 604800 });
   return result;
 }

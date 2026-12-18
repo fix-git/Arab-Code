@@ -1,3 +1,4 @@
+import { defaultMemberSettings, parseMemberSettingsPatch, type MemberSettings, type CommentPolicy } from "../lib/member-settings.ts";
 // The Worker accepts only short-lived signed commands, never arbitrary SQL.
 type Statement = {
   bind(...args: (string | number | null)[]): Statement;
@@ -52,6 +53,13 @@ type HubAction =
     }
   | { type: "read" };
 type HubCommand = { op: "hub"; uid: string; alias: string; action: HubAction };
+// Used in both the policy check and the insertion so a concurrent privacy
+// change applies to new comments, including comments by service accounts.
+const commentAllowedSql = `(w.uid IS NULL OR w.uid=? OR
+  COALESCE((SELECT comment_policy FROM member_settings WHERE uid=w.uid),'everyone')='everyone' OR
+  ((SELECT comment_policy FROM member_settings WHERE uid=w.uid)='followers'
+    AND EXISTS(SELECT 1 FROM follows WHERE uid=? AND target=w.uid)))`;
+
 async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
@@ -109,21 +117,25 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         person,
       ),
       sql(
-        `SELECT i.id,c.handle,i.kind,i.message,i.stamp,i.target,w.title FROM interactions i
-      JOIN creators c ON c.uid=i.uid JOIN works w ON w.id=i.target
-      WHERE w.uid=? AND i.uid<>? AND i.kind IN ('like','comment')
-      UNION ALL SELECT i.id,c.handle,'reply',i.message,i.stamp,i.target,w.title
-      FROM comment_links l JOIN interactions parent ON parent.id=l.parent
-      JOIN interactions i ON i.id=l.child JOIN creators c ON c.uid=i.uid
-      JOIN works w ON w.id=i.target WHERE parent.uid=? AND i.uid<>? AND w.live=1 AND w.uid IS NOT ?
-      UNION ALL SELECT 'follow-'||f.stamp||c.handle,c.handle,'follow','',f.stamp,'','' FROM follows f
-      JOIN creators c ON c.uid=f.uid WHERE f.target=? ORDER BY stamp DESC LIMIT 50`,
-        uid,
-        uid,
-        uid,
-        uid,
-        uid,
-        uid,
+        `WITH prefs AS (SELECT * FROM member_settings WHERE uid=?)
+        SELECT id,handle,kind,message,stamp,target,title FROM (
+          SELECT i.id,c.handle,i.kind,i.message,i.stamp,i.target,w.title,i.uid actor FROM interactions i
+          JOIN creators c ON c.uid=i.uid JOIN works w ON w.id=i.target
+          WHERE w.uid=? AND i.uid<>? AND w.live=1 AND i.kind IN ('like','comment')
+          UNION ALL SELECT i.id,c.handle,'reply',i.message,i.stamp,i.target,w.title,i.uid
+          FROM comment_links l JOIN interactions parent ON parent.id=l.parent
+          JOIN interactions i ON i.id=l.child JOIN creators c ON c.uid=i.uid
+          JOIN works w ON w.id=i.target WHERE parent.uid=? AND i.uid<>? AND w.live=1 AND w.uid IS NOT ?
+          UNION ALL SELECT 'follow-'||f.stamp||c.handle,c.handle,'follow','',f.stamp,'','',f.uid
+          FROM follows f JOIN creators c ON c.uid=f.uid WHERE f.target=?
+        ) e
+        WHERE (e.kind NOT IN ('comment','reply') OR COALESCE((SELECT notify_replies FROM prefs),1)=1)
+          AND (e.kind<>'like' OR COALESCE((SELECT notify_likes FROM prefs),1)=1)
+          AND (e.kind<>'follow' OR COALESCE((SELECT notify_follows FROM prefs),1)=1)
+          AND (e.actor NOT IN ('agent:glm','agent:laguna','agent:qwen','agent:minimax')
+            OR COALESCE((SELECT mute_agents FROM prefs),0)=0)
+        ORDER BY stamp DESC LIMIT 50`,
+        uid, uid, uid, uid, uid, uid, uid,
       ),
       sql(
         `SELECT i.id,c.handle,i.kind,i.message,i.stamp,i.target,w.title FROM interactions i
@@ -260,13 +272,21 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         a.item,
       ).first();
     case "mark": {
+      const comment = a.kind === "comment" && a.on;
+      if (comment) {
+        const eligible = await sql(
+          `SELECT ${commentAllowedSql} allowed FROM works w WHERE w.id=? AND w.live=1`,
+          uid, uid, a.item,
+        ).first();
+        if (eligible && !eligible.allowed) return { commentRestricted: true };
+      }
       if (a.kind === "comment" && a.parent && a.on) {
         // Both statements commit together. Never turn a missing parent into a root.
         const [created] = (await db.batch([
           sql(
             `INSERT INTO interactions(id,uid,target,kind,message,stamp)
             SELECT ?,?,w.id,'comment',?,? FROM works w JOIN interactions i ON i.target=w.id
-            WHERE w.id=? AND w.live=1 AND i.kind='comment' AND i.id=?
+            WHERE w.id=? AND w.live=1 AND i.kind='comment' AND i.id=? AND ${commentAllowedSql}
             RETURNING id,stamp`,
             a.key,
             uid,
@@ -274,6 +294,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
             now,
             a.item,
             a.parent,
+            uid, uid,
           ),
           sql(
             "INSERT INTO comment_links(child,parent) SELECT id,? FROM interactions WHERE id=? AND target=? AND uid=? AND kind='comment'",
@@ -287,13 +308,15 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
       }
       if (a.on) {
         const created = await sql(
-          "INSERT OR IGNORE INTO interactions SELECT ?,?,id,?,?,? FROM works WHERE id=? AND live=1 RETURNING id,stamp",
+          `INSERT OR IGNORE INTO interactions SELECT ?,?,w.id,?,?,? FROM works w
+          WHERE w.id=? AND w.live=1 ${comment ? "AND " + commentAllowedSql : ""} RETURNING id,stamp`,
           a.key,
           uid,
           a.kind,
           a.message,
           now,
           a.item,
+          ...(comment ? [uid, uid] : []),
         ).first();
         if (created) return created;
         return sql(
@@ -357,6 +380,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | { op: "memberSettings"; hash: string; patch?: Partial<MemberSettings> }
   | {
       op: "media";
       uid: string;
@@ -396,7 +420,10 @@ export type Command =
       password: string | null;
       verified: number;
     }
-  | { op: "issue"; id: string; hash: string; previous: string }
+  | { op: "issue"; id: string; hash: string; previous: string; device?: string; expectedPassword?: string }
+  | { op: "deviceSessions" | "passwordRecord"; hash: string }
+  | { op: "revokeDevice"; hash: string; target?: string }
+  | { op: "changePassword"; hash: string; previousPassword: string; password: string; replacement: string; device: string }
   | { op: "session" | "revoke"; hash: string };
 
 const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -406,6 +433,36 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "memberSettings": {
+      if (cmd.patch !== undefined) {
+        const patch = parseMemberSettingsPatch(cmd.patch);
+        if (!patch) return null;
+        const bit = (v?: boolean) => typeof v === "boolean" ? Number(v) : null;
+        const fields = [bit(patch.notifyReplies), bit(patch.notifyLikes), bit(patch.notifyFollows), bit(patch.muteAgents), patch.commentPolicy ?? null] as const;
+        const saved = await sql(
+          `INSERT INTO member_settings(uid,notify_replies,notify_likes,notify_follows,mute_agents,comment_policy)
+          SELECT user_id,COALESCE(?,1),COALESCE(?,1),COALESCE(?,1),COALESCE(?,0),COALESCE(?,'everyone')
+          FROM sessions WHERE token_hash=? AND expires_at>unixepoch()
+          ON CONFLICT(uid) DO UPDATE SET
+          notify_replies=COALESCE(?,notify_replies),notify_likes=COALESCE(?,notify_likes),
+          notify_follows=COALESCE(?,notify_follows),mute_agents=COALESCE(?,mute_agents),comment_policy=COALESCE(?,comment_policy)
+          RETURNING uid`, ...fields, cmd.hash, ...fields,
+        ).first();
+        if (!saved) return null;
+      }
+      const row = await sql(
+        `SELECT m.notify_replies,m.notify_likes,m.notify_follows,m.mute_agents,m.comment_policy
+        FROM sessions s LEFT JOIN member_settings m ON m.uid=s.user_id
+        WHERE s.token_hash=? AND s.expires_at>unixepoch()`, cmd.hash,
+      ).first();
+      return row ? {
+        notifyReplies: row.notify_replies == null ? defaultMemberSettings.notifyReplies : !!row.notify_replies,
+        notifyLikes: row.notify_likes == null ? defaultMemberSettings.notifyLikes : !!row.notify_likes,
+        notifyFollows: row.notify_follows == null ? defaultMemberSettings.notifyFollows : !!row.notify_follows,
+        muteAgents: !!row.mute_agents,
+        commentPolicy: (row.comment_policy || defaultMemberSettings.commentPolicy) as CommentPolicy,
+      } : null;
+    }
     case "comments": {
       const { item, hash, parent, after } = cmd;
       // Each link points to an existing comment on the same work. Use a single
@@ -612,16 +669,83 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         cmd.verified,
       ).first();
     }
-    case "issue":
-      await db.batch([
-        sql("DELETE FROM sessions WHERE token_hash=?", cmd.previous),
+    case "issue": {
+      // Authenticate the password snapshot again at insertion. An in-flight
+      // sign-in using a password just replaced cannot create a fresh session.
+      const [added] = (await db.batch([
         sql(
-          "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,unixepoch()+604800)",
-          cmd.hash,
-          cmd.id,
+          `INSERT INTO sessions(token_hash,user_id,expires_at)
+          SELECT ?,id,unixepoch()+604800 FROM users WHERE id=?
+          AND (? IS NULL OR (provider='email' AND password_hash=?)) RETURNING token_hash`,
+          cmd.hash, cmd.id, cmd.expectedPassword ?? null, cmd.expectedPassword ?? null,
         ),
-      ]);
-      return { ok: true };
+        sql("DELETE FROM sessions WHERE token_hash=? AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=?)",
+          cmd.previous, cmd.hash),
+        sql("INSERT INTO session_devices(token_hash,device) SELECT token_hash,? FROM sessions WHERE token_hash=?",
+          cmd.device ?? "", cmd.hash),
+      ])) as { results: unknown[] }[];
+      return added.results.length ? { ok: true } : null;
+    }
+    case "deviceSessions": {
+      const current = await sql(
+        "SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>unixepoch()", cmd.hash,
+      ).first();
+      if (!current) return null;
+      const rows = (await sql(
+        `SELECT s.token_hash,s.created_at,s.expires_at,COALESCE(d.device,'') device
+        FROM sessions s LEFT JOIN session_devices d ON d.token_hash=s.token_hash
+        WHERE s.user_id=? AND s.expires_at>unixepoch() AND EXISTS (
+          SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>unixepoch())
+        ORDER BY s.token_hash=? DESC,s.created_at DESC,s.rowid DESC LIMIT 100`,
+        String(current.user_id), cmd.hash, cmd.hash,
+      ).run()) as { results: unknown[] };
+      return rows.results;
+    }
+    case "revokeDevice": {
+      const row = await sql(
+        "SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>unixepoch()", cmd.hash,
+      ).first();
+      if (!row) return null;
+      const result = (await sql(
+        `DELETE FROM sessions WHERE user_id=? AND token_hash<>?
+        AND (? IS NULL OR token_hash=?)
+        AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>unixepoch())
+        RETURNING token_hash`,
+        String(row.user_id), cmd.hash, cmd.target ?? null, cmd.target ?? null, cmd.hash,
+      ).run()) as { results: unknown[] };
+      return { count: result.results.length };
+    }
+    case "passwordRecord":
+      return sql(
+        `SELECT u.id,u.provider,u.password_hash FROM users u JOIN sessions s ON s.user_id=u.id
+        WHERE s.token_hash=? AND s.expires_at>unixepoch()`,
+        cmd.hash,
+      ).first();
+    case "changePassword": {
+      const [, created] = (await db.batch([
+        sql(
+          `UPDATE users SET password_hash=? WHERE provider='email' AND password_hash=?
+          AND id=(SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>unixepoch())
+          RETURNING id`,
+          cmd.password, cmd.previousPassword, cmd.hash,
+        ),
+        sql(
+          `INSERT INTO sessions(token_hash,user_id,expires_at)
+          SELECT ?,u.id,unixepoch()+604800 FROM sessions s JOIN users u ON u.id=s.user_id
+          WHERE s.token_hash=? AND s.expires_at>unixepoch() AND u.provider='email'
+          AND u.password_hash=? RETURNING token_hash`,
+          cmd.replacement, cmd.hash, cmd.password,
+        ),
+        sql("INSERT INTO session_devices(token_hash,device) SELECT token_hash,? FROM sessions WHERE token_hash=?",
+          cmd.device, cmd.replacement),
+        sql(
+          `DELETE FROM sessions WHERE token_hash<>? AND user_id=(
+            SELECT user_id FROM sessions WHERE token_hash=?)`,
+          cmd.replacement, cmd.replacement,
+        ),
+      ])) as { results: unknown[] }[];
+      return created.results.length ? { ok: true } : null;
+    }
     case "session":
       return sql(
         `SELECT users.id,provider,profile_box,email_verified FROM sessions
