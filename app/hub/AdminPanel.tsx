@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { ChartNoAxesColumn, Flag, Layers3, Mail, Search, ShieldCheck, UsersRound } from "lucide-react";
 import { useText } from "./Components";
@@ -70,6 +70,7 @@ function AdminAccount({ person, actor, access, onChange }: { person: Person; act
       {!allowBadge && !allowRole && (
         <p className="ac-admin-note">{t("صلاحيات حسابك لا تسمح بتعديل هذا الحساب.", "You can't edit this account.")}</p>
       )}
+      {(allowBadge || allowRole) && <div className="ac-admin-account-controls">
       {allowBadge && (
         <div className="ac-admin-control">
           <label>
@@ -97,13 +98,14 @@ function AdminAccount({ person, actor, access, onChange }: { person: Person; act
             onClick={() => void save({ role })}>{t("حفظ الصلاحية", "Save role")}</button>
         </div>
       )}
+      </div>}
       {access && person.role === "member" && <AccountModeration account={access} />}
       {feedback && <p className={feedback.error ? "ac-admin-error" : "ac-admin-note"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
     </li>
   );
 }
 
-function AdminAccounts({ role }: { role: AdminRole }) {
+function AdminAccounts() {
   const { en, t } = useText();
   const [search, setSearch] = useState("");
   const [result, setResult] = useState<{ role: AdminRole; people: Person[] }>();
@@ -148,15 +150,6 @@ function AdminAccounts({ role }: { role: AdminRole }) {
 
   return (
     <>
-      <div className="ac-box ac-admin-intro">
-        <div className="ac-admin-intro-icon"><ShieldCheck aria-hidden /></div>
-        <div>
-          <h2>{t("الحسابات والشارات", "Accounts and badges")}</h2>
-          <p>{role === "owner"
-            ? t("راجع الوصول والتحذيرات، وغيّر الشارات أو صلاحيات المشرفين.", "Review account access and warnings, and update badges or moderator permissions.")
-            : t("غيّر شارات التوثيق للأعضاء. صلاحيات المشرفين يديرها المالك فقط.", "Set verification badges for members. Only the owner manages moderator permissions.")}</p>
-        </div>
-      </div>
       <form onSubmit={find} role="search" className="ac-box ac-admin-search">
         <label htmlFor="ac-admin-search">{t("ابحث عن حساب", "Find an account")}</label>
         <div className="ac-admin-search-controls">
@@ -172,9 +165,10 @@ function AdminAccounts({ role }: { role: AdminRole }) {
         {accessError && <p className="ac-admin-error" role="alert">{t("تعذّر تحميل حالة الوصول. أعد البحث عشان تراجعها.", "Could not load account access. Search again to review it.")}</p>}
         {!pending && result && (
           <>
-            <p className="ac-admin-note" role="status">
-              {result.people.length ? t("نتائج البحث", "Search results") : t("مفيش حسابات مطابقة.", "No matching accounts.")}
-            </p>
+            <div className="ac-admin-results-head" role="status">
+              <strong>{result.people.length ? t("نتائج البحث", "Search results") : t("مفيش حسابات مطابقة.", "No matching accounts.")}</strong>
+              {result.people.length > 0 && <small>{new Intl.NumberFormat(en ? "en" : "ar-EG").format(result.people.length)}</small>}
+            </div>
             {result.people.length > 0 && <ul className="ac-admin-list">
               {result.people.map(person => (
                 <AdminAccount key={person.handle} person={person} actor={result.role} access={access.find(entry => entry.handle === person.handle)} onChange={change =>
@@ -183,31 +177,72 @@ function AdminAccounts({ role }: { role: AdminRole }) {
             </ul>}
           </>
         )}
-        {!pending && !error && !result && <p className="ac-admin-empty"><UsersRound aria-hidden />{t("اكتب اسمًا أو اسم مستخدم للبدء.", "Enter a display name or handle to get started.")}</p>}
+        {!pending && !error && !result && <div className="ac-admin-empty ac-admin-empty-search">
+          <span className="ac-admin-intro-icon"><UsersRound aria-hidden /></span>
+          <div><strong>{t("ابدأ بحساب معيّن", "Start with an account")}</strong>
+          <p>{t("ابحث بالاسم الظاهر أو اسم المستخدم. عناوين البريد مش ظاهرة هنا.", "Search by display name or handle. Email addresses are not displayed here.")}</p></div>
+        </div>}
       </div>
     </>
   );
 }
 
+type AdminTab = "overview" | "accounts" | "mail" | "reports" | "content";
+
 export function AdminPanel({ role }: { role: AdminRole }) {
-  const { t } = useText();
-  const [tab, select] = useState("overview");
+  const { t, en } = useText();
+  const id = useId();
+  const [tab, select] = useState<AdminTab>("overview");
+  const [accountsOpened, setAccountsOpened] = useState(false);
+  const buttons = useRef<Partial<Record<AdminTab, HTMLButtonElement | null>>>({});
   const options = [
-    ["overview", t("نظرة عامة", "Overview"), ChartNoAxesColumn],
-    ["accounts", t("الحسابات", "Accounts"), UsersRound],
-    ...(role === "owner" ? [["mail", t("البريد", "Mail"), Mail] as const] : []),
-    ["reports", t("البلاغات", "Reports"), Flag],
-    ["content", t("المحتوى", "Content"), Layers3],
+    ["overview", t("نظرة عامة", "Overview"), ChartNoAxesColumn, t("تابع حالة الحسابات والمحتوى والبلاغات من مكان واحد.", "See the current state of accounts, content and reports in one place.")],
+    ["accounts", t("الحسابات", "Accounts"), UsersRound, t("ابحث عن عضو لإدارة التوثيق والوصول والتحذيرات.", "Find a member to manage verification, access and warnings.")],
+    ...(role === "owner" ? [["mail", t("البريد", "Mail"), Mail, t("راجع المرسل والمستلمين ومحتوى الرسالة قبل ما تأكّد الإرسال.", "Review the sender, recipients and message before you confirm sending.")] as const] : []),
+    ["reports", t("البلاغات", "Reports"), Flag, t("راجع بلاغات المحتوى قبل اتخاذ أي إجراء.", "Review content reports before taking any action.")],
+    ["content", t("المحتوى", "Content"), Layers3, t("راجع الأعمال والتعليقات اللي مستنية قرار الإدارة.", "Review work and comments awaiting a staff decision.")],
   ] as const;
+  const active = options.find(option => option[0] === tab) ?? options[0];
+  function activate(next: AdminTab) {
+    if (next === "accounts") setAccountsOpened(true);
+    select(next);
+  }
+  function navigate(event: KeyboardEvent<HTMLDivElement>) {
+    const index = options.findIndex(option => option[0] === tab);
+    const last = options.length - 1;
+    const forward = (en ? "ArrowRight" : "ArrowLeft");
+    const backward = (en ? "ArrowLeft" : "ArrowRight");
+    const next = event.key === "Home" ? 0 : event.key === "End" ? last :
+      event.key === forward || event.key === "ArrowDown" ? (index + 1) % options.length :
+      event.key === backward || event.key === "ArrowUp" ? (index - 1 + options.length) % options.length : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    activate(options[next][0]);
+    buttons.current[options[next][0]]?.focus();
+  }
   return <section className="ac-admin-panel">
-    <nav className="ac-admin-nav" aria-label={t("أقسام الإدارة", "Administration sections")}>
-      {options.map(([key, label, Icon]) => <button key={key} className="ac-soft" type="button"
-        aria-pressed={key === tab} onClick={() => select(key)}><Icon aria-hidden /> {label}</button>)}
-    </nav>
-    {tab === "overview" && <AdminOverview />}
-    {tab === "accounts" && <AdminAccounts role={role} />}
-    {tab === "mail" && role === "owner" && <AdminMail />}
-    {tab === "reports" && <AdminReports />}
-    {tab === "content" && <AdminContent />}
+    <div className="ac-admin-tabbar" role="tablist" aria-label={t("أقسام الإدارة", "Administration sections")} onKeyDown={navigate}>
+      {options.map(([key, label, Icon]) => <button key={key} className="ac-admin-tab" type="button"
+        ref={element => { buttons.current[key] = element; }}
+        role="tab" id={id + "-" + key} aria-controls={id + "-panel-" + key}
+        aria-selected={key === active[0]} tabIndex={key === active[0] ? 0 : -1} onClick={() => activate(key)}>
+        <Icon aria-hidden /> <span>{label}</span>
+      </button>)}
+    </div>
+    {options.map(([key, label, Icon, description]) => <div key={key} className="ac-admin-body" role="tabpanel" aria-labelledby={id + "-" + key}
+      id={id + "-panel-" + key} hidden={key !== active[0]} tabIndex={0}>
+      {(key === active[0] || (key === "accounts" && accountsOpened)) && <>
+        <header className="ac-box ac-admin-hero">
+          <div className="ac-admin-intro-icon"><Icon aria-hidden /></div>
+          <div><h2>{label}</h2><p>{description}</p></div>
+          <small className="ac-admin-scope"><ShieldCheck aria-hidden />{role === "owner" ? t("المالك", "Owner") : t("مشرف", "Moderator")}</small>
+        </header>
+        {key === "overview" && <AdminOverview open={target => { activate(target); buttons.current[target]?.focus(); }} />}
+        {key === "accounts" && <AdminAccounts />}
+        {key === "mail" && role === "owner" && <AdminMail />}
+        {key === "reports" && <AdminReports />}
+        {key === "content" && <AdminContent />}
+      </>}
+    </div>)}
   </section>;
 }

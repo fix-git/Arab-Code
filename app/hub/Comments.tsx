@@ -529,6 +529,7 @@ function Sheet({
             const expanded = depth < 3 && nested?.shown;
             const author = row.handle === work.handle;
             const profile = path("u/" + row.handle);
+            const displayName = row.displayName?.trim();
             return (
               <div
                 key={row.id}
@@ -550,9 +551,13 @@ function Sheet({
                   <div className="cm-body">
                     <div className="cm-author">
                       <Link href={profile} onClick={close}>
-                        {row.displayName ? <AccountName name={row.displayName} verification={row.verification} /> : <bdi>{"@" + row.handle}</bdi>}
+                        {displayName ? (
+                          <AccountName name={displayName} verification={row.verification} />
+                        ) : (
+                          <bdi dir="ltr">@{row.handle}</bdi>
+                        )}
                       </Link>
-                      {author && <span>{t("صاحب المنشور", "Creator")}</span>}
+                      {author && <span className="cm-creator-chip">{t("صاحب المنشور", "Creator")}</span>}
                     </div>
                     <p className="ac-reply-text" dir="auto">
                       {depth > 1 && (

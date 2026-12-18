@@ -56,6 +56,8 @@ import { PublicLinks } from "./ProfileLinks";
 import ProfileConnections from "./ProfileConnections";
 import { Bio } from "./Bio";
 import "./portal.css";
+const dockPages = ["home", "explore", "community", "workspace", "saved"];
+
 const icons = [
   House,
   Compass,
@@ -104,6 +106,7 @@ export default function Portal({
     finder = useRef<HTMLDialogElement>(null);
   const { me, people, events } = base;
   const member = !!me.handle;
+  const showDock = member && dockPages.includes(slug);
   const ownProfile = member && slug === "u" && (!id || id.toLowerCase() === me.handle.toLowerCase());
   const path = (p: string) => "/" + lang + "/" + p;
   const title = pages.find(([s]) => slug === s)![en ? 2 : 1];
@@ -749,7 +752,7 @@ export default function Portal({
   const [term, setTerm] = useState("");
   return (
     <div
-      className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest")}
+      className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest") + (showDock ? " ac-has-dock" : "")}
     >
       <CommentHost data={data} run={run} workId={slug==="work"?id:""}>
       {member && <aside className="ac-side">{side}</aside>}
@@ -835,7 +838,9 @@ export default function Portal({
         </div>
         {content()}
       </main>
-      {member && <div className="ac-dock">{[0, 1, 2, 3, 4].map(navLink)}</div>}
+      {showDock && <nav className="ac-dock" aria-label={t("التنقل الرئيسي", "Main navigation")}>
+        {dockPages.map(page => navLink(pages.findIndex(([name]) => name === page)))}
+      </nav>}
       <dialog
         ref={finder}
         className="ac-finder"

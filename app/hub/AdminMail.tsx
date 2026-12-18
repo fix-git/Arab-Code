@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Mail, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useText } from "./Components";
 import { adminError } from "./AdminModeration";
 
@@ -135,12 +135,6 @@ export function AdminMail() {
   const numbers = new Intl.NumberFormat(en ? "en" : "ar-EG");
   const canPreview = !!sender && !!subject.trim() && !!message.trim() && (scope === "all" || audience.length > 0);
   return <>
-    <section className="ac-box ac-admin-intro">
-      <div className="ac-admin-intro-icon"><Mail aria-hidden /></div><div>
-        <h2>{t("رسائل المنصة", "Platform email")}</h2>
-        <p>{t("اختار المرسل والمستلمين وراجع الرسالة قبل الإرسال. إعداد الرسالة أو معاينتها مش بيبعتها.", "Choose a sender and recipients, then review the message before sending. Drafts and previews never send email.")}</p>
-      </div>
-    </section>
     {error && <div className="ac-box ac-admin-results"><p className="ac-admin-error" role="alert">{error}</p>
       {!senders && <button className="ac-soft" type="button" onClick={() => refresh(n => n + 1)}>{t("حاول تاني", "Try again")}</button>}
     </div>}

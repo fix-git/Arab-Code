@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { ArrowUpLeft, ArrowUpRight, CircleAlert, Clock3, Flag, Layers3, Radio, Search, ShieldCheck, UsersRound } from "lucide-react";
 import { useText } from "./Components";
 import { useDecision } from "../Decision";
 import type { AdminRole } from "../../lib/auth/admin";
@@ -106,29 +106,37 @@ function ViewState({ failure, refresh }: { failure: unknown; refresh: () => void
   </div> : <p className="ac-admin-note" role="status">{t("جارٍ التحميل…", "Loading…")}</p>;
 }
 
-export function AdminOverview() {
+export function AdminOverview({ open }: { open: (target: "accounts" | "content" | "reports") => void }) {
   const { data, failure, refresh } = useView("overview");
   const { t, en } = useText();
   const overview = data?.overview;
   if (!overview || failure) return <ViewState {...{ failure, refresh }} />;
   const numbers = new Intl.NumberFormat(en ? "en" : "ar-EG");
-  const metrics: [string, number][] = [
-    [t("الحسابات", "Accounts"), overview.users],
-    [t("كل الأعمال", "All work"), overview.works],
-    [t("الأعمال المنشورة", "Published work"), overview.live],
-    [t("في انتظار المراجعة", "Awaiting review"), overview.pending],
-    [t("البلاغات المفتوحة", "Open reports"), overview.reports],
-    [t("الحسابات الموقوفة", "Suspended accounts"), overview.banned],
-  ];
+  const arrow = en ? ArrowUpRight : ArrowUpLeft;
+  const Arrow = arrow;
+  const metrics = [
+    [t("الحسابات", "Accounts"), overview.users, UsersRound, "accounts"],
+    [t("كل الأعمال", "All work"), overview.works, Layers3, "content"],
+    [t("الأعمال المنشورة", "Published work"), overview.live, Radio, "content"],
+    [t("في انتظار المراجعة", "Awaiting review"), overview.pending, Clock3, "content"],
+    [t("البلاغات المفتوحة", "Open reports"), overview.reports, Flag, "reports"],
+    [t("الحسابات الموقوفة", "Suspended accounts"), overview.banned, CircleAlert, "accounts"],
+  ] as const;
   return <>
     <div className="ac-admin-metrics">
-      {metrics.map(([label, value]) => <div className="ac-box ac-admin-metric" key={label}>
-        <span>{label}</span><strong>{Number.isFinite(value) ? numbers.format(value) : "—"}</strong>
-      </div>)}
+      {metrics.map(([label, value, Icon, target]) => <button type="button" className="ac-box ac-admin-metric" key={label} onClick={() => open(target)}>
+        <span className="ac-admin-metric-top"><Icon aria-hidden /><Arrow aria-hidden /></span>
+        <strong>{Number.isFinite(value) ? numbers.format(value) : "—"}</strong>
+        <span>{label}</span>
+      </button>)}
     </div>
-    <p className="ac-box">{overview.premoderation
-      ? t("المراجعة قبل النشر مفعّلة.", "Review before publication is on.")
-      : t("المراجعة قبل النشر غير مفعّلة.", "Review before publication is off.")}</p>
+    <div className="ac-box ac-admin-review-summary">
+      <ShieldCheck aria-hidden />
+      <p>{overview.premoderation
+        ? t("المراجعة قبل النشر مفعّلة.", "Review before publication is on.")
+        : t("المراجعة قبل النشر غير مفعّلة.", "Review before publication is off.")}</p>
+      <button className="ac-soft" type="button" onClick={() => open("content")}>{t("عرض المحتوى", "View content")}</button>
+    </div>
   </>;
 }
 

@@ -1083,7 +1083,7 @@
     padding: 5px 1px;
     white-space: nowrap;
   }
-  .ac-main {
+  .ac-has-dock .ac-main {
     padding-bottom: 115px;
   }
   .ac-columns {

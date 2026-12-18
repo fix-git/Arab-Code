@@ -168,3 +168,141 @@
   .ac-admin-nav svg { display: none; }
   .ac .ac-admin-pill { padding-inline: 7px; }
 }
+
+/* Admin workspace: one section rail, one content surface. */
+.ac-admin-panel {
+  --admin-gap: clamp(12px, 2vw, 22px);
+  width: min(100%, 1080px);
+  align-items: start;
+  gap: var(--admin-gap);
+}
+.ac-admin-tabbar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.ac .ac-admin-tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 54px;
+  padding: 5px 2px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--sub);
+  text-align: center;
+  font-size: clamp(10px, 2.65vw, 13px);
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: normal;
+}
+.ac .ac-admin-tab svg { width: 18px; height: 18px; }
+.ac .ac-admin-tab:hover,
+.ac .ac-admin-tab[aria-selected="true"] { background: var(--tint); }
+.ac .ac-admin-tab[aria-selected="true"] { color: var(--ink); border-color: var(--border); }
+.ac .ac-admin-tab[aria-selected="true"] svg { color: var(--rust); }
+.ac-admin-body {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+}
+.ac-admin-body[hidden] { display: none; }
+.ac .ac-admin-hero {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: clamp(13px, 2.5vw, 22px);
+  background: linear-gradient(110deg, var(--warm), var(--panel) 80%);
+}
+.ac .ac-admin-hero h2 { font-size: clamp(19px, 2.4vw, 27px); margin-block-end: 3px; }
+.ac .ac-admin-hero p { line-height: 1.55; font-size: 14px; }
+.ac-admin-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  white-space: nowrap;
+}
+.ac .ac-admin-scope svg { width: 15px; height: 15px; color: var(--rust); }
+.ac .ac-admin-metric {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  padding: clamp(12px, 2vw, 20px);
+  text-align: start;
+}
+.ac .ac-admin-metric:hover { border-color: var(--accent); }
+.ac .ac-admin-metric-top { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.ac .ac-admin-metric-top svg:first-child {
+  box-sizing: content-box;
+  padding: 6px;
+  border-radius: 9px;
+  color: var(--rust);
+  background: var(--warm);
+}
+.ac .ac-admin-metric-top svg:last-child { width: 15px; height: 15px; }
+.ac-admin-review-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ac-admin-review-summary p { flex: 1 1 160px; }
+.ac-admin-review-summary > svg { color: var(--rust); }
+.ac-admin-results-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 3px;
+}
+.ac-admin-results-head small {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--tint);
+}
+.ac-admin-empty-search {
+  align-items: center;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 13px;
+  gap: 12px;
+}
+.ac-admin-account-controls { display: grid; min-width: 0; gap: 10px; }
+.ac-admin-account-controls .ac-admin-control select { width: 100%; }
+.ac .ac-admin-body :is(.ac-admin-actions, .ac-admin-search) button { min-height: 44px; }
+@media (max-width: 430px) {
+  .ac .ac-admin-hero { grid-template-columns: auto minmax(0, 1fr); gap: 9px; }
+  .ac-admin-hero .ac-admin-intro-icon { width: 36px; height: 36px; }
+  .ac-admin-scope { grid-column: 2; justify-self: start; }
+  .ac .ac-admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+@media (min-width: 1050px) {
+  .ac-admin-panel { grid-template-columns: 174px minmax(0, 1fr); }
+  .ac-admin-tabbar {
+    position: sticky;
+    top: 78px;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    padding: 7px;
+  }
+  .ac .ac-admin-tab {
+    display: flex;
+    justify-content: start;
+    min-height: 46px;
+    padding-inline: 10px;
+    text-align: start;
+    gap: 8px;
+  }
+}
