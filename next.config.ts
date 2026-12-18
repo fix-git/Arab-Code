@@ -5,7 +5,8 @@ const config: NextConfig = {
   async headers() {
     return [
       {
-        source: "/:path*",
+        // The isolated shell sends its own, stricter headers and allows one parent.
+        source: "/:path((?!preview-runner$).*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },

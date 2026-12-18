@@ -40,8 +40,8 @@ import {
   MarkButton,
   Art,
   titleOf,
-  Preview,
 } from "./Components";
+import { Preview } from "./Preview";
 const icons = [
   FolderCode,
   PanelsTopLeft,
@@ -465,7 +465,6 @@ export function Studio({
                 aria-pressed={i === ix}
                 onClick={() => {
                   select(i);
-                  show(false);
                 }}
               >
                 <File />
@@ -519,7 +518,7 @@ export function Studio({
               onChange={(e) => update({ code: e.target.value })}
               placeholder="// …"
             />
-            {preview && <Preview files={doc.files} />}
+            {preview && <Preview files={doc.files} disabled={bad} />}
           </div>
           {doc.files.some((f) => /\.html?$/i.test(f.name)) && (
             <div className="ac-row ac-wrap">
@@ -531,8 +530,8 @@ export function Studio({
               </button>
               <small>
                 {t(
-                  "HTML وCSS فقط. لا تُشغّل سكربتات المستخدمين.",
-                  "HTML and CSS only. User scripts do not run.",
+                  "اضغط «تشغيل» لتجربة JavaScript، و«إعادة التشغيل» لتطبيق تعديلاتك.",
+                  "Select Run to start JavaScript and Restart to apply your edits.",
                 )}
               </small>
             </div>
@@ -666,7 +665,7 @@ export function Detail({
                   <Art w={w} sources={sources} interactive />
                 </div>
               ) : (
-                <Preview files={files} />
+                <Preview key={id} files={files} />
               )
             ) : (
               <>

@@ -1,7 +1,7 @@
 import {bioImageOrigins} from "./lib/bio-images";
 import { NextRequest, NextResponse } from "next/server";
 import { gatewayAddress } from "./lib/gateway";
-import { siteHost } from "./lib/site";
+import { runnerOrigin, runnerPath, siteHost } from "./lib/site";
 
 export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
@@ -31,6 +31,10 @@ export function proxy(req: NextRequest) {
   const headers = new Headers(req.headers);
   const nonce = btoa(crypto.randomUUID());
   headers.set("x-theme-nonce", nonce);
+  const runner =
+    !process.env.VERCEL && url.hostname === "localhost"
+      ? "http://127.0.0.1:" + url.port
+      : runnerOrigin;
   const policy = [
     "default-src 'self'",
     "script-src 'self' 'nonce-" +
@@ -39,6 +43,7 @@ export function proxy(req: NextRequest) {
       (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: " + bioImageOrigins.join(" "),
+    "frame-src " + runner + runnerPath,
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

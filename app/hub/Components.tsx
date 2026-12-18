@@ -289,29 +289,3 @@ export function DownloadFile({ file }: { file: FileItem }) {
     </button>
   );
 }
-export function Preview({ files }: { files: FileItem[] }) {
-  const { t } = useText();
-  const html =
-    files.find((f) => f.name === "index.html") ||
-    files.find((f) => /\.html?$/i.test(f.name));
-  const css = files
-    .filter((f) => f.name.endsWith(".css"))
-    .map((f) => f.code)
-    .join("\n");
-  if (!html)
-    return (
-      <pre className="ac-code" dir="ltr">
-        {files[0]?.code}
-      </pre>
-    );
-  // Untrusted HTML never shares the application's origin, scripts, forms or network.
-  return (
-    <iframe
-      className="ac-preview"
-      sandbox=""
-      referrerPolicy="no-referrer"
-      title={t("معاينة معزولة", "Isolated preview")}
-      srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'"><style>body{overflow-wrap:anywhere}*{-webkit-tap-highlight-color:transparent}${css}</style>${html.code.replace(/<\s*meta\b[^>]*>/gi, "").replace(/<\s*a\b/gi, "<span")}`}
-    />
-  );
-}

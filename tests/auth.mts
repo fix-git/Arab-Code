@@ -20,6 +20,33 @@ function session(res: Response, name = "session") {
   );
   return s.split(";")[0];
 }
+// The editor never runs project JS in the application origin.
+assert.equal((await get("/preview-runner")).status, 404);
+const shell = await fetch("http://127.0.0.1:3281/preview-runner");
+assert.equal(shell.status, 200);
+assert.equal(shell.headers.get("set-cookie"), null);
+assert.equal(shell.headers.get("x-frame-options"), null);
+const shellPolicy = shell.headers.get("content-security-policy")!.split("; ");
+for (const rule of [
+  "sandbox allow-scripts",
+  "frame-ancestors http://localhost:3281",
+  "default-src 'none'",
+  "frame-src 'none'",
+  "connect-src 'none'",
+  "worker-src 'none'",
+  "form-action 'none'",
+]) assert.ok(shellPolicy.includes(rule), rule);
+assert.doesNotMatch(shellPolicy.join("; "), /allow-same-origin|unsafe-eval/);
+const shellHtml = await shell.text();
+assert.ok(shellHtml.includes("arab-preview-v1"));
+assert.ok(shellHtml.includes("srcdoc"));
+assert.equal(shellHtml.match(/<\/script>/gi)?.length, 1);
+const appPolicy = (await get("/ar/login")).headers.get("content-security-policy")!;
+assert.match(appPolicy, /frame-ancestors 'none'/);
+assert.match(appPolicy, /script-src [^;]*'strict-dynamic'/);
+assert.match(appPolicy, /frame-src http:\/\/127\.0\.0\.1:3281\/preview-runner/);
+console.log("PASS isolated preview origin, channel and CSP boundaries");
+
 const credentials = {
   email: "qa@example.invalid",
   username: "qa_test",
