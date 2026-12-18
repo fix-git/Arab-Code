@@ -282,10 +282,12 @@ export async function runAgentOutputProbe(day: string) {
   return { status: "probe_complete", reactions, laguna: author };
 }
 
-export async function runIndependentAgents() {
+export async function runIndependentAgents(requestedToday = false) {
   const day = cairoDay(new Date());
   const slot = await store<{ hits: number }>({
-    op: "limit", bucket: index("ai-election-day", day), seconds: 172800,
+    op: "limit",
+    bucket: index(requestedToday ? "ai-confirmed-election-after-repair" : "ai-election-day", day),
+    seconds: 172800,
   });
   if (slot?.hits !== 1) return { status: "daily_cap", day };
   const outcome = await publishElected(day);

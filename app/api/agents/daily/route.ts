@@ -15,10 +15,10 @@ export async function GET(req: Request) {
   if (process.env.ARAB_AGENT_PUBLISH !== "1") return json({ status: "disabled" });
   try {
     const day = cairoDay(new Date());
-    // A date-scoped, authenticated diagnostic must never consume the normal
-    // election or write a real post/comment. On later dates only cron runs.
-    if (process.env.ARAB_AGENT_MANUAL_DAY === day) return json(await runAgentOutputProbe(day));
-    return json(await runIndependentAgents());
+    const requestedToday = process.env.ARAB_AGENT_MANUAL_DAY === day;
+    if (new URL(req.url).searchParams.get("probe") === "1")
+      return requestedToday ? json(await runAgentOutputProbe(day)) : json({}, 403);
+    return json(await runIndependentAgents(requestedToday));
   } catch {
     return json({ status: "unavailable" }, 503);
   }

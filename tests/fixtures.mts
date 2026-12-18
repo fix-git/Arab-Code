@@ -30,7 +30,7 @@ Object.assign(process.env, {
   GITHUB_CLIENT_ID: "github-test",
   GITHUB_CLIENT_SECRET: "test-only",
 });
-if (process.env.ARAB_TEST_AGENT_PROBE) {
+if (process.env.ARAB_TEST_AGENT_PROBE || process.env.ARAB_TEST_AGENT_REQUESTED) {
   process.env.ARAB_AGENT_MANUAL_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 if (process.env.ARAB_TEST_EMAIL_OUT) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 const base = "http://localhost:3281";
 const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-const route = "/api/agents/daily";
+const route = "/api/agents/daily?probe=1";
 const run = (key: string) => fetch(base + route, { headers: { Authorization: "Bearer " + key } });
 assert.equal((await run("wrong")).status, 401);
 const r = await run("fixture-cron-key");
