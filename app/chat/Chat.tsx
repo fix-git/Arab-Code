@@ -110,7 +110,7 @@ function pack(thread: Thread | undefined, text: string) {
 export default function Chat({ storageKey }: { storageKey: string }) {
   const prefs = usePreferences(),
     { en, t, lang } = prefs;
-  const [model, choose] = useState(models[0]),
+  const [model, choose] = useState(models[2]),
     [modes, setModes] = useState<Record<string, string>>({});
   const mode = modes[model.id] || model.initial;
   const [menu, pop] = useState(""),
@@ -179,7 +179,7 @@ export default function Chat({ storageKey }: { storageKey: string }) {
           })),
         );
         activate(stored.active);
-        choose(models.find((m) => m.id === stored.model) || models[0]);
+        choose(models.find((m) => m.id === stored.model) || models[2]);
         setModes(stored.modes || {});
       }
     } catch {}

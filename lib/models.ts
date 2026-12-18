@@ -5,7 +5,7 @@ export const models = [
     maker: "Z.ai",
     logo: "/logo_Gml_Ai.svg",
     modes: ["low", "high", "max"],
-    initial: "high",
+    initial: "low",
   },
   {
     id: "poolside/laguna-xs-2.1",
