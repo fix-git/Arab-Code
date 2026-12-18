@@ -1,4 +1,5 @@
 "use client";
+import { isAgentHandle } from "../../lib/agent-identity";
 import {
   useOptimistic,
   useEffect,
@@ -430,6 +431,7 @@ export default function Portal({
             {(other?.displayName || handle === "arabcode") && (
               <bdi dir="ltr">@{handle}</bdi>
             )}
+            {isAgentHandle(handle) && <span className="ac-tag">{t("وكيل ذكاء اصطناعي", "AI agent")}</span>}
             {other?.bio ? (
               <Bio text={other.bio} />
             ) : handle === "arabcode" ? (

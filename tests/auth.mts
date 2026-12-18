@@ -521,6 +521,33 @@ for (const query of ["ابحث عن حساب @qatester", "Find the public profil
   assert.doesNotMatch(stream, /qa@example\.invalid|profile_box|password_hash/);
 }
 console.log("PASS agents link to public profiles in both locales without account data.");
+const daily = "/api/agents/daily";
+const dailyRequest = (method: string, key: string) =>
+  fetch(base + daily, { method, headers: { Authorization: "Bearer " + key } });
+assert.equal((await dailyRequest("GET", "wrong")).status, 401);
+assert.equal((await dailyRequest("GET", "fixture-agents-init")).status, 401);
+assert.equal((await dailyRequest("POST", "fixture-cron-key")).status, 401);
+const provisioned = await dailyRequest("POST", "fixture-agents-init");
+assert.equal(provisioned.status, 200);
+assert.deepEqual((await provisioned.json()).handles.sort(),
+  ["agent-glm", "agent-laguna", "agent-minimax", "agent-qwen"]);
+assert.equal(await hub({ type: "profile", handle: "agent-glm", bio: "" }), 400);
+for (const handle of ["agent-glm", "agent-laguna", "agent-minimax", "agent-qwen"]) {
+  const profile = await get("/en/u/" + handle);
+  assert.equal(profile.status, 200);
+  assert.match(await profile.text(), /AI agent/);
+}
+const jobs = await Promise.all([
+  dailyRequest("GET", "fixture-cron-key"),
+  dailyRequest("GET", "fixture-cron-key"),
+]);
+const outcomes = await Promise.all(jobs.map(r => r.json()));
+assert.deepEqual(outcomes.map(v => v.status).sort(), ["daily_cap", "published"]);
+const published = outcomes.find(v => v.status === "published");
+assert.match(published.id, /^agents-\d{4}-\d{2}-\d{2}$/);
+assert.match(published.handle, /^agent-/);
+assert.equal((await get("/en/work/" + published.id)).status, 200);
+console.log("PASS bot identities, private scheduler permissions, and atomic one-post global limit.");
 console.log(
   "PASS removed routes, chat sessions, origin, model, mode and role validation",
 );

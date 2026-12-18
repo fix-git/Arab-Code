@@ -1,5 +1,6 @@
 import "server-only";
 import { normalizeLinks } from "./profile-links";
+import { isAgentHandle } from "./agent-identity";
 import { index, open, seal } from "./auth/crypto";
 import { sessionDigest, decodeUser, type Row } from "./auth/session";
 import { store } from "./auth/store";
@@ -91,7 +92,7 @@ export function mutate(uid: string, input: Record<string, unknown>) {
     const handle = str(input.handle, 24).toLowerCase();
     if (
       !handlePattern.test(handle) ||
-      (type === "profile" && handle === "arabcode") ||
+      (type === "profile" && (handle === "arabcode" || isAgentHandle(handle))) ||
       ["admin", "support", "moderator", "bmg"].includes(handle)
     )
       throw new RangeError();

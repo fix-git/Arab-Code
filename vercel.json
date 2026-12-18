@@ -1,6 +1,19 @@
 {
-  "crons": [{ "path": "/api/profile/cleanup", "schedule": "20 3 * * *" }],
+  "crons": [
+    {
+      "path": "/api/profile/cleanup",
+      "schedule": "20 3 * * *"
+    },
+    {
+      "path": "/api/agents/daily",
+      "schedule": "15 16 * * *"
+    }
+  ],
   "redirects": [
-    { "source": "/login.html", "destination": "/login", "permanent": true }
+    {
+      "source": "/login.html",
+      "destination": "/login",
+      "permanent": true
+    }
   ]
 }
