@@ -1,5 +1,9 @@
 import { LinkEditor } from "./ProfileLinks";
-import { normalizeLinks, type ProfileLinks } from "../../lib/profile-links";
+import {
+  normalizeLinks,
+  siteLimit,
+  type ProfileLinks,
+} from "../../lib/profile-links";
 import { PhotoEditor } from "./Profile";
 import { Bio } from "./Bio";
 import { useState } from "react";
@@ -54,14 +58,21 @@ export function SettingsPage({
           e.preventDefault();
           S("");
           if (saving) return;
-          let clean: ProfileLinks;
+          let clean: ProfileLinks | undefined;
+          const keepLegacyLinks =
+            links.sites.length > siteLimit &&
+            JSON.stringify(links) === JSON.stringify(me.links);
           try {
-            clean = normalizeLinks(links);
+            if (!keepLegacyLinks) clean = normalizeLinks(links);
           } catch {
             S(
               t(
-                "راجع أسماء الأزرار والروابط قبل الحفظ.",
-                "Check the button labels and URLs before saving.",
+                links.sites.length > siteLimit
+                  ? `قلّل روابط المواقع والمشاريع إلى ${siteLimit} قبل حفظ تغييرات الروابط.`
+                  : "راجع أسماء الأزرار والروابط قبل الحفظ.",
+                links.sites.length > siteLimit
+                  ? `Reduce websites and projects to ${siteLimit} before saving link changes.`
+                  : "Check the button labels and URLs before saving.",
               ),
             );
             return;

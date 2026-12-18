@@ -2,8 +2,8 @@ export type ProfileLinks = {
   sites: { label: string; url: string }[];
   social: string[];
 };
-export const siteLimit = 12,
-  socialLimit = 4,
+export const siteLimit = 8,
+  socialLimit = 8,
   maxURL = 1024,
   maxLabel = 48;
 const unsafe = /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/;

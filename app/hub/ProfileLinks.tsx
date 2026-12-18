@@ -165,6 +165,14 @@ export function LinkEditor({
           siteLimit,
           () => update({ ...links, sites: [...sites, { label: "", url: "" }] }),
         )}
+        {sites.length > siteLimit && (
+          <small>
+            {t(
+              `روابطك الحالية محفوظة. لو هتعدّل الروابط، قلّل روابط المواقع والمشاريع إلى ${siteLimit}.`,
+              `Your existing links are saved. To edit links, reduce websites and projects to ${siteLimit}.`,
+            )}
+          </small>
+        )}
         {sites.length === 0 && (
           <small>
             {t(
