@@ -26,7 +26,7 @@ export function proxy(req: NextRequest) {
     res.headers.set("Cache-Control", "private, no-store");
     return res;
   }
-  const protectedPage = /^\/(ar|en)\/(account|login)\/?$/.test(path);
+  const protectedPage = !/^\/(ar|en)(?:\/privacy)?\/?$/.test(path);
   const headers = new Headers(req.headers);
   const nonce = btoa(crypto.randomUUID());
   headers.set("x-theme-nonce", nonce);
@@ -65,6 +65,7 @@ export const config = {
     "/login",
     "/login.html",
     "/account",
+    "/:area(home|explore|community|workspace|saved|marketplace|tools|ai|learn|notifications|settings|pricing|studio|create|u|work)/:path*",
     "/ar/:path*",
     "/en/:path*",
   ],

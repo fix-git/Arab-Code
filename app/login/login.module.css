@@ -155,10 +155,6 @@
   background: var(--panel);
   color: var(--ink);
 }
-.field input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 .field input::placeholder {
   color: var(--sub);
   opacity: 0.8;
@@ -179,9 +175,6 @@
   color: var(--sub);
   border-radius: 8px;
 }
-.reveal:hover {
-  color: var(--ink);
-}
 .primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -193,7 +186,6 @@
 }
 .primary:hover {
   background: var(--accent-hover);
-  border-color: var(--accent-hover);
 }
 .primary:active {
   transform: translateY(1px);

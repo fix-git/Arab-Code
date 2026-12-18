@@ -17,7 +17,8 @@ type Theme = "light" | "dark";
 function displayTheme(theme: Theme) {
   document.documentElement.classList.toggle("dark", theme === "dark");
   const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-  if (icon && icon.getAttribute("href") !== logoUrl(theme)) icon.href = logoUrl(theme);
+  if (icon && icon.getAttribute("href") !== logoUrl(theme))
+    icon.href = logoUrl(theme);
 }
 
 function applyTheme(theme: Theme) {
@@ -40,10 +41,11 @@ function toggleTheme() {
     localStorage.setItem("bmg-theme", next);
   } catch {}
 }
-export function usePreferences() {
+export function usePreferences(listen = true) {
   const lang = useParams<{ lang: string }>().lang === "en" ? "en" : "ar";
   const en = lang === "en";
   useEffect(() => {
+    if (!listen) return;
     function restore() {
       try {
         const theme = document.cookie.match(
@@ -72,7 +74,7 @@ export function usePreferences() {
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [listen]);
   function toggleLanguage() {
     window.location.assign(
       (en ? "/ar" : "/en") +

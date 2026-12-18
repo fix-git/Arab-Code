@@ -48,7 +48,7 @@ summary {
     transform 0.18s;
 }
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 2px dashed var(--sub);
   outline-offset: 3px;
 }
 svg {
@@ -122,7 +122,6 @@ svg {
 .tabs button:hover,
 .tool:hover,
 .copy:hover {
-  color: white;
   background: #ffffff13;
 }
 .stage {
@@ -134,7 +133,8 @@ svg {
   overflow: hidden;
 }
 .output,
-pre {
+.site pre,
+.expanded pre {
   position: absolute;
   inset: 0;
 }
@@ -425,7 +425,7 @@ nav {
 }
 nav a:hover,
 nav a[aria-current],
-.tools button:hover,
+
 .steps button:hover strong,
 .more:hover,
 .empty button {
@@ -496,7 +496,7 @@ kbd {
 }
 .action:hover {
   background: var(--accent-hover);
-  border-color: var(--accent-hover);
+
 }
 .login:hover,
 .copyCode:hover,
@@ -654,9 +654,10 @@ h1 {
   cursor: pointer;
   width: 100%;
 }
-.selector:focus-within,
-.options label:focus-within {
-  outline: 2px solid var(--accent);
+.selector:has(:focus-visible),
+.options label:has(:focus-visible) {
+  outline: 2px dashed var(--sub);
+  outline-offset: 4px;
 }
 .modes {
   gap: 2px;
@@ -875,9 +876,7 @@ body:has(dialog[open]) {
   border-radius: 12px;
   overflow: hidden;
 }
-.finder form:focus-within {
-  border-color: var(--sub);
-}
+
 .field {
   padding: 12px 16px;
   gap: 10px;
@@ -1377,3 +1376,17 @@ body:has(dialog[open]) {
     display: none;
   }
 }
+
+*, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+::selection { color:var(--ink); background:color-mix(in srgb,var(--accent) 26%,var(--paper)); }
+input,select,textarea { accent-color:var(--accent); caret-color:var(--ink); }
+input:focus,textarea:focus,select:focus {outline:none}
+input:-webkit-autofill, input:-webkit-autofill:focus, textarea:-webkit-autofill {
+  -webkit-text-fill-color:var(--ink); -webkit-box-shadow:0 0 0 1000px var(--panel) inset;
+}
+:root[data-keys] :is(input,textarea,select):focus-visible {
+ outline:2px dashed var(--sub);outline-offset:4px;
+}
+:root[data-keys] .finder form:focus-within {outline:2px dashed var(--sub);outline-offset:4px}
+:root:not([data-keys]) :where(button,a,summary):focus {outline:none}
+@media (forced-colors:active){:focus-visible {outline:2px solid Highlight!important;outline-offset:3px}}

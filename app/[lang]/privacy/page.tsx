@@ -29,6 +29,15 @@ export default async function PrivacyPage({ params }: Props) {
   const other = en ? "ar" : "en";
   const sections = [
     {
+      title: t("المشاريع والملف العام", "Projects and public profiles"),
+      paragraphs: [
+        t("نخزّن اسم المستخدم العام والنبذة والأعمال والتفاعلات لعرضها وإدارة حسابك. نختار معرّفًا مستعارًا منفصلًا عن بيانات الدخول ويمكنك تغييره. يستطيع أي زائر رؤية صفحتك العامة وأعمالك المنشورة وتعليقاتك. تظهر الملفات المنشورة مجانًا للجميع. لا تضع فيها أسرارًا. تبقى المسودات وملفات المنتجات المدفوعة وقائمة المحفوظات خاصة بك. يصل إشعار بالإعجاب أو المتابعة إلى صاحب الحساب.",
+          "We store your public handle, bio, works and interactions to display content and manage your account. We assign a pseudonym separate from sign-in data. You can change it. Visitors can see your public profile, published works and comments. Free published source files are public. Keep secrets out of them. Drafts, paid product files and your saved list are private. Likes and follows notify the account owner."),
+        t("يمكنك حذف أعمالك وتعليقاتك أو إلغاء النشر. نخزّنها حتى تحذفها أو يُحذف الحساب. لا يزيل الحذف النسخ التي نزّلها آخرون. تعالج أدوات المطورين والمساعد المحلي المدخلات في متصفحك.",
+          "You can delete works and comments or unpublish works. We keep them until deleted or your account is removed. Deletion cannot remove copies others downloaded. Developer tools and the local assistant process input in your browser.")
+      ],
+    },
+    {
       title: t("تسجيل الدخول باستخدام Google", "Signing in with Google"),
       paragraphs: [
         t(

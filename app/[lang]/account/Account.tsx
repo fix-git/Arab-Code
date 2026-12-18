@@ -32,7 +32,7 @@ export default function Account({ name, email, provider, verified }: Props) {
       <div className={styles.bar}>
         <a
           className={styles.mark}
-          href={"/" + lang}
+          href={"/" + lang + "/home"}
           aria-label={t("الرئيسية", "Home")}
         >
           <Mark />
@@ -62,7 +62,7 @@ export default function Account({ name, email, provider, verified }: Props) {
             )}
           </p>
         )}
-        <a className={styles.primary} href={"/" + lang}>
+        <a className={styles.primary} href={"/" + lang + "/home"}>
           {t("العودة للرئيسية", "Back to home")}
         </a>
         <button

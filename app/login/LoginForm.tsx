@@ -132,7 +132,7 @@ export default function LoginForm({
         return;
       }
       if (action.startsWith("start/")) window.location.assign(data.url);
-      else window.location.replace("/" + lang + "/account");
+      else window.location.replace("/" + lang + "/home");
     } catch {
       setBusy(false);
       setNotice("service");

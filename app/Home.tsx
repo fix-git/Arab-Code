@@ -181,10 +181,10 @@ export default function Home({
             />
             <a
               className="login"
-              href={`/${lang}/${signedIn ? "account" : "login"}`}
+              href={`/${lang}/${signedIn ? "home" : "login"}`}
             >
               {signedIn
-                ? t("حسابي", "My account")
+                ? t("مساحتي", "My space")
                 : t("تسجيل الدخول", "Log in")}
             </a>
             <a className="action start" href="#explore" onClick={tryDemo}>

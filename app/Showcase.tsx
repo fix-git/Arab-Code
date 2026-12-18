@@ -32,7 +32,7 @@ const names = [
   ["مؤقّت التركيز", "Focus timer"],
   ["مولّد الألوان", "Palette generator"],
 ];
-function Demo({ item, sources, paused, en }: DemoProps & { paused?: boolean }) {
+export function Demo({ item, sources, paused, en }: DemoProps & { paused?: boolean }) {
   switch (item) {
     case 1:
       return (

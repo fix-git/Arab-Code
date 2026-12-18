@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props) {
 }
 export default async function LoginPage({ params, searchParams }: Props) {
   const lang = (await params).lang === "en" ? "en" : "ar";
-  if (await currentUser().catch(() => null)) redirect("/" + lang + "/account");
+  if (await currentUser().catch(() => null)) redirect("/" + lang + "/home");
   return (
     <LoginForm
       error={(await searchParams).error === "oauth"}

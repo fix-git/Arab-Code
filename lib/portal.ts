@@ -1,0 +1,151 @@
+import "server-only";
+import { index, open, seal } from "./auth/crypto";
+import { store } from "./auth/store";
+import { kinds, maxBytes, type Snapshot, type FileItem } from "./hub";
+import type { Command } from "../db/worker";
+import { randomUUID } from "node:crypto";
+type Action = Extract<Command, { op: "hub" }>["action"];
+export const keyPattern = /^[a-zA-Z0-9_-]{1,48}$/;
+const handlePattern = /^[a-z][a-z0-9_-]{2,23}$/;
+function execute<R>(uid: string, action: Action) {
+  return store<R>({
+    op: "hub",
+    alias: "dev-" + index("alias", uid).slice(0, 12).toLowerCase(),
+    uid,
+    action,
+  });
+}
+export async function snapshot(uid: string, item: string, person: string) {
+  const data = await execute<Snapshot>(uid, { type: "list", item, person });
+  if (!data.me) throw Error("Missing profile");
+  if (data.source?.startsWith("v1:"))
+    data.source = JSON.stringify(
+      open<FileItem[]>("files:" + uid + ":" + item, data.source.slice(3)),
+    );
+  return data;
+}
+function str(raw: unknown, max: number) {
+  if (typeof raw !== "string" || raw.length > max || raw.includes("\0"))
+    throw new RangeError();
+  return raw.trim();
+}
+export function mutate(uid: string, input: Record<string, unknown>) {
+  const type = input.type;
+  const item = str(input.item ?? "", 48);
+  if (item && !keyPattern.test(item)) throw new RangeError();
+  const on = input.on === true;
+  if (type === "read") return execute(uid, { type });
+  if (type === "profile" || type === "follow") {
+    const handle = str(input.handle, 24).toLowerCase();
+    if (
+      !handlePattern.test(handle) ||
+      ["arabcode", "admin", "support", "moderator", "bmg"].includes(handle)
+    )
+      throw new RangeError();
+    if (
+      type === "profile" &&
+      handle.startsWith("dev-") &&
+      handle !== "dev-" + index("alias", uid).slice(0, 12).toLowerCase()
+    )
+      throw new RangeError();
+    return execute(
+      uid,
+      type === "profile"
+        ? { type, handle, bio: str(input.bio, 180) }
+        : { type, handle, on },
+    );
+  }
+  if (type === "removeComment")
+    return execute(uid, { type, key: str(input.key, 48) });
+  if (type === "write") {
+    const { kind, files, revision } = input;
+    if (
+      !kinds.some((k) => k === kind) ||
+      typeof kind !== "string" ||
+      !Number.isSafeInteger(revision) ||
+      typeof revision !== "number" ||
+      revision < 0 ||
+      !!revision !== !!item
+    )
+      throw new RangeError();
+    const title = str(input.title, 86),
+      summary = str(input.summary, 1600),
+      tech = str(input.tech, 36);
+    const price = kind === "product" ? Number(input.price) : 0;
+    if (
+      !Number.isSafeInteger(price) ||
+      price < 0 ||
+      price > 99999 ||
+      !Array.isArray(files) ||
+      files.length > 30
+    )
+      throw new RangeError();
+    const live = input.live === true ? 1 : 0;
+    const names = new Set<string>();
+    const clean = files.map((f) => {
+      const name = str(f?.name, 90);
+      if (
+        !name ||
+        name.includes("..") ||
+        /[\\:\x00-\x1f]/.test(name) ||
+        name.startsWith("/") ||
+        names.has(name) ||
+        typeof f.code !== "string" ||
+        f.code.includes("\0")
+      )
+        throw new RangeError();
+      names.add(name);
+      return { name, code: f.code };
+    });
+    if (
+      !title ||
+      !clean.length ||
+      Buffer.byteLength(JSON.stringify(clean)) > maxBytes ||
+      (live &&
+        (kind === "post" || kind === "product"
+          ? !summary || (kind === "product" && !price)
+          : !clean.some((f) => f.code.trim())))
+    )
+      throw new RangeError();
+    const id = item || randomUUID();
+    const source =
+      !live || price
+        ? "v1:" + seal("files:" + uid + ":" + id, clean)
+        : JSON.stringify(
+            kind === "post" ? [{ name: "post.txt", code: "" }] : clean,
+          );
+    return execute(uid, {
+      type,
+      item: id,
+      revision,
+      title,
+      summary,
+      kind,
+      tech,
+      price,
+      source,
+      live,
+    });
+  }
+  if (!item) throw new RangeError();
+  if (type === "delete") return execute(uid, { type, item });
+  if (type === "mark") {
+    const { kind } = input;
+    if (kind === "like" || kind === "save" || kind === "comment") {
+      const message = kind === "comment" ? str(input.message, 800) : "";
+      if (kind === "comment" && (!message || !on)) throw new RangeError();
+      return execute(uid, {
+        type,
+        kind,
+        on,
+        message,
+        item,
+        key:
+          kind === "comment"
+            ? randomUUID()
+            : index("event", uid + ":" + kind + ":" + item),
+      });
+    }
+  }
+  throw new RangeError();
+}

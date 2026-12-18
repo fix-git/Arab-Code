@@ -112,7 +112,7 @@ for (const provider of ["github", "google"]) {
     assert.equal(
       cb.headers.get("location"),
       "https://arabcode.bmg-inc.web.id/en/" +
-        (mode === "bad-state" ? "login?error=oauth" : "account"),
+        (mode === "bad-state" ? "login?error=oauth" : "home"),
     );
     if (mode !== "bad-state") {
       const profile = await (await get("/en/account", session(cb))).text();

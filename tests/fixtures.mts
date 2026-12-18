@@ -43,12 +43,12 @@ const env = {
           return st.get(...args) ?? null;
         },
         async run() {
-          st.run(...args);
+          return { results: st.all(...args) };
         },
       };
     },
-    async batch(statements: { run(): Promise<void> }[]) {
-      for (const stmt of statements) await stmt.run();
+    async batch(statements: { run(): Promise<unknown> }[]) {
+      return Promise.all(statements.map((stmt) => stmt.run()));
     },
   },
 };

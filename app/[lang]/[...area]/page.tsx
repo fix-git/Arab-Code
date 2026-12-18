@@ -1,0 +1,90 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { notFound, redirect } from "next/navigation";
+import { currentUser } from "../../../lib/auth/session";
+import { keyPattern, snapshot } from "../../../lib/portal";
+import { kinds } from "../../../lib/hub";
+import Portal from "../../hub/Portal";
+import { pages } from "../../hub/pages";
+type Props = { params: Promise<{ lang: string; area: string[] }> };
+export async function generateMetadata({ params }: Props) {
+  const { lang, area } = await params;
+  const title = pages.find(([slug]) => slug === area[0]);
+  return {
+    title: (title?.[lang === "ar" ? 1 : 2] || "Arab code") + " | Arab code",
+    robots: { index: false, follow: false },
+  };
+}
+export default async function Page({ params }: Props) {
+  const { lang, area } = await params;
+  const [slug, id = ""] = area;
+  if (
+    !pages.some(([s]) => s === slug) ||
+    area.length > 2 ||
+    (id && !keyPattern.test(id)) ||
+    (slug === "work" && !id) ||
+    (id && !["work", "studio", "u"].includes(slug))
+  )
+    notFound();
+  const en = lang === "en";
+  const user = await currentUser().catch(() => undefined);
+  if (user === null && !((slug === "u" || slug === "work") && id))
+    redirect("/" + lang + "/login");
+  const data =
+    user === undefined
+      ? null
+      : await snapshot(
+          user?.id || "",
+          slug === "work" || slug === "studio" ? id : "",
+          slug === "u" ? id.toLowerCase() : "",
+        ).catch(() => null);
+  if (!data)
+    return (
+      <main style={{ maxWidth: 550, margin: "18vh auto", padding: 24 }}>
+        <h1>Arab code</h1>
+        <p>
+          {en
+            ? "Cannot load your space right now."
+            : "تعذّر تحميل مساحتك حاليًا."}
+        </p>
+        <a href={"/" + lang + "/" + area.join("/")}>
+          {en ? "Try again" : "حاول مجددًا"}
+        </a>{" "}
+        · <a href={"/" + lang + "/account"}>{en ? "Account" : "حسابي"}</a>
+      </main>
+    );
+  if (slug === "work" && !data.works.some((x) => x.id === id)) notFound();
+  if (
+    slug === "studio" &&
+    id &&
+    !kinds.some((k) => k === id) &&
+    !data.works.some((x) => x.id === id && x.mine)
+  )
+    notFound();
+  if (
+    slug === "u" &&
+    id &&
+    id !== "arabcode" &&
+    !data.people.some((p) => p.handle === id.toLowerCase())
+  )
+    notFound();
+  const sources = ["Dunes.tsx", "Orbit.html", "Timer.tsx", "Palette.tsx"].map(
+    (f) => readFileSync(join(process.cwd(), "app", "examples", f), "utf8"),
+  );
+  return (
+    <Portal
+      key={area.join("/")}
+      {...{ data, sources, slug, id }}
+      name={user?.name || ""}
+      account={
+        slug === "settings" && user
+          ? {
+              email: user.email,
+              provider: user.provider,
+              verified: user.verified,
+            }
+          : undefined
+      }
+    />
+  );
+}

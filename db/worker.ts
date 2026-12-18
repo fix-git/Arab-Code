@@ -11,7 +11,217 @@ type Bindings = {
   };
   VERIFY_KEY: string;
 };
+type HubAction =
+  | { type: "list"; item: string; person: string }
+  | {
+      type: "write";
+      item: string;
+      title: string;
+      summary: string;
+      tech: string;
+      kind: string;
+      price: number;
+      source: string;
+      live: number;
+      revision: number;
+    }
+  | { type: "delete"; item: string }
+  | { type: "profile"; handle: string; bio: string }
+  | { type: "follow"; handle: string; on: boolean }
+  | {
+      type: "mark";
+      item: string;
+      kind: "like" | "save" | "comment";
+      message: string;
+      on: boolean;
+      key: string;
+    }
+  | { type: "removeComment"; key: string }
+  | { type: "read" };
+type HubCommand = { op: "hub"; uid: string; alias: string; action: HubAction };
+async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
+  const sql = (q: string, ...args: (string | number)[]) =>
+    db.prepare(q).bind(...args);
+  const now = Date.now();
+  const ok = { ok: true };
+  const setup = sql(
+    "INSERT OR IGNORE INTO creators(uid,handle) VALUES(?,?)",
+    uid,
+    alias,
+  );
+  if (a.type === "list") {
+    const { item, person } = a;
+    const results = (await db.batch([
+      uid ? setup : db.prepare("SELECT 1"),
+      sql("SELECT handle,bio,seen FROM creators WHERE uid=?", uid),
+      sql(
+        `WITH pool AS (
+       SELECT id FROM (SELECT id FROM works WHERE live=1 ORDER BY updated DESC LIMIT 100)
+       UNION SELECT id FROM works WHERE uid=?
+       UNION SELECT target FROM interactions WHERE uid=? AND kind='save'
+       UNION SELECT id FROM works WHERE id=? OR uid IS NULL OR uid=(SELECT uid FROM creators WHERE handle=?)
+     )
+     SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,
+       COALESCE(c.handle,'arabcode') handle, COALESCE(w.uid=?,0) mine,
+       (SELECT count(*) FROM interactions WHERE target=w.id AND kind='like') likes,
+       (SELECT count(*) FROM interactions WHERE target=w.id AND kind='save') saves,
+       (SELECT count(*) FROM interactions WHERE target=w.id AND kind='comment') replies,
+       EXISTS(SELECT 1 FROM interactions WHERE target=w.id AND uid=? AND kind='like') liked,
+       EXISTS(SELECT 1 FROM interactions WHERE target=w.id AND uid=? AND kind='save') saved
+     FROM pool JOIN works w ON pool.id=w.id LEFT JOIN creators c ON c.uid=w.uid
+     WHERE w.live=1 OR w.uid=? ORDER BY w.updated DESC, w.rowid`,
+        uid,
+        uid,
+        item,
+        person,
+        uid,
+        uid,
+        uid,
+        uid,
+      ),
+      sql(
+        `SELECT c.handle,c.bio,(SELECT count(*) FROM follows WHERE target=c.uid) followers,
+      EXISTS(SELECT 1 FROM follows WHERE uid=? AND target=c.uid) following
+      FROM creators c WHERE c.uid=? OR c.handle=? OR EXISTS(SELECT 1 FROM works WHERE uid=c.uid AND live=1)
+      OR EXISTS(SELECT 1 FROM follows WHERE uid=? AND target=c.uid)
+      ORDER BY c.uid=? DESC,c.handle=? DESC,following DESC,followers DESC LIMIT 100`,
+        uid,
+        uid,
+        person,
+        uid,
+        uid,
+        person,
+      ),
+      sql(
+        `SELECT i.id,c.handle,i.kind,i.message,i.stamp,i.target,w.title FROM interactions i
+      JOIN creators c ON c.uid=i.uid JOIN works w ON w.id=i.target
+      WHERE w.uid=? AND i.uid<>? AND i.kind IN ('like','comment')
+      UNION ALL SELECT 'follow-'||f.stamp||c.handle,c.handle,'follow','',f.stamp,'','' FROM follows f
+      JOIN creators c ON c.uid=f.uid WHERE f.target=? ORDER BY stamp DESC LIMIT 50`,
+        uid,
+        uid,
+        uid,
+      ),
+      sql(
+        `SELECT i.id,c.handle,i.kind,i.message,i.stamp,i.target,w.title FROM interactions i
+      JOIN creators c ON c.uid=i.uid JOIN works w ON w.id=i.target
+      WHERE w.id=? AND (w.live=1 OR w.uid=?) AND i.kind='comment' ORDER BY i.stamp DESC LIMIT 100`,
+        item,
+        uid,
+      ),
+      sql(
+        "SELECT source FROM works WHERE id=? AND (uid=? OR (live=1 AND price=0))",
+        item,
+        uid,
+      ),
+    ])) as { results: Record<string, unknown>[] }[];
+    const [, me, works, people, events, comments, doc] = results.map(
+      (s) => s.results,
+    );
+    return {
+      me: uid ? me[0] : { handle: "", bio: "", seen: 0 },
+      works,
+      people,
+      events,
+      comments,
+      source: doc[0]?.source,
+    };
+  }
+  if (!uid) throw new Error("Session required");
+  await setup.run();
+  switch (a.type) {
+    case "profile":
+      return sql(
+        "UPDATE OR IGNORE creators SET handle=?,bio=? WHERE uid=? RETURNING handle",
+        a.handle,
+        a.bio,
+        uid,
+      ).first();
+    case "read":
+      await sql("UPDATE creators SET seen=? WHERE uid=?", now, uid).run();
+      return ok;
+    case "write": {
+      const fields = [
+        a.title,
+        a.summary,
+        a.kind,
+        a.tech,
+        a.price,
+        a.source,
+        a.live,
+        now,
+      ];
+      if (!a.revision)
+        return sql(
+          `INSERT OR IGNORE INTO works(title,summary,kind,tech,price,source,live,updated,id,uid)
+     SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM works WHERE uid=?)<100 RETURNING id,updated`,
+          ...fields,
+          a.item,
+          uid,
+          uid,
+        ).first();
+      return sql(
+        `UPDATE works SET title=?,summary=?,kind=?,tech=?,price=?,source=?,live=?,updated=?
+    WHERE id=? AND uid=? AND updated=? RETURNING id,updated`,
+        ...fields,
+        a.item,
+        uid,
+        a.revision,
+      ).first();
+    }
+    case "delete":
+      return sql(
+        "DELETE FROM works WHERE id=? AND uid=? RETURNING id",
+        a.item,
+        uid,
+      ).first();
+    case "follow":
+      if (a.on)
+        await sql(
+          "INSERT OR IGNORE INTO follows SELECT ?,uid,? FROM creators WHERE handle=? AND uid<>?",
+          uid,
+          now,
+          a.handle,
+          uid,
+        ).run();
+      else
+        await sql(
+          "DELETE FROM follows WHERE uid=? AND target=(SELECT uid FROM creators WHERE handle=?)",
+          uid,
+          a.handle,
+        ).run();
+      return ok;
+    case "mark":
+      if (a.on)
+        await sql(
+          "INSERT OR IGNORE INTO interactions SELECT ?,?,id,?,?,? FROM works WHERE id=? AND live=1",
+          a.key,
+          uid,
+          a.kind,
+          a.message,
+          now,
+          a.item,
+        ).run();
+      else
+        await sql(
+          "DELETE FROM interactions WHERE uid=? AND target=? AND kind=?",
+          uid,
+          a.item,
+          a.kind,
+        ).run();
+      return ok;
+    case "removeComment":
+      return sql(
+        "DELETE FROM interactions WHERE id=? AND kind='comment' AND (uid=? OR target IN (SELECT id FROM works WHERE uid=?)) RETURNING id",
+        a.key,
+        uid,
+        uid,
+      ).first();
+  }
+}
+
 export type Command =
+  | HubCommand
   | { op: "limit"; bucket: string; seconds: number }
   | { op: "lookup"; key: string }
   | {
@@ -34,6 +244,8 @@ async function run(db: Bindings["DB"], cmd: Command) {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "hub":
+      return hub(db, cmd);
     case "limit": {
       const row = await sql(
         `INSERT INTO request_limits(bucket,hits,expires_at) VALUES(?,1,unixepoch()+?)
@@ -113,7 +325,7 @@ export default {
     )
       return response(null, 404);
     const length = Number(request.headers.get("content-length"));
-    if (!(length > 0 && length <= 8192)) return response(null, 413);
+    if (!(length > 0 && length <= 160000)) return response(null, 413);
     const signature = request.headers.get("x-signature");
     const time = request.headers.get("x-time");
     if (

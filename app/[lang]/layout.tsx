@@ -5,6 +5,7 @@ import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/vazirmatn";
 import { logoUrl } from "../../lib/logo";
 import "../home.css";
+import FocusMode from "../FocusMode";
 
 // Existing visitors may only have a localStorage preference. Apply it before
 // the browser can paint the body, even if the React bundle is still loading.
@@ -25,7 +26,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: en
       ? "Explore code and share your projects with Arab developers."
       : "انشر مشاريعك، شارك أكوادك، وتعلّم من تجارب مطورين عرب في Arab code.",
-    icons: { icon: { url: logoUrl(dark ? "dark" : "light"), type: "image/svg+xml" } },
+    icons: {
+      icon: { url: logoUrl(dark ? "dark" : "light"), type: "image/svg+xml" },
+    },
   };
 }
 export default async function Layout({
@@ -51,7 +54,10 @@ export default async function Layout({
           />
         )}
       </head>
-      <body>{children}</body>
+      <body>
+        <FocusMode />
+        {children}
+      </body>
     </html>
   );
 }

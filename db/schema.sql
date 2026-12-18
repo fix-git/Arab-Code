@@ -24,3 +24,39 @@ CREATE TABLE IF NOT EXISTS request_limits (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS limits_expiry ON request_limits(expires_at);
+
+-- The login profile is never reused as a public profile.
+CREATE TABLE IF NOT EXISTS creators (
+  uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  handle TEXT UNIQUE NOT NULL, bio TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS works (
+  id TEXT PRIMARY KEY, uid TEXT REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, title TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '',
+  tech TEXT NOT NULL, source TEXT NOT NULL DEFAULT '', price INTEGER NOT NULL DEFAULT 0,
+  live INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS works_live ON works(live,updated DESC);
+CREATE INDEX IF NOT EXISTS works_owner ON works(uid,updated DESC);
+CREATE TABLE IF NOT EXISTS interactions (
+  id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, message TEXT NOT NULL DEFAULT '', stamp INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS by_work ON interactions(target,kind,stamp);
+CREATE INDEX IF NOT EXISTS by_actor ON interactions(uid,kind,stamp);
+CREATE TABLE IF NOT EXISTS follows (
+  uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stamp INTEGER NOT NULL, PRIMARY KEY(uid,target)
+);
+CREATE INDEX IF NOT EXISTS by_creator ON follows(target,stamp);
+INSERT OR IGNORE INTO works(id,kind,title,tech,live) VALUES
+ ('dunes','component','Moving dunes','Canvas · TypeScript',1),
+ ('orbit','web','Orbit','HTML · CSS',1),
+ ('timer','component','Focus timer','React · TypeScript',1),
+ ('palette','component','Palette generator','React · CSS',1);
+
+INSERT OR IGNORE INTO works(id,kind,title,tech,live,source) VALUES
+ ('journal','project','Travel journal','HTML · CSS',1,'[{"name":"index.html","code":"<main>\n  <div>FIELD NOTES &nbsp; / &nbsp; 01</div>\n  <h1>Wadi Rum</h1>\n  <p>A night under a sky full of stars.</p>\n</main>"},{"name":"style.css","code":"body {\n  margin: 0;\n  display: grid;\n  place-items: center;\n  font: 16px system-ui;\n  color: #fee7cc;\n  min-height: 100vh;\n  background: linear-gradient(12deg, #43201b 35%, transparent 35%),\n    linear-gradient(-17deg, #95422d 43%, transparent 43%),\n    radial-gradient(circle at 72% 33%, #f9bd71 13%, transparent 13.3%),\n    linear-gradient(#2c2240, #ec875f);\n}\nmain { width: 82%; }\nh1 { font: bold 10vw Georgia; margin: 0; }\ndiv { letter-spacing: 3px; font-size: 11px; }"}]'),
+ ('currency','snippet','Currency formatter','JavaScript',1,'[{"name":"money.js","code":"function money(value, currency = \"EGP\", locale = \"ar-EG\") {\n  return new Intl.NumberFormat(locale, {\n    style: \"currency\",\n    currency\n  }).format(value);\n}\nconsole.log(money(49.95));\nconsole.log(money(49.95, \"USD\", \"en-US\"));"}]');

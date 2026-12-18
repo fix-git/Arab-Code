@@ -158,7 +158,7 @@ export async function complete(req: NextRequest, provider: Provider) {
   const params = req.nextUrl.searchParams;
   let lang = "ar";
   function finish(ok: boolean) {
-    const destination = "/" + lang + (ok ? "/account" : "/login?error=oauth");
+    const destination = "/" + lang + (ok ? "/home" : "/login?error=oauth");
     const response = NextResponse.redirect(new URL(destination, origin), {
       status: 303,
       headers: noStore,

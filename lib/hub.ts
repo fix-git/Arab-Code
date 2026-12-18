@@ -1,0 +1,64 @@
+export const kinds = [
+  "project",
+  "web",
+  "snippet",
+  "component",
+  "post",
+  "product",
+] as const;
+export const demos = ["dunes", "orbit", "timer", "palette"];
+export type Kind = (typeof kinds)[number];
+export type FileItem = { name: string; code: string };
+export type DocumentData = {
+  kind: Kind;
+  title: string;
+  summary: string;
+  tech: string;
+  price: number;
+  files: FileItem[];
+};
+export type Work = Omit<DocumentData, "files"> & {
+  id: string;
+  handle: string;
+  live: number;
+  updated: number;
+  likes: number;
+  saves: number;
+  replies: number;
+  liked: number;
+  saved: number;
+  mine: number;
+};
+export type Creator = {
+  handle: string;
+  bio: string;
+  followers: number;
+  following: number;
+};
+export type Activity = {
+  id: string;
+  handle: string;
+  kind: string;
+  message: string;
+  stamp: number;
+  target: string;
+  title: string;
+};
+export type Snapshot = {
+  me: { handle: string; bio: string; seen: number };
+  works: Work[];
+  people: Creator[];
+  events: Activity[];
+  comments: Activity[];
+  source?: string;
+};
+export type T = (ar: string, en: string) => string;
+export const types = (t: T) => ({
+  project: t("مشروع", "Project"),
+  web: t("صفحة ويب", "Web page"),
+  snippet: t("مقتطف", "Snippet"),
+  component: t("مكوّن", "Component"),
+  post: t("منشور", "Post"),
+  product: t("منتج", "Product"),
+});
+export const maxBytes = 96000;

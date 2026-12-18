@@ -1,0 +1,830 @@
+"use client";
+import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  House,
+  Compass,
+  Users,
+  FolderCode,
+  Bookmark,
+  Store,
+  Braces,
+  Sparkles,
+  GraduationCap,
+  Bell,
+  UserRound,
+  Settings,
+  Crown,
+  Menu,
+  PanelRightClose,
+  X,
+  Search,
+  Plus,
+  Clock3,
+  ArrowUpLeft,
+  ArrowUpRight,
+  CodeXml,
+  ChevronLeft,
+  ChevronRight,
+  Sun,
+  Moon,
+  MessageCircle,
+} from "lucide-react";
+import { Mark, usePreferences } from "../Preferences";
+import { pages, type Run } from "./pages";
+import { Art, Grid, Empty, titleOf, MarkButton } from "./Components";
+import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
+import { Studio, Creation, Detail } from "./Studio";
+import { Tools, Assistant, Learn, Plans, SettingsPage } from "./Services";
+import "./portal.css";
+const icons = [
+  House,
+  Compass,
+  Users,
+  FolderCode,
+  Bookmark,
+  Store,
+  Braces,
+  Sparkles,
+  GraduationCap,
+  Bell,
+  UserRound,
+  Settings,
+  Crown,
+];
+type Props = {
+  slug: string;
+  id: string;
+  data: Snapshot;
+  sources: string[];
+  name: string;
+  account?: { email: string; provider: string; verified: boolean };
+};
+export default function Portal({
+  slug,
+  id,
+  data,
+  sources,
+  name,
+  account,
+}: Props) {
+  const { t, en, lang, toggleTheme, toggleLanguage } = usePreferences();
+  const router = useRouter();
+  const [busy, transition] = useTransition();
+  const [fold, Fold] = useState(false),
+    [filter, F] = useState("all"),
+    [order, O] = useState("new"),
+    [message, notify] = useState(""),
+    [search, Q] = useState("");
+  useEffect(() => {
+    try {
+      Fold(localStorage.getItem("ac-sidebar") === "compact");
+    } catch {}
+  }, []);
+  const drawer = useRef<HTMLDialogElement>(null),
+    finder = useRef<HTMLDialogElement>(null);
+  const { me, works, people, events } = data;
+  const member = !!me.handle;
+  const path = (p: string) => "/" + lang + "/" + p;
+  const title = pages.find(([s]) => slug === s)![en ? 2 : 1];
+  const Arrow = en ? ArrowUpRight : ArrowUpLeft,
+    Next = en ? ChevronRight : ChevronLeft;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        drawer.current?.close();
+        finder.current?.showModal();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  useEffect(() => {
+    if (!message) return;
+    const id = setTimeout(() => notify(""), 4200);
+    return () => clearTimeout(id);
+  }, [message]);
+  const run: Run = async (payload, refresh = true) => {
+    if (!member) {
+      router.push(path("login"));
+      return null;
+    }
+    try {
+      const res = await fetch("/api/hub", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err =
+          res.status === 401
+            ? t(
+                "انتهت الجلسة. سجّل الدخول مجددًا.",
+                "Session expired. Sign in again.",
+              )
+            : res.status === 409
+              ? payload.type === "profile"
+                ? t("اسم المستخدم محجوز.", "Handle taken.")
+                : t(
+                    "تغيّر العمل أو وصلت إلى ١٠٠ عمل. احتفظ بنسختك قبل التحديث.",
+                    "Revision conflict or 100-work limit. Keep a copy before refreshing.",
+                  )
+              : res.status === 429
+                ? t(
+                    "محاولات كثيرة. حاول لاحقًا.",
+                    "Too many requests. Try later.",
+                  )
+                : res.status === 413
+                  ? t("الملفات أكبر من الحد المسموح.", "Files are too large.")
+                  : res.status === 400
+                    ? t(
+                        "راجع البيانات المدخلة وحجم الملفات.",
+                        "Check your inputs and file sizes.",
+                      )
+                    : t("تعذّر الحفظ. أعد المحاولة.", "Could not save. Retry.");
+        notify(err);
+        return null;
+      }
+      const value = await res.json();
+      if (refresh) transition(() => router.refresh());
+      return value;
+    } catch {
+      notify(t("راجع اتصالك وحاول مجددًا.", "Check your connection and retry."));
+      return null;
+    }
+  };
+  const unseen = events.filter((e) => e.stamp > me.seen).length;
+  const avatar = (
+    <span className="ac-avatar">
+      {(name || me.handle || "A").slice(0, 1).toUpperCase()}
+    </span>
+  );
+  const brand = (
+    <Link href={path(member ? "home" : "")} className="ac-brand" dir="ltr">
+      <Mark />
+      <span>Arab code</span>
+    </Link>
+  );
+  const tools = (
+    <>
+      <button
+        className="ac-icon"
+        aria-label={t("تبديل المظهر", "Toggle theme")}
+        onClick={toggleTheme}
+      >
+        <Sun className="ac-sun" />
+        <Moon className="ac-moon" />
+      </button>
+      <button className="ac-icon" onClick={toggleLanguage}>
+        {en ? "عربي" : "EN"}
+      </button>
+    </>
+  );
+  function navLink(i: number) {
+    const [p, ar, eng] = pages[i],
+      Icon = icons[i];
+    return (
+      <Link
+        key={p}
+        href={path(p === "u" && member ? "u/" + me.handle : p)}
+        title={en ? eng : ar}
+        aria-label={en ? eng : ar}
+        onClick={() => drawer.current?.close()}
+        aria-current={p === slug ? "page" : undefined}
+      >
+        <Icon />
+        <span>{en ? eng : ar}</span>
+        {i === 9 && !!unseen && <b>{unseen}</b>}
+      </Link>
+    );
+  }
+  const side = (
+    <>
+      <div className="ac-sidehead">
+        {brand}
+        <button
+          className="ac-icon"
+          aria-label={t("تبديل القائمة", "Toggle sidebar")}
+          onClick={() => {
+            if (drawer.current?.open) drawer.current.close();
+            else {
+              Fold(!fold);
+              try {
+                localStorage.setItem(
+                  "ac-sidebar",
+                  !fold ? "compact" : "expanded",
+                );
+              } catch {}
+            }
+          }}
+        >
+          <PanelRightClose />
+        </button>
+      </div>
+      <div className="ac-links">
+        {[0, 1, 2, 3, 4].map(navLink)}
+        <hr />
+        {[5, 6, 7, 8].map(navLink)}
+        <hr />
+        {[9, 10, 11, 12].map(navLink)}
+      </div>
+      <div className="ac-sidefoot">
+        {tools}
+        <Link href={path("privacy")}>{t("الخصوصية", "Privacy")}</Link>
+      </div>
+    </>
+  );
+  const filtered = (list: Work[], text: string) =>
+    list.filter((w) =>
+      [
+        w.title,
+        titleOf(w, en),
+        w.handle,
+        w.tech,
+        w.summary,
+        w.kind,
+        types(t)[w.kind],
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(text.toLowerCase().trim()),
+    );
+  const grid = (items: Work[]) =>
+    items.length ? (
+      <Grid {...{ items, sources, run }} />
+    ) : (
+      <Empty
+        href={path("explore")}
+        label={t("استكشف المشاريع", "Browse projects")}
+      >
+        {t("مفيش أعمال هنا حاليًا.", "No works here yet.")}
+      </Empty>
+    );
+  const published = works.filter((w) => w.live);
+  const mine = works.filter((w) => w.mine);
+  const draft = mine.find((w) => !w.live);
+  const feature = works.find((w) => w.id === "dunes")!;
+  const library = published.filter(
+    (w) => !["product", "post"].includes(w.kind),
+  );
+  const cn = types(t);
+  const more = (p: string, label = t("عرض الكل", "View all")) => (
+    <Link className="ac-morelink" href={path(p)}>
+      {label}
+      <Next />
+    </Link>
+  );
+  const chips = (pairs: string[][]) => (
+    <div className="ac-chips">
+      {pairs.map(([key, label]) => (
+        <button key={key} aria-pressed={filter === key} onClick={() => F(key)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const all = [["all", t("الكل", "All")]];
+  const category = chips([...all, ...kinds.slice(0, 4).map((k) => [k, cn[k]])]);
+  const hero = (
+    <div className="ac-hero">
+      <section className="ac-feature">
+        <Art w={feature} sources={sources} />
+        <div className="ac-over">
+          <small>
+            <span /> {t("اختيار المحررين", "Editor’s pick")}
+          </small>
+          <h2>{titleOf(feature, en)}</h2>
+          <p dir="ltr">Canvas &nbsp; / &nbsp; TypeScript</p>
+          <Link className="ac-btn" href={path("work/dunes")}>
+            <CodeXml />
+            {t("شاهد الكود", "View code")}
+          </Link>
+        </div>
+      </section>
+      <div className="ac-draft">
+        <div className="ac-badge">{draft ? <Clock3 /> : <FolderCode />}</div>
+        <h2>
+          {draft
+            ? draft.title
+            : mine.length
+              ? t("فكرة جديدة؟", "Have a new idea?")
+              : t("ابدأ مشروعك الأول", "Start your first project")}
+        </h2>
+        <p>
+          {draft
+            ? t("آخر مسودة محفوظة", "Last saved draft")
+            : t(
+                "اكتب كودًا أو ارفع ملفاتك في الاستوديو.",
+                "Start with code or import files in Studio.",
+              )}
+        </p>
+        <Link
+          className="ac-btn"
+          href={path(draft ? "studio/" + draft.id : "create")}
+        >
+          {draft
+            ? t("كمّل التعديل", "Resume editing")
+            : t("إنشاء عمل", "Create a work")}
+          <Arrow />
+        </Link>
+      </div>
+    </div>
+  );
+  function feed(list: Work[]) {
+    return list.length ? (
+      <div className="ac-posts">
+        {list.map((w) => (
+          <article key={w.id} className="ac-box ac-post">
+            <div className="ac-row">
+              <Link className="ac-user" href={path("u/" + w.handle)}>
+                <span className="ac-avatar">{w.handle[0].toUpperCase()}</span>
+                <bdi>@{w.handle}</bdi>
+              </Link>
+              <small>
+                {w.updated
+                  ? new Date(w.updated).toISOString().slice(0, 10)
+                  : cn[w.kind]}
+              </small>
+              <MarkButton w={w} run={run} />
+            </div>
+            <Link href={path("work/" + w.id)}>
+              <h2 dir="auto">{titleOf(w, en)}</h2>
+              {w.summary && <p dir="auto">{w.summary}</p>}
+              {w.kind !== "post" && <Art w={w} sources={sources} />}
+            </Link>
+            <div className="ac-row">
+              <MarkButton w={w} run={run} like />
+              <Link href={path("work/" + w.id + "#comments")}>
+                <MessageCircle />
+                {w.replies} {t("تعليق", "Comments")}
+              </Link>
+              {more("work/" + w.id, t("فتح", "Open"))}
+            </div>
+          </article>
+        ))}
+      </div>
+    ) : (
+      <Empty href={path("create")} label={t("انشر الآن", "Create")}>
+        {t("لا توجد منشورات بعد.", "No posts yet.")}
+      </Empty>
+    );
+  }
+  function profile(handle: string) {
+    const other = people.find((p) => p.handle === handle);
+    const owner = handle === me.handle;
+    const items = published.filter((w) => w.handle === handle);
+    return (
+      <>
+        <div className="ac-box ac-profile">
+          <span className="ac-avatar">{handle[0].toUpperCase()}</span>
+          <div>
+            <h2 dir="ltr">@{handle}</h2>
+            <p dir="auto">
+              {other?.bio ||
+                (handle === "arabcode"
+                  ? t("أمثلة من فريق المنصة", "Examples by Arab code")
+                  : "")}
+            </p>
+            <small>
+              {items.length} {t("أعمال", "works")} • {other?.followers || 0}{" "}
+              {t("متابع", "followers")}
+            </small>
+          </div>
+          {owner ? (
+            <Link className="ac-soft" href={path("settings")}>
+              {t("تعديل الملف", "Edit profile")}
+            </Link>
+          ) : handle !== "arabcode" ? (
+            <button
+              className="ac-btn"
+              onClick={() =>
+                run({ type: "follow", handle, on: !other?.following })
+              }
+            >
+              {other?.following
+                ? t("إلغاء المتابعة", "Unfollow")
+                : t("متابعة", "Follow")}
+            </button>
+          ) : null}
+        </div>
+        {grid(items)}
+      </>
+    );
+  }
+  function content() {
+    const byType = (w: Work) => filter === "all" || w.kind === filter;
+    switch (slug) {
+      case "home": {
+        const preferences = new Set(
+          library.filter((w) => w.saved || w.liked).map((w) => w.kind),
+        );
+        const score = (w: Work) =>
+          Number(preferences.has(w.kind)) +
+          2 * Number(people.some((p) => p.handle === w.handle && p.following));
+        const items = library
+          .filter((w) => (w.id !== "dunes" || filter !== "all") && byType(w))
+          .sort((a, b) => score(b) - score(a));
+        return (
+          <>
+            {hero}
+            <div className="ac-between">
+              <h2>{t("اكتشف أعمال المطورين", "Discover projects")}</h2>
+              {more("explore")}
+            </div>
+            {category}
+            {grid(items.slice(0, items.length < 6 && filter === "all" ? 3 : 6))}
+            <div className="ac-between">
+              <h2>{t("الأكثر حفظًا", "Most saved")}</h2>
+              {more("explore")}
+            </div>
+            <div className="ac-ranking">
+              {[...library]
+                .sort((a, b) => b.saves - a.saves || b.likes - a.likes)
+                .slice(0, 4)
+                .map((w, i) => (
+                  <Link key={w.id} href={path("work/" + w.id)}>
+                    <small>0{i + 1}</small>
+                    <b>{titleOf(w, en)}</b>
+                    <Bookmark />
+                    {w.saves}
+                  </Link>
+                ))}
+            </div>
+            <div className="ac-between">
+              <h2>{t("من المجتمع", "From the community")}</h2>
+              {more("community")}
+            </div>
+            {feed(published.filter((w) => w.kind === "post").slice(0, 2))}
+            {people.some((p) => p.handle !== me.handle && !p.following) && (
+              <>
+                <h2>{t("مطوّرون مقترحون", "Suggested developers")}</h2>
+                <div className="ac-grid">
+                  {people
+                    .filter((p) => p.handle !== me.handle && !p.following)
+                    .slice(0, 3)
+                    .map((p) => (
+                      <Link
+                        className="ac-box"
+                        key={p.handle}
+                        href={path("u/" + p.handle)}
+                      >
+                        <UserRound />
+                        <bdi>@{p.handle}</bdi>
+                      </Link>
+                    ))}
+                </div>
+              </>
+            )}
+          </>
+        );
+      }
+      case "explore": {
+        const list = filtered(library.filter(byType), search);
+        if (order === "top")
+          list.sort((a, b) => b.likes + b.saves - a.likes - a.saves);
+        return (
+          <>
+            <div className="ac-row ac-filters">
+              <input
+                type="search"
+                aria-label={title}
+                value={search}
+                onChange={(e) => Q(e.target.value)}
+                placeholder={t(
+                  "اسم العمل، اللغة، المطور…",
+                  "Title, language, creator…",
+                )}
+              />
+              <select
+                aria-label={t("الترتيب", "Sort")}
+                value={order}
+                onChange={(e) => O(e.target.value)}
+              >
+                <option value="new">{t("الأحدث", "Latest")}</option>
+                <option value="top">{t("الأكثر تفاعلاً", "Popular")}</option>
+              </select>
+            </div>
+            {category}
+            {grid(list)}
+          </>
+        );
+      }
+      case "community":
+        return (
+          <div className="ac-columns">
+            <div>
+              <Link className="ac-compose ac-box" href={path("studio/post")}>
+                {avatar}
+                {t(
+                  "شارك فكرة أو اسأل المجتمع…",
+                  "Share an idea or ask a question…",
+                )}
+                <Plus />
+              </Link>
+              {chips([
+                ...all,
+                ["post", t("النقاشات", "Discussions")],
+                ["following", t("أتابعهم", "Following")],
+              ])}
+              {feed(
+                published
+                  .filter((w) =>
+                    filter === "following"
+                      ? people.some((p) => p.handle === w.handle && p.following)
+                      : byType(w),
+                  )
+                  .slice(0, 30),
+              )}
+            </div>
+            <div className="ac-box">
+              <h2>{t("مطوّرون", "Developers")}</h2>
+              {[
+                "arabcode",
+                ...people
+                  .filter((p) => p.handle !== me.handle)
+                  .map((p) => p.handle),
+              ]
+                .slice(0, 8)
+                .map((h) => (
+                  <Link className="ac-person" key={h} href={path("u/" + h)}>
+                    <bdi>@{h}</bdi>
+                    <Next />
+                  </Link>
+                ))}
+            </div>
+          </div>
+        );
+      case "workspace":
+        return (
+          <>
+            <Creation compact />
+            {chips([
+              ...all,
+              ["draft", t("مسودات", "Drafts")],
+              ["live", t("منشورة", "Published")],
+            ])}
+            {grid(
+              mine.filter(
+                (w) => filter === "all" || (filter === "live") === !!w.live,
+              ),
+            )}
+          </>
+        );
+      case "saved":
+        return grid(published.filter((w) => w.saved));
+      case "u":
+        return profile((id || me.handle).toLowerCase());
+      case "create":
+        return <Creation />;
+      case "studio":
+        return <Studio {...{ id, run, data }} />;
+      case "work":
+        return <Detail {...{ id, data, sources, run }} />;
+      case "tools":
+        return <Tools />;
+      case "ai":
+        return <Assistant />;
+      case "learn":
+        return <Learn />;
+      case "pricing":
+        return <Plans />;
+      case "settings":
+        return <SettingsPage {...{ name, account: account!, me, run }} />;
+      case "marketplace": {
+        const products = published.filter((w) => w.kind === "product");
+        return (
+          <>
+            <div className="ac-shop">
+              <div>
+                <h2>{t("اعرض مشروعك للبيع", "List your project")}</h2>
+                <p>
+                  {t(
+                    "كتالوج للعرض وحفظ المنتجات. الدفع غير متاح حاليًا.",
+                    "Browse and save listings. Checkout is not available yet.",
+                  )}
+                </p>
+                <Link className="ac-btn" href={path("studio/product")}>
+                  <Plus />
+                  {t("أضف منتجًا", "List a product")}
+                </Link>
+              </div>
+            </div>
+            <h2>{t("المنتجات", "Products")}</h2>
+            {products.length ? (
+              grid(products)
+            ) : (
+              <Empty>
+                {t("لا توجد منتجات منشورة حتى الآن.", "No listings yet.")}
+              </Empty>
+            )}
+            <h2>{t("نماذج مجانية للتجربة", "Free examples")}</h2>
+            {grid(library.slice(0, 3))}
+          </>
+        );
+      }
+      case "notifications":
+        return (
+          <>
+            <div className="ac-between">
+              <small>
+                {unseen} {t("غير مقروءة", "unread")}
+              </small>
+              <button
+                className="ac-soft"
+                disabled={!unseen}
+                onClick={() => run({ type: "read" })}
+              >
+                {t("تحديد الكل كمقروء", "Mark all read")}
+              </button>
+            </div>
+            {events.length ? (
+              events.map((e) => (
+                <Link
+                  key={e.id}
+                  className={
+                    "ac-box ac-event " + (e.stamp > me.seen ? "fresh" : "")
+                  }
+                  href={path(e.target ? "work/" + e.target : "u/" + e.handle)}
+                >
+                  <bdi>@{e.handle}</bdi>{" "}
+                  {e.kind === "like"
+                    ? t("أعجبه عملك", "liked")
+                    : e.kind === "follow"
+                      ? t("بدأ بمتابعتك", "followed you")
+                      : t("علّق على", "commented on")}{" "}
+                  {e.title}
+                  <small>{new Date(e.stamp).toISOString().slice(0, 10)}</small>
+                  <p dir="auto">{e.message}</p>
+                </Link>
+              ))
+            ) : (
+              <Empty>
+                {t(
+                  "ستظهر هنا التعليقات والإعجابات والمتابعات الجديدة.",
+                  "New replies, likes and follows will appear here.",
+                )}
+              </Empty>
+            )}
+          </>
+        );
+    }
+  }
+  const [term, setTerm] = useState("");
+  return (
+    <div
+      className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest")}
+    >
+      {member && <aside className="ac-side">{side}</aside>}
+      <dialog
+        ref={drawer}
+        className="ac-drawer"
+        onClick={(e) => {
+          if (e.target === drawer.current) drawer.current.close();
+        }}
+      >
+        <div>{side}</div>
+      </dialog>
+      <div className="ac-top">
+        {member && (
+          <button
+            className="ac-mobile ac-icon"
+            onClick={() => drawer.current?.showModal()}
+            aria-label={t("القائمة", "Menu")}
+          >
+            <Menu />
+          </button>
+        )}
+        <div className="ac-topbrand">{brand}</div>
+        <button
+          className="ac-search"
+          aria-label={t("بحث", "Search")}
+          onClick={() => finder.current?.showModal()}
+        >
+          <Search />
+          <span>
+            {t(
+              "ابحث عن أكواد ومشاريع ومطورين…",
+              "Find code, projects and developers…",
+            )}
+          </span>
+          <kbd dir="ltr">Ctrl K</kbd>
+        </button>
+        {member ? (
+          <>
+            <Link className="ac-btn" href={path("create")}>
+              <Plus />
+              {t("إنشاء", "Create")}
+            </Link>
+            <Link
+              className="ac-icon ac-bell"
+              href={path("notifications")}
+              aria-label={t("الإشعارات", "Notifications")}
+            >
+              <Bell />
+              {!!unseen && <sup />}
+            </Link>
+            <Link
+              href={path("u/" + me.handle)}
+              aria-label={t("ملفي", "Profile")}
+            >
+              {avatar}
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link className="ac-btn" href={path("login")}>
+              {t("تسجيل الدخول", "Sign in")}
+            </Link>
+            {tools}
+          </>
+        )}
+      </div>
+      <main className="ac-main" aria-busy={busy}>
+        <div className="ac-between ac-heading">
+          <h1>
+            {slug === "home" ? (
+              <>
+                {t("أهلًا، ", "Welcome, ")}
+                <bdi>{name.split(" ")[0]}</bdi>
+              </>
+            ) : (
+              title
+            )}
+          </h1>
+          {slug === "home" && more("workspace", t("مشاريعي", "My projects"))}
+        </div>
+        {content()}
+      </main>
+      {member && <div className="ac-dock">{[0, 1, 2, 3, 4].map(navLink)}</div>}
+      <dialog
+        ref={finder}
+        className="ac-finder"
+        onClick={(e) => {
+          if (e.target === finder.current) finder.current.close();
+        }}
+      >
+        <div>
+          <div className="ac-row">
+            <input
+              type="search"
+              autoFocus
+              aria-label={t("البحث", "Search")}
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+              placeholder={t(
+                "ابحث بالاسم أو التقنية",
+                "Search names or technologies",
+              )}
+            />
+            <button
+              className="ac-icon"
+              onClick={() => finder.current?.close()}
+              aria-label={t("إغلاق", "Close")}
+            >
+              <X />
+            </button>
+          </div>
+          {filtered(published, term)
+            .slice(0, 10)
+            .map((w) => (
+              <Link
+                key={w.id}
+                onClick={() => finder.current?.close()}
+                href={path("work/" + w.id)}
+              >
+                <CodeXml />
+                {titleOf(w, en)}
+                <small>{w.tech}</small>
+              </Link>
+            ))}
+          {people
+            .filter((p) =>
+              p.handle.includes(term.toLowerCase().replace(/^@/, "")),
+            )
+            .slice(0, 6)
+            .map((p) => (
+              <Link
+                href={path("u/" + p.handle)}
+                onClick={() => finder.current?.close()}
+                key={p.handle}
+              >
+                <UserRound />
+                <bdi>@{p.handle}</bdi>
+              </Link>
+            ))}
+          {!filtered(published, term).length &&
+            !people.some((p) =>
+              p.handle.includes(term.toLowerCase().replace(/^@/, "")),
+            ) && <p>{t("لا توجد نتائج", "No results")}</p>}
+        </div>
+      </dialog>
+      {message && (
+        <div className="ac-toast" role="alert">
+          {message}
+        </div>
+      )}
+    </div>
+  );
+}
