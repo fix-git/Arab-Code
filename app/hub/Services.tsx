@@ -12,6 +12,7 @@ import Link from "next/link";
 import { maxBioLength, type Snapshot } from "../../lib/hub";
 import type { Run } from "./pages";
 import { useText } from "./Components";
+import { SettingsBar } from "./SettingsPage";
 export function EditProfilePage({
   me,
   run,
@@ -31,9 +32,10 @@ export function EditProfilePage({
     [status, S] = useState(""),
     [savedHandle, setSavedHandle] = useState("");
   return (
-    <div className="ac-profile-editor">
+    <div className="ac-prefs-screen ac-public-edit">
+      <SettingsBar title={t("تعديل الملف الشخصي", "Edit public profile")} backHref={path("settings")} backLabel={t("كل الإعدادات", "All settings")} />
       <form
-        className="ac-box ac-stack"
+        className="ac-profile-editor ac-stack"
         onSubmit={async (e) => {
           e.preventDefault();
           S("");

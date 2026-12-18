@@ -1,25 +1,48 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Bell, ChevronLeft, ChevronRight, CodeXml, Eye, LockKeyhole, LogOut, Monitor, Settings2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, ChevronLeft, ChevronRight, CodeXml, Eye, Globe2, LockKeyhole, LogOut, Monitor, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { forgetChats, usePreferences } from "../Preferences";
 import { useEditorPreferences } from "./EditorPreferences";
 import { defaultMemberSettings, type CommentPolicy, type MemberSettings } from "../../lib/member-settings";
 import AccountSecuritySettings from "./AccountSecuritySettings";
+import { Avatar } from "./Profile";
+import type { Identity } from "../../lib/hub";
 import { useText } from "./Components";
 import "./settings.css";
 
-type Section = "appearance" | "editor" | "notifications" | "privacy" | "security";
+type Section = "editor" | "notifications" | "privacy" | "security";
 type Account = { email: string; provider: string; verified: boolean };
 type Localizer = (ar: string, en: string) => string;
 const groups = (t: Localizer) => [
-  { id: "appearance", icon: Monitor, name: t("المظهر واللغة", "Appearance & language"), sub: t("ألوان الموقع ولغة الواجهة", "Theme and interface language"), tone: "blue" },
-  { id: "editor", icon: CodeXml, name: t("المحرّر والمعاينة", "Editor & preview"), sub: t("عرض الكود وطريقة فتح المشاريع", "Code display and how projects open"), tone: "violet" },
-  { id: "notifications", icon: Bell, name: t("الإشعارات", "Notifications"), sub: t("التفاعلات اللي تحب توصلك", "Which interactions show up"), tone: "amber" },
-  { id: "privacy", icon: Eye, name: t("الخصوصية", "Privacy"), sub: t("خصوصية الأعمال ومَن يقدر يعلّق", "Drafts and who can comment"), tone: "green" },
-  { id: "security", icon: ShieldCheck, name: t("الحساب والأمان", "Account & security"), sub: t("بيانات الدخول والجلسات النشطة", "Sign-in details and active sessions"), tone: "rose" },
+  { id: "editor", icon: CodeXml, name: t("المحرّر والمعاينة", "Editor & preview"), sub: t("عرض الكود وطريقة فتح المشاريع", "Code display and how projects open") },
+  { id: "notifications", icon: Bell, name: t("الإشعارات", "Notifications"), sub: t("الردود والإعجابات والمتابعات", "Replies, likes and follows") },
+  { id: "privacy", icon: Eye, name: t("الخصوصية", "Privacy"), sub: t("المسودات ومن يقدر يعلّق", "Drafts and comment permissions") },
+  { id: "security", icon: ShieldCheck, name: t("الحساب والأمان", "Account & security"), sub: t("كلمة السر والجلسات المسجّلة", "Password and active sessions") },
 ] as const;
+
+export function SettingsBar({ title, backHref, goBack, backLabel, heading }: {
+  title: string; backHref?: string; goBack?: () => void; backLabel: string;
+  heading?: React.RefObject<HTMLHeadingElement | null>;
+}) {
+  const { en } = useText();
+  const Back = en ? ArrowLeft : ArrowRight;
+  return <header className="ac-prefs-toolbar">
+    {goBack ? <button type="button" className="ac-prefs-back" aria-label={backLabel} onClick={goBack}><Back /></button>
+      : <Link className="ac-prefs-back" aria-label={backLabel} href={backHref ?? "/"}><Back /></Link>}
+    <h1 tabIndex={-1} ref={heading}>{title}</h1>
+  </header>;
+}
+
+function ModePreview({ mode }: { mode: "system" | "light" | "dark" }) {
+  return <span className="ac-theme-sample" data-mode={mode} aria-hidden="true">
+    <span className="ac-theme-window">
+      <i /><i /><i />
+      <span className="ac-theme-content"><b /><b /><b /></span>
+    </span>
+  </span>;
+}
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return <label className="ac-pref-row">
@@ -33,12 +56,11 @@ function Toggle({ checked, change, disabled }: { checked: boolean; change: (v: b
     disabled={disabled} onChange={e => change(e.currentTarget.checked)} />;
 }
 
-export function SettingsPage({ name, account }: { name: string; account: Account }) {
+export function SettingsPage({ name, account, me }: { name: string; account: Account; me: Identity }) {
   const { t, path, en } = useText();
   const { theme, setTheme, setLanguage } = usePreferences();
   const editor = useEditorPreferences();
-  const [section, select] = useState<Section>("appearance");
-  const [open, show] = useState(false);
+  const [section, select] = useState<Section | null>(null);
   const [saved, setSaved] = useState<MemberSettings | null>(null);
   const [pending, setPending] = useState<Partial<MemberSettings>>({});
   const [loading, setLoading] = useState(true);
@@ -46,7 +68,43 @@ export function SettingsPage({ name, account }: { name: string; account: Account
   const [status, setStatus] = useState<"error" | "saved" | "logout" | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const controls = groups(t);
-  const current = controls.find(s => s.id === section)!;
+  const current = controls.find(s => s.id === section);
+  const Arrow = en ? ChevronRight : ChevronLeft;
+  useEffect(() => {
+    const sync = () => {
+      const value = window.location.hash.slice(1);
+      select(["editor", "notifications", "privacy", "security"].includes(value) ? value as Section : null);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, []);
+
+  function openSection(id: Section) {
+    const location = new URL(window.location.href);
+    location.hash = id;
+    window.history.pushState({ ...window.history.state, arabSettingsSection: true }, "", location);
+    select(id);
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+  }
+
+  function mainSettings() {
+    if (window.history.state?.arabSettingsSection) {
+      window.history.back();
+      return;
+    }
+    const location = new URL(window.location.href);
+    location.hash = "";
+    window.history.replaceState(window.history.state, "", location);
+    select(null);
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+  }
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -112,22 +170,7 @@ export function SettingsPage({ name, account }: { name: string; account: Account
 
   const member = { ...(saved ?? defaultMemberSettings), ...pending };
   const language = en ? "en" : "ar";
-  const draftStatus = editor.draftsFirst ? t("مسودة أولًا", "Draft first") : t("خيارات النشر العادية", "Standard publish controls");
   const detail = (() => {
-    if (section === "appearance") return <div className="ac-pref-list">
-      <Row title={t("مظهر الموقع", "Site theme")} hint={t("حسب الجهاز بيتغيّر تلقائيًا مع مظهر موبايلك.", "System follows your device appearance automatically.")}>
-        <select value={theme} onChange={e => setTheme(e.currentTarget.value as typeof theme)}>
-          <option value="system">{t("حسب الجهاز", "System")}</option>
-          <option value="light">{t("فاتح", "Light")}</option>
-          <option value="dark">{t("داكن", "Dark")}</option>
-        </select>
-      </Row>
-      <Row title={t("لغة الواجهة", "Interface language")} hint={t("لغة القوائم والأزرار، مش لغة المنشورات.", "Changes menus and controls, not posts.")}>
-        <select value={language} onChange={e => setLanguage(e.currentTarget.value === "en" ? "en" : "ar")}>
-          <option value="ar">العربية</option><option value="en">English</option>
-        </select>
-      </Row>
-    </div>;
     if (section === "editor") return <div className="ac-pref-list">
       <Row title={t("حجم خط الكود", "Code font size")}>
         <select value={editor.fontSize} onChange={e => editor.setPreference("fontSize", Number(e.currentTarget.value) as typeof editor.fontSize)}>
@@ -192,31 +235,81 @@ export function SettingsPage({ name, account }: { name: string; account: Account
     </>;
   })();
 
-  return <div className="ac-pref-layout" data-open={open}>
-    <aside className="ac-pref-index">
-      <div className="ac-pref-intro"><Settings2 size={22} /><p>{t("خصّص استخدامك لعرب كود.", "Make Arab Code work the way you prefer.")}</p></div>
-      <nav aria-label={t("أقسام الإعدادات", "Settings sections")}>
-        {controls.map(entry => {
-          const Icon = entry.icon;
-          const Arrow = en ? ChevronRight : ChevronLeft;
-          return <button type="button" key={entry.id} aria-current={section === entry.id ? "true" : undefined}
-            onClick={() => { select(entry.id); show(true); requestAnimationFrame(() => heading.current?.focus()); }}>
-            <span className="ac-pref-icon" data-tone={entry.tone}><Icon size={19} /></span>
-            <span><strong>{entry.name}</strong><small>{entry.id === "privacy" ? draftStatus : entry.sub}</small></span>
-            <Arrow size={17} />
-          </button>;
-        })}
-      </nav>
-      <Link className="ac-pref-textlink" href={path("edit-profile")}>{t("تعديل الملف الشخصي", "Edit public profile")}</Link>
-    </aside>
-    <section className="ac-pref-detail" aria-labelledby="pref-section">
-      <button type="button" className="ac-pref-back ac-soft" onClick={() => show(false)}>
-        {en ? <ArrowLeft size={17} /> : <ArrowRight size={17} />} {t("كل الإعدادات", "All settings")}
-      </button>
-      <header><span className="ac-pref-icon" data-tone={current.tone}><current.icon size={21} /></span>
-        <div><h2 id="pref-section" tabIndex={-1} ref={heading}>{current.name}</h2><p>{current.sub}</p></div>
-      </header>
+  const labels = { system: t("الجهاز", "System"), light: t("فاتح", "Light"), dark: t("داكن", "Dark") };
+  const modeList = ["system", "light", "dark"] as const;
+  const privacyLabel = member.commentPolicy === "followers" ? t("المتابعون فقط", "Followers only") :
+    member.commentPolicy === "only_me" ? t("أنا فقط", "Only me") : t("كل الأعضاء", "All members");
+  const currentSetting: Record<Section, string | null> = {
+    security: null, editor: `${editor.fontSize} px`,
+    notifications: saved && member.muteAgents ? t("الوكلاء مكتومون", "Agents muted") : null,
+    privacy: saved ? privacyLabel : null,
+  };
+  function listItem(id: Section) {
+    const entry = controls.find(s => s.id === id)!;
+    const Icon = entry.icon;
+    return <button type="button" className="ac-prefs-route" key={id} onClick={() => openSection(id)}>
+      <span className="ac-prefs-route-icon"><Icon size={20} /></span>
+      <span className="ac-prefs-route-name"><strong>{entry.name}</strong><small>{entry.sub}</small></span>
+      <span className="ac-prefs-route-meta">{currentSetting[id] && <small dir={id === "editor" ? "ltr" : undefined}>{currentSetting[id]}</small>}<Arrow size={15} /></span>
+    </button>;
+  }
+
+  if (current) return <div className="ac-prefs-screen">
+    <SettingsBar title={current.name} goBack={mainSettings} backLabel={t("كل الإعدادات", "All settings")} heading={heading} />
+    <div className="ac-prefs-detail">
+      <p className="ac-prefs-section-note">{current.sub}</p>
       {detail}
-    </section>
+    </div>
+  </div>;
+
+  return <div className="ac-prefs-screen">
+    <SettingsBar title={t("الإعدادات", "Settings")} backHref={path("home")} backLabel={t("الرجوع للرئيسية", "Back to Home")} heading={heading} />
+    <div className="ac-prefs-overview">
+      <div className="ac-prefs-account">
+        <Avatar person={{ ...me, displayName: me.displayName || name }} />
+        <div><strong dir="auto">{me.displayName || name}</strong><small><bdi>{account.email}</bdi></small></div>
+        <span>{account.verified ? t("بريد موثّق", "Verified email") : t("بريد غير موثّق", "Email unverified")}</span>
+      </div>
+
+      <section aria-labelledby="ac-pref-account-group">
+        <h2 id="ac-pref-account-group">{t("الحساب", "Account")}</h2>
+        <div className="ac-prefs-group">
+          <Link href={path("edit-profile")} className="ac-prefs-route">
+            <span className="ac-prefs-route-icon"><UserRound size={20} /></span>
+            <span className="ac-prefs-route-name"><strong>{t("تعديل الملف الشخصي", "Edit public profile")}</strong><small>{t("اسمك وصورك ومعلوماتك العامة", "Your public name, photos and information")}</small></span>
+            <span className="ac-prefs-route-meta"><Arrow size={15} /></span>
+          </Link>
+          {listItem("security")}
+        </div>
+      </section>
+
+      <section aria-labelledby="ac-pref-appearance-group">
+        <h2 id="ac-pref-appearance-group">{t("المظهر واللغة", "Appearance & language")}</h2>
+        <div className="ac-prefs-group">
+          <fieldset className="ac-theme-options">
+            <legend>{t("مظهر الموقع", "Site theme")}</legend>
+            <div className="ac-theme-grid">
+              {modeList.map(mode => <label key={mode} className="ac-theme-option">
+                <input type="radio" name="theme" value={mode} checked={theme === mode} onChange={() => setTheme(mode)} />
+                <ModePreview mode={mode} />
+                <span>{labels[mode]}</span>
+              </label>)}
+            </div>
+          </fieldset>
+          <label className="ac-prefs-route ac-prefs-language">
+            <span className="ac-prefs-route-icon"><Globe2 size={20} /></span>
+            <span className="ac-prefs-route-name"><strong>{t("لغة الواجهة", "Interface language")}</strong></span>
+            <select value={language} onChange={e => setLanguage(e.currentTarget.value === "en" ? "en" : "ar")}>
+              <option value="ar">العربية</option><option value="en">English</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section aria-labelledby="ac-pref-platform-group">
+        <h2 id="ac-pref-platform-group">{t("استخدام المنصّة", "Platform preferences")}</h2>
+        <div className="ac-prefs-group">{listItem("editor")}{listItem("notifications")}{listItem("privacy")}</div>
+      </section>
+    </div>
   </div>;
 }

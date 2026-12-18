@@ -629,7 +629,7 @@ export default function Portal({
       case "pricing":
         return <Plans />;
       case "settings":
-        return account ? <SettingsPage {...{ name, account }} /> : null;
+        return account ? <SettingsPage {...{ name, account, me }} /> : null;
       case "edit-profile":
         return <EditProfilePage me={me} run={run} />;
       case "marketplace": {
@@ -715,6 +715,7 @@ export default function Portal({
   return (
     <div
       className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest")}
+      data-settings-screen={slug === "settings" || slug === "edit-profile" ? true : undefined}
     >
       <CommentHost data={data} run={run} workId={slug==="work"?id:""}>
       {member && <aside className="ac-side">{side}</aside>}
