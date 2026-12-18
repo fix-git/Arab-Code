@@ -1,7 +1,7 @@
 "use client";
 import LoadingMark from "../LoadingMark";
 import { useEffect, useState, type FormEvent } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { PasswordField } from "./PasswordField";
 import { Mark, usePreferences } from "../Preferences";
 import { GitHub, Google } from "./Providers";
 import styles from "./login.module.css";
@@ -16,57 +16,6 @@ type Notice =
   | "unavailable"
   | "service"
   | "emailSent";
-
-function PasswordField({
-  id,
-  label,
-  register,
-  placeholder,
-  en,
-}: {
-  id: string;
-  label: string;
-  register: boolean;
-  placeholder?: string;
-  en: boolean;
-}) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <div className={styles.field}>
-      <div className={styles.row}>
-        <label htmlFor={id}>{label}</label>
-      </div>
-      <div className={styles.secret}>
-        <input
-          id={id}
-          required
-          type={visible ? "text" : "password"}
-          minLength={register ? 15 : undefined}
-          maxLength={128}
-          autoComplete={register ? "new-password" : "current-password"}
-          placeholder={placeholder}
-        />
-        <button
-          type="button"
-          className={styles.reveal}
-          aria-label={
-            en
-              ? visible
-                ? "Hide password"
-                : "Show password"
-              : visible
-                ? "إخفاء كلمة المرور"
-                : "إظهار كلمة المرور"
-          }
-          aria-controls={id}
-          onClick={() => setVisible(!visible)}
-        >
-          {visible ? <EyeOff /> : <Eye />}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export default function LoginForm({
   error,
