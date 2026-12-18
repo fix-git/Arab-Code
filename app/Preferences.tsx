@@ -2,23 +2,26 @@
 import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { Globe, Moon, Sun } from "lucide-react";
+import { logoUrl } from "../lib/logo";
+
 export function Mark() {
   return (
-    <svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">
-      <g transform="translate(256 256) scale(1.7) translate(-256 -256)">
-        <polygon points="113,372 165,372 255,140 203,140" />
-        <path
-          fillRule="evenodd"
-          d="M 267 140 L 357 372 L 305 372 L 283 316 L 199 316 Z M 241 206 L 216 272 L 266 272 Z"
-        />
-        <polygon points="283,140 309,140 399,372 373,372" />
-      </g>
+    <svg viewBox="0 0 32 32" className="arabMark" aria-hidden="true">
+      <image href={logoUrl("light")} width="32" height="32" />
+      <image href={logoUrl("dark")} width="32" height="32" />
     </svg>
   );
 }
+
 type Theme = "light" | "dark";
-function applyTheme(theme: Theme) {
+function displayTheme(theme: Theme) {
   document.documentElement.classList.toggle("dark", theme === "dark");
+  const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (icon && icon.getAttribute("href") !== logoUrl(theme)) icon.href = logoUrl(theme);
+}
+
+function applyTheme(theme: Theme) {
+  displayTheme(theme);
   const secure = location.protocol === "https:" ? "; Secure" : "";
   try {
     document.cookie =
@@ -46,8 +49,8 @@ export function usePreferences() {
         const theme = document.cookie.match(
           /(?:^|; )bmg-theme=(dark|light)(?:;|$)/,
         )?.[1];
-        if (theme) {
-          document.documentElement.classList.toggle("dark", theme === "dark");
+        if (theme === "light" || theme === "dark") {
+          displayTheme(theme);
           return;
         }
         const stored = localStorage.getItem("bmg-theme");
@@ -59,10 +62,7 @@ export function usePreferences() {
         event.key === "bmg-theme" &&
         (event.newValue === "dark" || event.newValue === "light")
       ) {
-        document.documentElement.classList.toggle(
-          "dark",
-          event.newValue === "dark",
-        );
+        displayTheme(event.newValue);
       }
     }
     restore();

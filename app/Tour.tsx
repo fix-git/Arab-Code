@@ -63,8 +63,8 @@ export default function Tour({
         loop
         playsInline
         preload="none"
-        poster={base + ".webp"}
-        src={base + ".mp4"}
+        poster={base + ".webp?v=96208bd"}
+        src={base + ".mp4?v=96208bd"}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onError={() => setFailed(true)}

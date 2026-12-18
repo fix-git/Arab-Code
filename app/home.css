@@ -406,6 +406,13 @@ footer .wrap {
   gap: 6px;
   white-space: nowrap;
 }
+.arabMark {
+  border-radius: 12%;
+}
+:root:not(.dark) .arabMark image:last-child,
+:root.dark .arabMark image:first-child {
+  display: none;
+}
 .brand svg {
   width: 32px;
   height: 32px;

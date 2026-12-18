@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/vazirmatn";
+import { logoUrl } from "../../lib/logo";
 import "../home.css";
 
 // Existing visitors may only have a localStorage preference. Apply it before
@@ -16,6 +17,7 @@ const restoreTheme = `try {
 type Props = { params: Promise<{ lang: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const en = (await params).lang === "en";
+  const dark = (await cookies()).get("bmg-theme")?.value === "dark";
   return {
     title: en
       ? "Arab code | Arab developer community"
@@ -23,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: en
       ? "Explore code and share your projects with Arab developers."
       : "انشر مشاريعك، شارك أكوادك، وتعلّم من تجارب مطورين عرب في Arab code.",
-    icons: { icon: "/light.logo.svg" },
+    icons: { icon: { url: logoUrl(dark ? "dark" : "light"), type: "image/svg+xml" } },
   };
 }
 export default async function Layout({
