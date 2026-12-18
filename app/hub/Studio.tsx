@@ -1,3 +1,4 @@
+import { CommentButton } from "./Components";
 import { Byline } from "./Profile";
 import { useDecision } from "../Decision";
 import { useEffect, useRef, useState } from "react";
@@ -589,51 +590,7 @@ export function Detail({
   const { en, path, t } = useText(),
     w = data.works.find((w) => w.id === id)!,
     n = demos.indexOf(id);
-  const { ask, modal } = useDecision();
-  const [msg, M] = useState(""),
-    [ix, I] = useState(0),
-    [sending, B] = useState(false);
-  const [local, setLocal] = useState<Snapshot["comments"]>([]);
-  const [failed, restore] = useState<string[]>([]);
-  const extra = local.filter(
-    (c) => !data.comments.some((old) => old.id === c.id),
-  );
-  async function comment() {
-    const message = msg.trim();
-    if (!message || sending) return;
-    if (!data.me.handle) {
-      await run({ type: "mark" });
-      return;
-    }
-    const temp = "pending-" + crypto.randomUUID();
-    const row = {
-      id: temp,
-      handle: data.me.handle,
-      message,
-      stamp: Date.now(),
-      target: id,
-      kind: "comment",
-      title: w.title,
-    };
-    M("");
-    B(true);
-    setLocal((before) => [row, ...before]);
-    const result = await run(
-      { type: "mark", kind: "comment", item: id, message, on: true },
-      false,
-    );
-    setLocal((before) =>
-      before.flatMap((c) =>
-        c.id !== temp
-          ? [c]
-          : result?.id
-            ? [{ ...row, id: result.id, stamp: result.stamp || row.stamp }]
-            : [],
-      ),
-    );
-    if (!result?.id) restore((before) => [...before, message]);
-    B(false);
-  }
+  const [ix, I] = useState(0);
   const files: FileItem[] =
     n >= 0
       ? [
@@ -735,84 +692,9 @@ export function Detail({
         )}
       </div>
       {!!w.live && (
-        <section className="ac-box ac-stack" id="comments">
-          {modal}
-          <h2>
-            {t("التعليقات", "Comments")} ({w.replies + extra.length})
-          </h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void comment();
-            }}
-            className="ac-row"
-          >
-            <input
-              dir="auto"
-              maxLength={800}
-              aria-label={t("تعليق", "Comment")}
-              placeholder={t("شارك رأيك…", "Write a reply…")}
-              value={msg}
-              onChange={(e) => M(e.target.value)}
-            />
-            <button className="ac-btn" disabled={!msg.trim() || sending}>
-              {t("تعليق", "Reply")}
-            </button>
-          </form>
-          {failed.map((text, i) => (
-            <div className="ac-failed" key={i}>
-              <p dir="auto">{text}</p>
-              <button
-                className="ac-soft"
-                onClick={() => {
-                  M((m) => (m ? m + "\n" + text : text));
-                  restore((old) => old.filter((_, k) => k !== i));
-                }}
-              >
-                {t("تعذّر النشر · استرجع النص", "Not sent · restore text")}
-              </button>
-            </div>
-          ))}
-          {[...extra, ...data.comments].map((c) => (
-            <div key={c.id}>
-              <div className="ac-row">
-                <Link dir="ltr" href={path("u/" + c.handle)}>
-                  <Byline
-                    person={data.people.find((p) => p.handle === c.handle) || c}
-                  />
-                </Link>
-                {c.id.startsWith("pending-") ? (
-                  <small role="status">{t("جارٍ الإرسال…", "Sending…")}</small>
-                ) : (
-                  (!!w.mine || c.handle === data.me.handle) && (
-                    <button
-                      aria-label={t("حذف التعليق", "Delete reply")}
-                      onClick={async () => {
-                        if (
-                          (await ask({
-                            kind: "remove",
-                            title: t("حذف التعليق؟", "Delete comment?"),
-                            description: t(
-                              "هيتم حذف التعليق نهائيًا. مش هتقدر تسترجعه.",
-                              "This permanently deletes the comment. You can’t undo this.",
-                            ),
-                            preview: c.message,
-                            action: t("حذف", "Delete"),
-                          })) &&
-                          (await run({ type: "removeComment", key: c.id }))
-                        )
-                          setLocal((old) => old.filter((x) => x.id !== c.id));
-                      }}
-                    >
-                      <Trash2 />
-                    </button>
-                  )
-                )}
-              </div>
-              <p dir="auto">{c.message}</p>
-            </div>
-          ))}
-        </section>
+        <div className="ac-box" id="comments">
+          <CommentButton w={w} full />
+        </div>
       )}
     </div>
   );

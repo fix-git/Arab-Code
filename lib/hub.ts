@@ -53,6 +53,15 @@ export type Activity = {
   target: string;
   title: string;
 };
+export type CommentRow = Identity & {
+  id: string;
+  message: string;
+  stamp: number;
+  replies: number;
+  hearts: number;
+  liked: number;
+};
+export type CommentPage = { rows: CommentRow[]; more: boolean; total: number };
 export type Snapshot = {
   me: PublicProfile & { seen: number };
   works: Work[];

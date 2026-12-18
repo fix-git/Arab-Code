@@ -46,6 +46,18 @@ CREATE TABLE IF NOT EXISTS interactions (
 );
 CREATE INDEX IF NOT EXISTS by_work ON interactions(target,kind,stamp);
 CREATE INDEX IF NOT EXISTS by_actor ON interactions(uid,kind,stamp);
+CREATE TABLE IF NOT EXISTS comment_links (
+  child TEXT PRIMARY KEY REFERENCES interactions(id) ON DELETE CASCADE,
+  parent TEXT NOT NULL REFERENCES interactions(id) ON DELETE CASCADE,
+  CHECK (child <> parent)
+);
+CREATE INDEX IF NOT EXISTS comment_parent ON comment_links(parent);
+CREATE TABLE IF NOT EXISTS comment_hearts (
+  comment TEXT NOT NULL REFERENCES interactions(id) ON DELETE CASCADE,
+  uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY(comment,uid)
+);
+CREATE INDEX IF NOT EXISTS heart_actor ON comment_hearts(uid);
 CREATE TABLE IF NOT EXISTS follows (
   uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   target TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

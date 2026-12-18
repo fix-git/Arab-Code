@@ -39,9 +39,11 @@ type HubAction =
       item: string;
       kind: "like" | "save" | "comment";
       message: string;
+      parent?: string;
       on: boolean;
       key: string;
     }
+  | { type: "heart"; key: string; item: string; on: boolean }
   | { type: "removeComment"; key: string }
   | { type: "read" };
 type HubCommand = { op: "hub"; uid: string; alias: string; action: HubAction };
@@ -105,8 +107,15 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         `SELECT i.id,c.handle,i.kind,i.message,i.stamp,i.target,w.title FROM interactions i
       JOIN creators c ON c.uid=i.uid JOIN works w ON w.id=i.target
       WHERE w.uid=? AND i.uid<>? AND i.kind IN ('like','comment')
+      UNION ALL SELECT i.id,c.handle,'reply',i.message,i.stamp,i.target,w.title
+      FROM comment_links l JOIN interactions parent ON parent.id=l.parent
+      JOIN interactions i ON i.id=l.child JOIN creators c ON c.uid=i.uid
+      JOIN works w ON w.id=i.target WHERE parent.uid=? AND i.uid<>? AND w.live=1 AND w.uid IS NOT ?
       UNION ALL SELECT 'follow-'||f.stamp||c.handle,c.handle,'follow','',f.stamp,'','' FROM follows f
       JOIN creators c ON c.uid=f.uid WHERE f.target=? ORDER BY stamp DESC LIMIT 50`,
+        uid,
+        uid,
+        uid,
         uid,
         uid,
         uid,
@@ -227,7 +236,50 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
           a.handle,
         ).run();
       return ok;
+    case "heart":
+      if (!a.on) {
+        await sql(
+          "DELETE FROM comment_hearts WHERE comment=? AND uid=?",
+          a.key,
+          uid,
+        ).run();
+        return ok;
+      }
+      return sql(
+        `INSERT INTO comment_hearts(comment,uid)
+        SELECT i.id,? FROM interactions i JOIN works w ON w.id=i.target
+        WHERE i.id=? AND i.kind='comment' AND w.id=? AND w.live=1
+        ON CONFLICT(comment,uid) DO UPDATE SET uid=excluded.uid RETURNING comment`,
+        uid,
+        a.key,
+        a.item,
+      ).first();
     case "mark": {
+      if (a.kind === "comment" && a.parent && a.on) {
+        // Both statements commit together. Never turn a missing parent into a root.
+        const [created] = (await db.batch([
+          sql(
+            `INSERT INTO interactions(id,uid,target,kind,message,stamp)
+            SELECT ?,?,w.id,'comment',?,? FROM works w JOIN interactions i ON i.target=w.id
+            WHERE w.id=? AND w.live=1 AND i.kind='comment' AND i.id=?
+            RETURNING id,stamp`,
+            a.key,
+            uid,
+            a.message,
+            now,
+            a.item,
+            a.parent,
+          ),
+          sql(
+            "INSERT INTO comment_links(child,parent) SELECT id,? FROM interactions WHERE id=? AND target=? AND uid=? AND kind='comment'",
+            a.parent,
+            a.key,
+            a.item,
+            uid,
+          ),
+        ])) as { results: unknown[] }[];
+        return created.results[0] ?? null;
+      }
       if (a.on) {
         const created = await sql(
           "INSERT OR IGNORE INTO interactions SELECT ?,?,id,?,?,? FROM works WHERE id=? AND live=1 RETURNING id,stamp",
@@ -275,6 +327,13 @@ export type Command =
     }
   | { op: "orphan"; box: string; url: string }
   | { op: "cleanup"; box?: string }
+  | {
+      op: "comments";
+      item: string;
+      parent: string;
+      after: string;
+      hash: string;
+    }
   | { op: "directory"; term: string }
   | { op: "view"; hash: string; item: string; person: string }
   | {
@@ -306,6 +365,46 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "comments": {
+      const { item, hash, parent, after } = cmd;
+      const [info, page] = (await db.batch([
+        sql(
+          `SELECT count(i.id) total FROM works w LEFT JOIN interactions i ON i.target=w.id AND i.kind='comment'
+          WHERE w.id=? AND w.live=1 AND (?='' OR EXISTS(
+            SELECT 1 FROM interactions WHERE id=? AND kind='comment' AND target=w.id))
+          GROUP BY w.id`,
+          item,
+          parent,
+          parent,
+        ),
+        sql(
+          `SELECT i.id,i.message,i.stamp,c.handle,c.display_name displayName,p.url avatar,
+          (SELECT count(*) FROM comment_hearts h WHERE h.comment=i.id) hearts,
+          EXISTS(SELECT 1 FROM comment_hearts h WHERE h.comment=i.id AND h.uid=(
+            SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>unixepoch())) liked,
+          (SELECT count(*) FROM comment_links r WHERE r.parent=i.id) replies
+          FROM works w JOIN interactions i ON w.id=i.target
+          JOIN creators c ON c.uid=i.uid
+          LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
+          LEFT JOIN comment_links l ON l.child=i.id
+          WHERE w.id=? AND w.live=1 AND i.kind='comment' AND COALESCE(l.parent,'')=?
+          AND (?='' OR (i.stamp,i.id)<(SELECT stamp,id FROM interactions WHERE id=? AND target=? AND kind='comment'))
+          ORDER BY i.stamp DESC,i.id DESC LIMIT 21`,
+          hash,
+          item,
+          parent,
+          after,
+          after,
+          item,
+        ),
+      ])) as { results: Record<string, unknown>[] }[];
+      if (!info.results.length) return null;
+      return {
+        total: info.results[0].total,
+        rows: page.results.slice(0, 20),
+        more: page.results.length > 20,
+      };
+    }
     case "directory": {
       const rows = (await sql(
         `SELECT c.handle, c.display_name displayName, p.url avatar

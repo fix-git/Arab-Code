@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import {
   Check,
   Copy as CopyIcon,
@@ -128,6 +128,32 @@ export function MarkButton({
     </button>
   );
 }
+export const Discussion = createContext<{
+  open: (id: string) => void;
+  counts: Record<string, number>;
+}>({ open: () => {}, counts: {} });
+export function CommentButton({
+  w,
+  full = false,
+}: {
+  w: Work;
+  full?: boolean;
+}) {
+  const { t } = useText(),
+    { open, counts } = useContext(Discussion);
+  const count = counts[w.id] ?? w.replies;
+  return (
+    <button
+      type="button"
+      className="ac-comments-trigger"
+      aria-haspopup="dialog"
+      aria-label={t("التعليقات", "Comments") + " (" + count + ")"}
+      onClick={() => open(w.id)}
+    >
+      <MessageCircle /> {count} {full && t("تعليق", "Comments")}
+    </button>
+  );
+}
 export function Grid({
   items,
   sources,
@@ -185,13 +211,7 @@ export function Grid({
                 {!!w.live && (
                   <>
                     <MarkButton w={w} run={run} like />
-                    <Link
-                      href={href + "#comments"}
-                      aria-label={t("التعليقات", "Comments")}
-                    >
-                      <MessageCircle />
-                      {w.replies}
-                    </Link>
+                    <CommentButton w={w} />
                   </>
                 )}
               </div>

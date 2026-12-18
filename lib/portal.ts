@@ -8,6 +8,7 @@ import {
   maxBytes,
   maxBioLength,
   type Snapshot,
+  type CommentPage,
   type FileItem,
 } from "./hub";
 import type { Command } from "../db/worker";
@@ -45,6 +46,8 @@ export async function readPortal(
     (await execute<Snapshot>(uid, { type: "list", item, person }));
 
   if (!data.me) throw Error("Missing profile");
+  // Replies are loaded independently when opening a discussion.
+  data.comments = [];
   // Only the profile being viewed needs a full Markdown biography.
   for (const entry of data.people)
     if (entry.handle !== (person || data.me.handle)) entry.bio = "";
@@ -59,6 +62,23 @@ function str(raw: unknown, max: number) {
   if (typeof raw !== "string" || raw.length > max || raw.includes("\0"))
     throw new RangeError();
   return raw.trim();
+}
+export async function listComments(params: URLSearchParams) {
+  const item = params.get("item") || "",
+    parent = params.get("parent") || "",
+    after = params.get("after") || "";
+  if (
+    !keyPattern.test(item) ||
+    [parent, after].some((key) => key && !keyPattern.test(key))
+  )
+    throw new RangeError();
+  return store<CommentPage | null>({
+    op: "comments",
+    hash: (await sessionDigest()) || "",
+    item,
+    parent,
+    after,
+  });
 }
 export function mutate(uid: string, input: Record<string, unknown>) {
   const type = input.type;
@@ -104,6 +124,12 @@ export function mutate(uid: string, input: Record<string, unknown>) {
           }
         : { type, handle, on },
     );
+  }
+  if (type === "heart") {
+    const key = str(input.key, 48);
+    if (!item || !keyPattern.test(key) || typeof input.on !== "boolean")
+      throw new RangeError();
+    return execute(uid, { type, item, key, on });
   }
   if (type === "removeComment")
     return execute(uid, { type, key: str(input.key, 48) });
@@ -182,6 +208,8 @@ export function mutate(uid: string, input: Record<string, unknown>) {
   if (type === "mark") {
     const { kind } = input;
     if (kind === "like" || kind === "save" || kind === "comment") {
+      const parent = kind === "comment" ? str(input.parent ?? "", 48) : "";
+      if (parent && !keyPattern.test(parent)) throw new RangeError();
       const message = kind === "comment" ? str(input.message, 800) : "";
       if (kind === "comment" && (!message || !on)) throw new RangeError();
       return store<{ limited?: boolean; id?: string; stamp?: number } | null>({
@@ -196,6 +224,7 @@ export function mutate(uid: string, input: Record<string, unknown>) {
           kind,
           on,
           message,
+          parent,
           item,
           key:
             kind === "comment"

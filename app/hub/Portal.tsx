@@ -33,11 +33,12 @@ import {
   ChevronRight,
   Sun,
   Moon,
-  MessageCircle,
+
 } from "lucide-react";
 import { Mark, usePreferences } from "../Preferences";
 import { pages, type Run } from "./pages";
-import { Art, Grid, Empty, titleOf, MarkButton } from "./Components";
+import {CommentHost} from "./Comments";
+import { CommentButton, Art, Grid, Empty, titleOf, MarkButton } from "./Components";
 import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
 import { Plans, SettingsPage } from "./Services";
@@ -100,7 +101,7 @@ export default function Portal({
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (document.querySelector("dialog.decision[open]")) return;
+        if (document.querySelector("dialog.decision[open],dialog.ac-discussion[open]")) return;
         drawer.current?.close();
         finder.current?.showModal();
       }
@@ -363,10 +364,7 @@ export default function Portal({
             </Link>
             <div className="ac-row">
               <MarkButton w={w} run={run} like />
-              <Link href={path("work/" + w.id + "#comments")}>
-                <MessageCircle />
-                {w.replies} {t("تعليق", "Comments")}
-              </Link>
+              <CommentButton w={w} full/>
               {more("work/" + w.id, t("فتح", "Open"))}
             </div>
           </article>
@@ -670,14 +668,14 @@ export default function Portal({
                   className={
                     "ac-box ac-event " + (e.stamp > me.seen ? "fresh" : "")
                   }
-                  href={path(e.target ? "work/" + e.target : "u/" + e.handle)}
+                  href={path(e.target ? "work/" + e.target + (e.kind==="comment"||e.kind==="reply"?"#comments":"") : "u/" + e.handle)}
                 >
                   <bdi>@{e.handle}</bdi>{" "}
                   {e.kind === "like"
                     ? t("أعجبه عملك", "liked")
                     : e.kind === "follow"
                       ? t("بدأ بمتابعتك", "followed you")
-                      : t("علّق على", "commented on")}{" "}
+                      : e.kind==="reply" ? t("ردّ على تعليقك في","replied to your comment on") : t("علّق على", "commented on")}{" "}
                   {e.title}
                   <small>{new Date(e.stamp).toISOString().slice(0, 10)}</small>
                   <p dir="auto">{e.message}</p>
@@ -700,6 +698,7 @@ export default function Portal({
     <div
       className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest")}
     >
+      <CommentHost data={data} run={run} workId={slug==="work"?id:""}>
       {member && <aside className="ac-side">{side}</aside>}
       <dialog
         ref={drawer}
@@ -847,6 +846,7 @@ export default function Portal({
             ) && <p>{t("لا توجد نتائج", "No results")}</p>}
         </div>
       </dialog>
+      </CommentHost>
       {message && (
         <div className="ac-toast" role="alert">
           {message}

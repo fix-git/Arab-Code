@@ -154,6 +154,73 @@ for (const locale of ["en", "ar"]) {
 console.log(
   "PASS GFM badges, anchors, tables, code, task lists, escaping and image policy",
 );
+const interaction = (payload: object, sessionCookie = cookie) =>
+  fetch(base + "/api/hub", {
+    method: "POST",
+    headers: {
+      Origin: base,
+      cookie: sessionCookie,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+const comment = (message: string, parent = "", item = "orbit") =>
+  interaction({
+    type: "mark",
+    kind: "comment",
+    on: true,
+    message,
+    parent,
+    item,
+  });
+const readComments = async (parent = "", auth = cookie, after = "") => {
+  const res = await get(
+    "/api/hub?item=orbit&parent=" + parent + "&after=" + after,
+    auth,
+  );
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("cache-control") ?? "", /no-store/);
+  return res.json();
+};
+const rootId = (await (await comment("root")).json()).id;
+assert.ok(rootId);
+assert.equal((await comment("wrong work", rootId, "dunes")).status, 404);
+assert.equal((await comment("missing", "nobody")).status, 404);
+const childId = (await (await comment("reply", rootId)).json()).id;
+const deepId = (await (await comment("nested", childId)).json()).id;
+assert.ok(deepId);
+const heart = { type: "heart", key: deepId, item: "orbit", on: true };
+assert.equal((await interaction(heart, "")).status, 401);
+assert.equal((await interaction({ ...heart, item: "dunes" })).ok, false);
+assert.equal(await hub(heart), 200);
+assert.equal(await hub(heart), 200);
+const top = await readComments();
+assert.equal(top.total, 3);
+assert.equal(top.rows.length, 1);
+assert.equal(top.rows[0].replies, 1);
+assert.equal((await readComments(rootId)).rows[0].id, childId);
+assert.equal((await readComments(childId)).rows[0].liked, 1);
+const guestThread = await readComments(childId, "");
+assert.equal(guestThread.rows[0].hearts, 1);
+assert.equal(guestThread.rows[0].liked, 0);
+assert.ok(!("uid" in guestThread.rows[0]));
+assert.equal(await hub({ ...heart, on: false }), 200);
+assert.equal((await readComments(childId)).rows[0].hearts, 0);
+assert.equal(await hub({ type: "removeComment", key: childId }), 200);
+assert.equal((await readComments()).total, 2);
+assert.equal((await readComments()).rows.length, 2);
+assert.equal((await comment("stale", childId)).status, 404);
+for (let i = 0; i < 20; i++)
+  assert.equal((await comment("page " + i)).status, 200);
+const firstPage = await readComments();
+assert.equal(firstPage.more, true);
+const lastPage = await readComments("", cookie, firstPage.rows.at(-1).id);
+assert.equal(lastPage.rows.length, 2);
+assert.equal(lastPage.more, false);
+assert.equal(lastPage.rows.at(-1).id, rootId);
+console.log(
+  "PASS nested replies, cross-post validation, likes, guests, deletion and pagination",
+);
 const mixed = [
   '<div align="center">',
   "",

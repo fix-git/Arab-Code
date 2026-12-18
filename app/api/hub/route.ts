@@ -1,6 +1,16 @@
 import { NextRequest } from "next/server";
 import { currentUser, json, origin, throttle } from "../../../lib/auth/session";
-import { mutate } from "../../../lib/portal";
+import { listComments, mutate } from "../../../lib/portal";
+export async function GET(req: NextRequest) {
+  try {
+    const page = await listComments(req.nextUrl.searchParams);
+    return page ? json(page) : json({ error: "missing" }, 404);
+  } catch (e) {
+    return e instanceof RangeError
+      ? json({ error: "invalid" }, 400)
+      : json({ error: "service" }, 503);
+  }
+}
 export async function POST(req: NextRequest) {
   const site = process.env.VERCEL ? origin : req.nextUrl.origin;
   if (

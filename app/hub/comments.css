@@ -1,0 +1,445 @@
+.ac .ac-comments-trigger {
+  min-height: 36px;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.ac dialog.ac-discussion {
+  --view: 100dvh;
+  --offset: 0px;
+  --space: 22px;
+  --size: min(740px, calc(var(--view) - 48px));
+  position: fixed;
+  inset: auto 0 auto;
+  top: calc(var(--offset) + (var(--view) - var(--size)) / 2);
+  width: min(540px, 94vw);
+  height: var(--size);
+  max-height: none;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 22px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--panel);
+}
+.ac-discussion::backdrop {
+  background: #0b0b0f80;
+  backdrop-filter: blur(2px);
+}
+.cm-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+.cm-head {
+  touch-action: none;
+  user-select: none;
+  position: relative;
+  text-align: center;
+  padding: 16px 54px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.ac .cm-head h2 {
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: normal;
+}
+.cm-head h2 span {
+  font-weight: 550;
+  font-size: 15px;
+  margin-inline-start: 3px;
+  color: var(--sub);
+}
+.cm-subject,
+.cm-target > div > div,
+.cm-author bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-subject {
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 2px;
+}
+.ac .cm-close {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 36px;
+  width: 36px;
+  background: var(--tint);
+  border-radius: 50%;
+  justify-content: center;
+}
+.cm-list {
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0 var(--space) 22px;
+  scroll-padding: 14px;
+}
+.cm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 125px;
+  color: var(--sub);
+  font-size: 14px;
+}
+.cm-empty strong {
+  color: var(--ink);
+  font-size: 17px;
+  margin: 12px 0 2px;
+}
+.cm-empty svg {
+  width: 44px;
+  height: 44px;
+  stroke-width: 1.55;
+  color: var(--accent);
+}
+.cm-entry {
+  padding-top: 20px;
+}
+.cm-line {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 32px;
+  gap: 10px;
+  align-items: start;
+}
+.cm-body {
+  min-width: 0;
+}
+.cm-face .ac-avatar {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+}
+.cm-author {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 21px;
+}
+.cm-author a {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 650;
+}
+.cm-author span {
+  background: var(--warm);
+  color: var(--rust);
+  font-size: 11px;
+  line-height: 1.55;
+  border-radius: 5px;
+  padding: 1px 5px;
+  flex: none;
+}
+.cm-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.62;
+  font-size: 15px;
+  margin: 3px 0 1px;
+}
+.cm-message bdi {
+  color: var(--rust);
+  font-weight: 550;
+}
+.cm-actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--sub);
+}
+.cm-actions time {
+  font-variant-numeric: tabular-nums;
+}
+.cm-actions button {
+  min-height: 30px;
+  font-weight: 620;
+  font-size: 13px;
+}
+.cm-actions .cm-delete {
+  padding: 0 6px;
+}
+.cm-delete svg {
+  width: 14px;
+  height: 14px;
+}
+.ac .cm-love {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  min-height: 42px;
+  width: 34px;
+  padding-top: 6px;
+  color: var(--sub);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cm-love svg {
+  height: 20px;
+  width: 20px;
+  stroke-width: 1.7;
+}
+.ac .cm-love[aria-pressed="true"] {
+  color: #e54b60;
+}
+.cm-love[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.ac .cm-toggle {
+  color: var(--sub);
+  gap: 7px;
+  min-height: 30px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cm-toggle:before {
+  content: "";
+  height: 1px;
+  width: 24px;
+  background: currentColor;
+  opacity: 0.5;
+}
+.cm-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+.cm-nest {
+  margin-inline-start: 18px;
+  padding-inline-start: 25px;
+  border-inline-start: 1px solid var(--border);
+}
+.cm-child {
+  padding-top: 12px;
+  position: relative;
+}
+.cm-child .cm-line {
+  grid-template-columns: 29px minmax(0, 1fr) 32px;
+  gap: 9px;
+}
+.cm-child .ac-avatar {
+  width: 29px;
+  height: 29px;
+  font-size: 13px;
+}
+.cm-nest > .cm-child:before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -26px;
+  top: 5px;
+  width: 18px;
+  height: 21px;
+  border-inline-start: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-end-start-radius: 14px;
+}
+.cm-child .cm-nest {
+  margin-inline-start: 14px;
+}
+.cm-more,
+.cm-loading {
+  margin: 18px auto 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--sub);
+}
+.cm-foot {
+  background: var(--panel);
+  padding: 4px var(--space) max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+.cm-foot .ac-btn {
+  justify-content: center;
+  margin-top: 12px;
+}
+.cm-foot form,
+.cm-emoji,
+.cm-target,
+.cm-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.cm-foot form {
+  align-items: flex-end;
+}
+.cm-foot .ac-avatar {
+  flex-shrink: 0;
+  margin-block: 3px;
+  color: #423a25;
+}
+.cm-emoji {
+  margin-bottom: 5px;
+  gap: 0;
+}
+.ac .cm-emoji button {
+  height: 44px;
+  flex: 1;
+  justify-content: center;
+  font-size: 22px;
+  line-height: 1;
+}
+.ac .cm-foot textarea {
+  background: var(--tint);
+  padding: 10px 15px;
+  flex: 1;
+  line-height: 22px;
+  resize: none;
+  max-height: min(108px, 25dvh);
+  min-height: 42px;
+  border: 0;
+  border-radius: 21px;
+  scrollbar-width: thin;
+  outline: none;
+}
+.ac .cm-send {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: #17100d;
+  border-radius: 50%;
+  margin-bottom: 1px;
+}
+.cm-send svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.4;
+}
+.ac .cm-send:disabled {
+  opacity: 1;
+  background: var(--tint);
+  color: var(--sub);
+}
+.cm-target,
+.cm-error {
+  font-size: 13px;
+  padding: 6px 0;
+}
+.cm-target > div {
+  min-width: 0;
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 9px;
+}
+.cm-target > div > div {
+  color: var(--sub);
+}
+.cm-error {
+  color: var(--rust);
+}
+.cm-target button,
+.cm-error button {
+  height: 32px;
+  width: 32px;
+  flex: none;
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  .ac dialog.ac-discussion {
+    --space: 16px;
+    --size: min(85dvh, var(--view));
+    width: 100%;
+    border: 0;
+    border-radius: 21px 21px 0 0;
+    top: calc(var(--offset) + var(--view) - var(--size));
+  }
+  .cm-head {
+    padding: 8px 50px 9px;
+  }
+  .cm-handle {
+    margin: 0 auto 9px;
+    width: 39px;
+    height: 4px;
+    border-radius: 3px;
+    background: var(--sub);
+    opacity: 0.28;
+  }
+  .cm-nest,
+  .cm-child .cm-nest {
+    padding-inline-start: 17px;
+    margin-inline-start: 13px;
+  }
+  .cm-nest > .cm-child:before {
+    inset-inline-start: -18px;
+    width: 12px;
+  }
+  .cm-line,
+  .cm-child .cm-line {
+    gap: 7px;
+  }
+  .cm-foot {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .cm-emoji button {
+    font-size: 21px;
+  }
+}
+@media (max-width: 360px) {
+  .ac dialog.ac-discussion {
+    --space: 11px;
+  }
+  .cm-actions {
+    gap: 9px;
+  }
+  .cm-author {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .cm-actions .cm-delete {
+    padding: 0 2px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ac-discussion[open] {
+    animation: cm-slide 0.18s ease-out;
+  }
+  .cm-love[aria-pressed="true"] svg {
+    animation: cm-pop 0.23s ease-out;
+  }
+  @keyframes cm-slide {
+    from {
+      transform: translateY(40px);
+      opacity: 0.45;
+    }
+  }
+  @keyframes cm-pop {
+    50% {
+      transform: scale(1.22);
+    }
+  }
+}
+
+.cm-message bdi {
+  margin-inline-end: 0.35em;
+}
+.ac-discussion[data-compact] .cm-emoji,
+.ac-discussion[data-compact] .cm-subject {
+  display: none;
+}
+.ac-discussion[data-compact] .cm-foot {
+  padding-block: 7px;
+}
+.ac-discussion[data-compact] .cm-head {
+  padding-block: 6px;
+}
+.ac-discussion[data-compact] .cm-handle {
+  margin-bottom: 4px;
+}
+.ac-discussion[data-compact] .cm-foot textarea {
+  max-height: 64px;
+}
+.ac-discussion .cm-emoji button:active {
+  transform: scale(0.92);
+}
