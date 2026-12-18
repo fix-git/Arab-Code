@@ -23,7 +23,7 @@ import type { Snapshot, Work, CommentRow, CommentPage } from "../../lib/hub";
 import type { Run } from "./pages";
 import "./comments.css";
 
-type Draft = { text: string; reply?: CommentRow };
+type Draft = { text: string; reply?: CommentRow; rootId?: string };
 type Branch = {
   rows: CommentRow[];
   more?: boolean;
@@ -31,6 +31,60 @@ type Branch = {
   failed?: boolean;
   shown?: boolean;
 };
+type Branches = Record<string, Branch>;
+
+// Pages are ordered by creation time. Keep newest-first ordering within each
+// group and retain local pending replies, reactions and the user's open state.
+function mergeReplies(prev: Branches, root: string, page: CommentPage) {
+  const next = { ...prev };
+  const groups = new Map<string, CommentRow[]>();
+  for (const row of page.rows) {
+    const key = row.parent!;
+    const group = groups.get(key) ?? [];
+    group.push(row);
+    groups.set(key, group);
+  }
+  for (const [key, rows] of groups) {
+    const branch = prev[key] ?? { rows: [], shown: true };
+    const seen = new Set(branch.rows.map((r) => r.id));
+    const added = rows.filter((r) => !seen.has(r.id));
+    next[key] = {
+      ...branch,
+      rows: [...branch.rows, ...added].sort(
+        (a, b) => b.stamp - a.stamp || b.id.localeCompare(a.id),
+      ),
+    };
+  }
+  next[root] = { ...next[root], busy: page.more };
+  return next;
+}
+
+// Beyond two indents the UI has a single vertical rail. Walk that part of
+// the tree iteratively, so long conversations do not deepen the DOM.
+function visibleRows(
+  branches: Branches,
+  parent: string,
+  recipient: string,
+  flat: boolean,
+) {
+  const rows = branches[parent].rows.map((row) => ({ row, parent, recipient }));
+  if (!flat) return rows;
+  const stack = rows.reverse(),
+    out: typeof rows = [];
+  while (stack.length) {
+    const entry = stack.pop()!;
+    out.push(entry);
+    const children = branches[entry.row.id]?.rows ?? [];
+    for (let i = children.length - 1; i >= 0; i--)
+      stack.push({
+        row: children[i],
+        parent: entry.row.id,
+        recipient: entry.row.handle,
+      });
+  }
+  return out;
+}
+
 const blank: Draft = { text: "" };
 
 export function CommentHost({
@@ -137,7 +191,7 @@ function Sheet({
     [sending, send] = useState(false),
     [error, fail] = useState("");
   const [picker, showPicker] = useState(false);
-  const [branches, setBranches] = useState<Record<string, Branch>>({});
+  const [branches, setBranches] = useState<Branches>({});
   const [hearts, setHearts] = useState(new Set<string>());
   const requests = useRef(new Map<string, AbortController>());
   const drag = useRef<number | null>(null);
@@ -167,25 +221,43 @@ function Sheet({
     const generation = stamp.current;
     change(parent, (b) => ({ ...b, shown: true, busy: true, failed: false }));
     try {
-      const res = await fetch(
-        "/api/hub?" + new URLSearchParams({ item: work.id, parent, after }),
-        { cache: "no-store", signal: controller.signal },
-      );
-      if (!res.ok) throw Error();
-      const page: CommentPage = await res.json();
-      if (controller.signal.aborted) return;
-      if (!parent && generation === stamp.current && !sending)
-        update(page.total);
-      change(parent, (b) => {
-        const previous = reset ? [] : b.rows;
-        const ids = new Set(previous.map((r) => r.id));
-        return {
-          ...b,
-          busy: false,
-          more: page.more,
-          rows: [...previous, ...page.rows.filter((r) => !ids.has(r.id))],
-        };
-      });
+      let cursor = after;
+      while (!controller.signal.aborted) {
+        const res = await fetch(
+          "/api/hub?" +
+            new URLSearchParams({
+              item: work.id,
+              parent,
+              after: cursor,
+              tree: "1",
+            }),
+          { cache: "no-store", signal: controller.signal },
+        );
+        if (!res.ok) throw Error();
+        const page: CommentPage = await res.json();
+        if (controller.signal.aborted) return;
+        if (parent) {
+          if (page.rows.some((r) => !r.parent)) throw Error();
+          setBranches((prev) => mergeReplies(prev, parent, page));
+          if (!page.more) break;
+          const last = page.rows.at(-1)?.id;
+          if (!last || last === cursor) throw Error();
+          cursor = last;
+          continue;
+        }
+        if (generation === stamp.current && !sending) update(page.total);
+        change("", (b) => {
+          const previous = reset ? [] : b.rows;
+          const ids = new Set(previous.map((r) => r.id));
+          return {
+            ...b,
+            busy: false,
+            more: page.more,
+            rows: [...previous, ...page.rows.filter((r) => !ids.has(r.id))],
+          };
+        });
+        break;
+      }
     } catch {
       if (!controller.signal.aborted)
         change(parent, (b) => ({ ...b, busy: false, failed: true }));
@@ -241,8 +313,8 @@ function Sheet({
       input.style.height = input.scrollHeight + "px";
     }
   }, [draft.text]);
-  function focusReply(row?: CommentRow) {
-    edit({ ...draft, reply: row });
+  function focusReply(row?: CommentRow, rootId?: string) {
+    edit({ ...draft, reply: row, rootId });
     showPicker(false);
     fail("");
     field.current?.focus({ preventScroll: true });
@@ -277,28 +349,17 @@ function Sheet({
       liked: 0,
     };
     stamp.current++;
-    // A reply may be composed after collapsing its parent thread.
-    if (parent) {
-      setBranches((prev) => {
-        const next = { ...prev };
-        let child = parent;
-        while (child) {
-          const key = Object.keys(prev).find((k) =>
-            prev[k].rows.some((r) => r.id === child),
-          );
-          if (!key) break;
-          next[key] = { ...prev[key], shown: true };
-          child = key;
-        }
-        return next;
-      });
+    const rootId = draft.rootId ?? parent;
+    if (rootId) {
+      if (!branches[rootId] && (rootId !== parent || draft.reply?.replies))
+        void load(rootId);
+      else change(rootId, (b) => ({ ...b, shown: true }));
     }
     fail("");
     send(true);
     showPicker(false);
     edit(blank);
     update(count + 1);
-    if (parent && !branches[parent] && draft.reply?.replies) void load(parent);
     change(parent, (b) => ({ ...b, shown: true, rows: [row, ...b.rows] }));
     requestAnimationFrame(() => {
       if (!parent) list.current?.scrollTo({ top: 0 });
@@ -340,20 +401,7 @@ function Sheet({
         ...b.rows.filter((r) => r.id !== temp && r.id !== saved.id),
       ],
     }));
-    if (parent)
-      setBranches((prev) =>
-        Object.fromEntries(
-          Object.entries(prev).map(([k, b]) => [
-            k,
-            {
-              ...b,
-              rows: b.rows.map((r) =>
-                r.id === parent ? { ...r, replies: r.replies + 1 } : r,
-              ),
-            },
-          ]),
-        ),
-      );
+    if (rootId) patch("", rootId, (r) => ({ ...r, replies: r.replies + 1 }));
   }
   async function like(row: CommentRow, parent: string) {
     if (hearts.has(row.id)) return;
@@ -420,127 +468,137 @@ function Sheet({
       month: "short",
     });
   }
-  function thread(parent = "", depth = 0, recipient = ""): ReactNode {
+  function thread(
+    parent = "",
+    depth = 0,
+    recipient = "",
+    rootId = "",
+  ): ReactNode {
     const b = branches[parent];
     if (!b) return <ThreadSkeleton rows={parent ? 1 : 4} />;
     return (
       <>
-        {b.rows.map((row) => {
-          const pending = row.id.startsWith("pending-");
-          const nested = branches[row.id];
-          const expanded = nested?.shown;
-          const author = row.handle === work.handle;
-          const profile = path("u/" + row.handle);
-          return (
-            <div
-              key={row.id}
-              className={"cm-entry" + (depth > 0 ? " cm-child" : "")}
-            >
-              <article
-                className="cm-line"
-                data-branch={expanded && depth < 2 ? true : undefined}
-                id={row.id}
+        {visibleRows(branches, parent, recipient, depth >= 3).map(
+          ({ row, parent, recipient }) => {
+            const pending = row.id.startsWith("pending-");
+            const nested = branches[row.id];
+            const expanded = depth < 3 && nested?.shown;
+            const author = row.handle === work.handle;
+            const profile = path("u/" + row.handle);
+            return (
+              <div
+                key={row.id}
+                className={"cm-entry" + (depth > 0 ? " cm-child" : "")}
               >
-                <Link
-                  className="cm-face"
-                  aria-label={"@" + row.handle}
-                  href={profile}
-                  onClick={close}
+                <article
+                  className="cm-line"
+                  data-branch={expanded && depth < 2 ? true : undefined}
+                  id={row.id}
                 >
-                  <Avatar person={row} />
-                </Link>
-                <div className="cm-body">
-                  <div className="cm-author">
-                    <Link href={profile} onClick={close}>
-                      <bdi>{row.displayName || "@" + row.handle}</bdi>
-                    </Link>
-                    {author && <span>{t("صاحب المنشور", "Creator")}</span>}
-                  </div>
-                  <p className="ac-reply-text" dir="auto">
-                    {depth > 1 && (
-                      <>
-                        <bdi dir="ltr">@{recipient}</bdi>{" "}
-                      </>
-                    )}
-                    {row.message}
-                  </p>
-                  <div className="cm-actions">
-                    <time dateTime={new Date(row.stamp).toISOString()}>
-                      {pending ? t("جارٍ الإرسال…", "Sending…") : age(row.stamp)}
-                    </time>
-                    {!pending && me.handle && (
+                  <Link
+                    className="cm-face"
+                    aria-label={"@" + row.handle}
+                    href={profile}
+                    onClick={close}
+                  >
+                    <Avatar person={row} />
+                  </Link>
+                  <div className="cm-body">
+                    <div className="cm-author">
+                      <Link href={profile} onClick={close}>
+                        <bdi>{row.displayName || "@" + row.handle}</bdi>
+                      </Link>
+                      {author && <span>{t("صاحب المنشور", "Creator")}</span>}
+                    </div>
+                    <p className="ac-reply-text" dir="auto">
+                      {depth > 1 && (
+                        <>
+                          <bdi dir="ltr">@{recipient}</bdi>{" "}
+                        </>
+                      )}
+                      {row.message}
+                    </p>
+                    <div className="cm-actions">
+                      <time dateTime={new Date(row.stamp).toISOString()}>
+                        {pending
+                          ? t("جارٍ الإرسال…", "Sending…")
+                          : age(row.stamp)}
+                      </time>
+                      {!pending && me.handle && (
+                        <button
+                          disabled={sending}
+                          onClick={() => focusReply(row, rootId || row.id)}
+                        >
+                          {t("رد", "Reply")}
+                        </button>
+                      )}
+                      {!pending &&
+                        (!!work.mine || row.handle === me.handle) && (
+                          <button
+                            disabled={sending}
+                            className="cm-delete"
+                            onClick={() => remove(row)}
+                            aria-label={t("حذف التعليق", "Delete comment")}
+                          >
+                            <Ellipsis />
+                          </button>
+                        )}
+                    </div>
+                    {depth === 0 && (row.replies > 0 || nested?.rows.length) ? (
                       <button
-                        disabled={sending}
-                        onClick={() => focusReply(row)}
+                        className="cm-toggle"
+                        aria-expanded={!!expanded}
+                        onClick={() => {
+                          if (nested)
+                            change(row.id, (old) => ({
+                              ...old,
+                              shown: !old.shown,
+                            }));
+                          else void load(row.id);
+                        }}
                       >
-                        {t("رد", "Reply")}
+                        {expanded
+                          ? t("إخفاء الردود", "Hide replies")
+                          : t("عرض الردود", "View replies") +
+                            " (" +
+                            row.replies +
+                            ")"}
+                        {expanded ? <ChevronUp /> : <ChevronDown />}
                       </button>
-                    )}
-                    {!pending && (!!work.mine || row.handle === me.handle) && (
-                      <button
-                        disabled={sending}
-                        className="cm-delete"
-                        onClick={() => remove(row)}
-                        aria-label={t("حذف التعليق", "Delete comment")}
-                      >
-                        <Ellipsis />
-                      </button>
+                    ) : null}
+                  </div>
+                  <div className="cm-vote">
+                    {me.handle ? (
+                      <LikeButton
+                        disabled={pending}
+                        liked={!!row.liked}
+                        count={row.hearts}
+                        onLike={() => like(row, parent)}
+                      />
+                    ) : (
+                      <span>
+                        <Heart />
+                        {row.hearts}
+                      </span>
                     )}
                   </div>
-                  {row.replies > 0 || nested?.rows.length ? (
-                    <button
-                      className="cm-toggle"
-                      aria-expanded={!!expanded}
-                      onClick={() => {
-                        if (nested)
-                          change(row.id, (old) => ({
-                            ...old,
-                            shown: !old.shown,
-                          }));
-                        else void load(row.id);
-                      }}
-                    >
-                      {expanded
-                        ? t("إخفاء الردود", "Hide replies")
-                        : t("عرض الردود", "View replies") +
-                          " (" +
-                          row.replies +
-                          ")"}
-                      {expanded ? <ChevronUp /> : <ChevronDown />}
-                    </button>
-                  ) : null}
-                </div>
-                <div className="cm-vote">
-                  {me.handle ? (
-                    <LikeButton
-                      disabled={pending}
-                      liked={!!row.liked}
-                      count={row.hearts}
-                      onLike={() => like(row, parent)}
-                    />
-                  ) : (
-                    <span>
-                      <Heart />
-                      {row.hearts}
-                    </span>
-                  )}
-                </div>
-              </article>
-              {expanded && (
-                <div className={depth < 2 ? "cm-nest" : "cm-level"}>
-                  {thread(row.id, depth + 1, row.handle)}
-                </div>
-              )}
-            </div>
-          );
-        })}
+                </article>
+                {expanded && (
+                  <div className={depth < 2 ? "cm-nest" : "cm-level"}>
+                    {thread(row.id, depth + 1, row.handle, rootId || row.id)}
+                  </div>
+                )}
+              </div>
+            );
+          },
+        )}
         {b.busy ? (
           <ThreadSkeleton rows={b.rows.length ? 1 : parent ? 2 : 4} />
         ) : (
           (b.failed || b.more) && (
             <button
               className="cm-more"
-              onClick={() => load(parent, b.rows.at(-1)?.id)}
+              onClick={() => load(parent, parent ? "" : b.rows.at(-1)?.id)}
             >
               {b.failed
                 ? t("تعذّر التحميل، أعد المحاولة", "Couldn’t load. Retry")

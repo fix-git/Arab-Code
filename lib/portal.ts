@@ -74,6 +74,7 @@ export async function listComments(params: URLSearchParams) {
     throw new RangeError();
   return store<CommentPage | null>({
     op: "comments",
+    tree: params.get("tree") === "1",
     hash: (await sessionDigest()) || "",
     item,
     parent,

@@ -329,6 +329,7 @@ export type Command =
   | { op: "cleanup"; box?: string }
   | {
       op: "comments";
+      tree?: boolean;
       item: string;
       parent: string;
       after: string;
@@ -367,6 +368,23 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   switch (cmd.op) {
     case "comments": {
       const { item, hash, parent, after } = cmd;
+      // Each link points to an existing comment on the same work. Use a single
+      // indexed traversal for all descendants, independent of nesting depth.
+      const subtree = !!cmd.tree && !!parent;
+      const limit = subtree ? 80 : 20;
+      const descendants = (
+        root: "?" | "i.id",
+      ) => `WITH RECURSIVE descendants(id) AS (
+        SELECT child FROM comment_links WHERE parent=${root}
+        UNION ALL
+        SELECT l.child FROM comment_links l JOIN descendants d ON d.id=l.parent
+      )`;
+      const replyCount =
+        cmd.tree && !parent
+          ? `(${descendants("i.id")} SELECT count(*) FROM descendants)`
+          : "(SELECT count(*) FROM comment_links r WHERE r.parent=i.id)";
+      // Read oldest first for a subtree, so earlier pages already contain parents.
+      const direction = subtree ? "ASC" : "DESC";
       const [info, page] = (await db.batch([
         sql(
           `SELECT count(i.id) total FROM works w LEFT JOIN interactions i ON i.target=w.id AND i.kind='comment'
@@ -378,31 +396,32 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           parent,
         ),
         sql(
-          `SELECT i.id,i.message,i.stamp,c.handle,c.display_name displayName,p.url avatar,
+          `${subtree ? descendants("?") : ""}
+          SELECT i.id,i.message,i.stamp,c.handle,c.display_name displayName,p.url avatar,
           (SELECT count(*) FROM comment_hearts h WHERE h.comment=i.id) hearts,
           EXISTS(SELECT 1 FROM comment_hearts h WHERE h.comment=i.id AND h.uid=(
             SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>unixepoch())) liked,
-          (SELECT count(*) FROM comment_links r WHERE r.parent=i.id) replies
+          ${replyCount} replies ${subtree ? ", l.parent parent" : ""}
           FROM works w JOIN interactions i ON w.id=i.target
           JOIN creators c ON c.uid=i.uid
           LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
           LEFT JOIN comment_links l ON l.child=i.id
-          WHERE w.id=? AND w.live=1 AND i.kind='comment' AND COALESCE(l.parent,'')=?
-          AND (?='' OR (i.stamp,i.id)<(SELECT stamp,id FROM interactions WHERE id=? AND target=? AND kind='comment'))
-          ORDER BY i.stamp DESC,i.id DESC LIMIT 21`,
-          hash,
-          item,
-          parent,
+          WHERE w.id=? AND w.live=1 AND i.kind='comment'
+          AND ${subtree ? "i.id IN (SELECT id FROM descendants)" : "COALESCE(l.parent,'')=?"}
+          AND (?='' OR (i.stamp,i.id)${subtree ? ">" : "<"}(SELECT stamp,id FROM interactions WHERE id=? AND target=? AND kind='comment'))
+          ORDER BY i.stamp ${direction},i.id ${direction} LIMIT ?`,
+          ...(subtree ? [parent, hash, item] : [hash, item, parent]),
           after,
           after,
           item,
+          limit + 1,
         ),
       ])) as { results: Record<string, unknown>[] }[];
       if (!info.results.length) return null;
       return {
         total: info.results[0].total,
-        rows: page.results.slice(0, 20),
-        more: page.results.length > 20,
+        rows: page.results.slice(0, limit),
+        more: page.results.length > limit,
       };
     }
     case "directory": {

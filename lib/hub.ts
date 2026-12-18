@@ -54,6 +54,7 @@ export type Activity = {
   title: string;
 };
 export type CommentRow = Identity & {
+  parent?: string;
   id: string;
   message: string;
   stamp: number;

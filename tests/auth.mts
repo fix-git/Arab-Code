@@ -204,6 +204,31 @@ const guestThread = await readComments(childId, "");
 assert.equal(guestThread.rows[0].hearts, 1);
 assert.equal(guestThread.rows[0].liked, 0);
 assert.ok(!("uid" in guestThread.rows[0]));
+const readThread = async (parent = "", auth = cookie) => {
+  const r = await get("/api/hub?item=orbit&tree=1&parent=" + parent, auth);
+  assert.equal(r.status, 200);
+  return r.json();
+};
+const allReplies = await readThread(rootId);
+assert.equal((await readThread()).rows[0].replies, 2);
+assert.equal(allReplies.rows.length, 2);
+assert.equal(
+  allReplies.rows.find((row: { id: string }) => row.id === deepId).parent,
+  childId,
+);
+assert.equal(
+  allReplies.rows.find((row: { id: string }) => row.id === deepId).liked,
+  1,
+);
+assert.ok(
+  (await readThread(rootId, "")).rows.every(
+    (r: { liked: number }) => r.liked === 0,
+  ),
+);
+assert.equal(
+  (await get("/api/hub?item=dunes&tree=1&parent=" + rootId)).status,
+  404,
+);
 assert.equal(await hub({ ...heart, on: false }), 200);
 assert.equal((await readComments(childId)).rows[0].hearts, 0);
 assert.equal(await hub({ type: "removeComment", key: childId }), 200);
@@ -220,6 +245,17 @@ assert.equal(lastPage.more, false);
 assert.equal(lastPage.rows.at(-1).id, rootId);
 console.log(
   "PASS nested replies, cross-post validation, likes, guests, deletion and pagination",
+);
+let lastReply = rootId;
+for (let i = 0; i < 10; i++)
+  lastReply = (await (await comment("level " + i, lastReply)).json()).id;
+const chain = await readThread(rootId);
+assert.equal(chain.rows.length, 10);
+assert.equal(chain.more, false);
+assert.ok(chain.rows.some((r: { id: string }) => r.id === lastReply));
+assert.ok(chain.rows.every((r: { id: string }) => r.id !== deepId));
+console.log(
+  "PASS full thread retrieval, descendant counts, work isolation and preserved reactions",
 );
 const mixed = [
   '<div align="center">',
