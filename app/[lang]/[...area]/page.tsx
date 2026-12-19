@@ -1,4 +1,4 @@
-import { oauthEnabled } from "../../../lib/auth/oauth-provider";
+import { key as oauthKey, oauthEnabled } from "../../../lib/auth/oauth-provider";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { notFound, redirect } from "next/navigation";
@@ -21,6 +21,9 @@ type Props = { params: Promise<{ lang: string; area: string[] }> };
 export async function generateMetadata({ params }: Props) {
   const { lang, area } = await params;
   const title = pages.find(([slug]) => slug === area[0]);
+  if(area[0]==="settings" && area[1]==="oauth-apps")return {
+    title:(lang==="ar"?"تطبيقات OAuth":"OAuth Apps")+" | Arab code", robots:{index:false,follow:false}
+  };
   return {
     title: (title?.[lang === "ar" ? 1 : 2] || "Arab code") + " | Arab code",
     robots: { index: false, follow: false },
@@ -29,12 +32,14 @@ export async function generateMetadata({ params }: Props) {
 export default async function Page({ params }: Props) {
   const { lang, area } = await params;
   const [slug, id = ""] = area;
+  const oauthArea=slug==="settings" && id==="oauth-apps" && area.length<=3 && (!area[2] || area[2]==="new" || oauthKey.test(area[2]));
+  if(oauthArea && !oauthEnabled())notFound();
   if (
-    !pages.some(([s]) => s === slug) ||
+    !oauthArea && (!pages.some(([s]) => s === slug) ||
     area.length > 2 ||
     (id && !keyPattern.test(id)) ||
     (slug === "work" && !id) ||
-    (id && !["work", "studio", "u"].includes(slug))
+    (id && !["work", "studio", "u"].includes(slug)))
   )
     notFound();
   const allowGuest = !!id && (slug === "work" || slug === "u");
@@ -132,6 +137,7 @@ async function Content({ lang, area, slug, id, pending, adminRole }: {
     <Portal
       key={area.join("/")}
       {...{ data, sources, slug, id, adminRole }}
+      oauthPage={slug==="settings" && id==="oauth-apps" ? (area[2] || "list") : undefined}
       name={user?.name || ""}
       account={
         slug === "settings" && user

@@ -28,6 +28,10 @@ export default async function Page({params,searchParams}:Props) {
    <p>{t("سجّل الدخول بعرب كود لتطبيق خارجي","Sign in to a third-party app with Arab Code")}</p>
   </header>
   <p><bdi>{input.client.name}</bdi> {t("يطلب إذن تسجيل الدخول.","is requesting sign-in permission.")}</p>
+  {!!input.client.show_details && (input.client.description || input.client.homepage) && <aside className={styles.appSummary}>
+   {input.client.description && <p dir="auto">{input.client.description}</p>}
+   {input.client.homepage && <p>{t("موقع التطبيق:", "App website:")} <bdi dir="ltr">{new URL(input.client.homepage).hostname}</bdi></p>}
+  </aside>}
   <dl className={styles.details}><dt>{t("الموقع المستلِم","Destination website")}</dt><dd dir="ltr">{new URL(input.params.redirect_uri).hostname}</dd>
    <dt>{t("البيانات المسموح بها","Data shared")}</dt><dd>{t("معرّف خاص بالتطبيق، واسم العرض واسم المستخدم العامّان.","An app-specific identifier and your public display name and username.")}</dd></dl>
   <p>{t("مش هنشارك بريدك أو كلمة السر. التطبيق لا يقدر ينشر أو يعدّل بحسابك.","Your email and password are not shared. The app cannot publish or edit as you.")}</p>

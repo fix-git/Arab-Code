@@ -164,7 +164,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
   const language = en ? "en" : "ar";
   const detail = (() => {
     if (section === "oauth-apps") return account.verified
-      ? <div className={`${oauthStyles.card} ${oauthStyles.embedded}`}><OAuthApps en={en} /></div>
+      ? <div className={`${oauthStyles.card} ${oauthStyles.embedded}`}><OAuthApps en={en} embedded /></div>
       : <p className="ac-pref-note" role="status">{t("يلزم حساب ببريد موثّق لإدارة تطبيقات OAuth.", "Verify your email to manage OAuth apps.")}</p>;
     if (section === "editor") return <div className="ac-pref-list">
       <Row title={t("حجم خط الكود", "Code font size")}>
@@ -250,6 +250,11 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
   function listItem(id: Section) {
     const entry = controls.find(s => s.id === id)!;
     const Icon = entry.icon;
+    if(id==="oauth-apps")return <Link href={path("settings/oauth-apps")} className="ac-prefs-route">
+      <span className="ac-prefs-route-icon"><Icon size={20}/></span>
+      <span className="ac-prefs-route-name"><strong>{entry.name}</strong><small>{entry.sub}</small></span>
+      <span className="ac-prefs-route-meta"><Arrow size={15}/></span>
+    </Link>;
     return <button type="button" className="ac-prefs-route" key={id} onClick={() => openSection(id)}>
       <span className="ac-prefs-route-icon"><Icon size={20} /></span>
       <span className="ac-prefs-route-name"><strong>{entry.name}</strong><small>{entry.sub}</small></span>

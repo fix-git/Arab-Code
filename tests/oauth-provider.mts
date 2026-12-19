@@ -83,6 +83,26 @@ if(process.env.ARAB_TEST_SUPABASE){
  const list=await expect(await http(apps,{headers:{Cookie:develop}}),200);
  assert.equal(list.own.find((x:{id:string})=>x.id===first.id)?.logo,storedLogo);
 }
+// The new edit operations must remain owner-only and preserve credentials.
+const changed={action:"update",id:first.id,name:"Renamed fixture",redirect,homepage:"https://studio.example.invalid",description:"A mock application."};
+await expect(await jsonPost(apps,member,changed),404);
+await expect(await jsonPost(apps,develop,{...changed,name:"Second app"}),409);
+await expect(await jsonPost(apps,develop,{...changed,homepage:"http://studio.example.invalid"}),400);
+await expect(await jsonPost(apps,develop,changed),200);
+const details=(await expect(await http(apps,{headers:{Cookie:develop}}),200)).own.find((v:{id:string})=>v.id===first.id);
+assert.equal(details.name,"Renamed fixture");assert.equal(details.description,changed.description);
+assert.equal(details.homepage,"https://studio.example.invalid/");
+const visible=await http("/en/oauth/authorize?"+query(first).q,{headers:{Cookie:member}});
+assert.match(await visible.text(),/A mock application/);
+await expect(await jsonPost(apps,member,{action:"presentation",id:first.id,show:false}),404);
+await expect(await jsonPost(apps,develop,{action:"presentation",id:first.id,show:false}),200);
+const hidden=await http("/en/oauth/authorize?"+query(first).q,{headers:{Cookie:member}});
+assert.ok(!(await hidden.text()).includes("A mock application."));
+// Editing the callback retires pending codes, even if it is then changed back.
+const oldCallbackCode=await issue();
+await expect(await jsonPost(apps,develop,{...changed,redirect:redirect+"/new"}),200);
+await expect(await jsonPost(apps,develop,changed),200);
+await expect(await redeem(first,oldCallbackCode),400);
 const draft=query(first);
 const page=await http("/en/oauth/authorize?"+draft.q,{headers:{Cookie:member}});
 assert.equal(page.status,200);const html=await page.text();assert.match(html,/client\.example\.invalid/);

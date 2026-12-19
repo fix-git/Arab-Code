@@ -491,6 +491,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   switch (cmd.op) {
     case "oauthApps": case "oauthCreate": case "oauthCreateV2": case "oauthDelete": case "oauthRevokeGrant":
     case "oauthClient": case "oauthSaveCode": case "oauthCode": case "oauthConsumeCode":
+    case "oauthUpdateApp": case "oauthPresentation":
     case "oauthOwnsApp": case "oauthSetLogo": case "oauthLogoExists":
     case "oauthSaveToken": case "oauthIdentity":
       return oauthStore(sql, statements => db.batch(statements), cmd);

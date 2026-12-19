@@ -31,3 +31,66 @@
 .connectionLine:before{content:"";position:absolute;inset-inline:0;top:50%;border-top:2px dashed var(--line,#585759);z-index:-1}
 .connectionLine svg{box-sizing:content-box;background:var(--panel,#353332);border-radius:50%;padding:7px;border:1px solid var(--line,#585759)}
 .platformLogo img{object-fit:cover}
+
+/* OAuth workspace: existing Arab Code paper, copper, and dark theme tokens. */
+.workspace{width:min(100%,880px);min-width:0;display:grid;gap:clamp(12px,2.5vw,20px);color:var(--ink);padding-block-end:26px}
+.crumbs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--sub);font-size:.88rem}
+.crumbs a:hover,.guideLink:hover{text-decoration:underline;text-underline-offset:4px}
+.crumbs span{color:var(--ink);font-weight:700}
+.workspaceHead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:clamp(12px,2.5vw,22px);background:var(--panel);border:1px solid var(--border);border-radius:18px}
+.headText h1{font-size:clamp(1.42rem,3.2vw,2rem);line-height:1.22;margin:0;overflow-wrap:anywhere}
+.headText p,.panel p,.empty p{color:var(--sub);line-height:1.65}
+.headMark{display:grid;place-items:center;width:53px;height:53px;border-radius:15px;color:var(--rust);background:var(--warm);border:1px solid var(--border)}
+.headMark:has(.appLogo){padding:0;border:0;background:none}.headMark .appLogo{width:53px;height:53px}
+.headActions{justify-self:end}
+.panel,.empty,.appSkeleton{border:1px solid var(--border);background:var(--panel);border-radius:16px;padding:clamp(12px,2.5vw,22px);min-width:0;display:grid;gap:11px;align-content:start}
+.panel h2,.empty h2{font-size:clamp(1.03rem,2vw,1.24rem);margin:0}
+.panelBar,.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.panelBar{justify-content:space-between}.panelBar>svg{color:var(--rust)}
+.workspace :is(button,a,label):is(:global(.ac-soft),:global(.ac-btn)){min-height:42px}
+.workspace :is(button,a,label) svg{flex-shrink:0}
+.workspace :is(button,input):disabled{opacity:.65;cursor:wait}
+.empty{text-align:center;justify-items:center;padding-block:clamp(24px,6vw,46px);background:linear-gradient(160deg,var(--panel) 58%,color-mix(in srgb,var(--warm) 45%,var(--panel)));overflow:hidden}
+.empty p{max-width:43ch}
+.empty .bar{justify-content:center}
+.emptyArt{display:grid;place-items:center;position:relative;isolation:isolate;width:108px;height:80px;color:var(--rust);margin-block:5px 1px}
+.emptyArt span{position:absolute;z-index:-1;width:67px;height:67px;border:1px solid var(--border);border-radius:16px;transform:rotate(-15deg) translateX(-13px);background:var(--panel)}
+.emptyArt span+span{transform:rotate(12deg) translateX(11px);background:var(--warm)}
+.pill{background:var(--warm);color:var(--rust);padding:3px 10px;border-radius:14px;font-size:.85rem;direction:ltr}
+.workspaceList{list-style:none;padding:0;margin:0;min-width:0}.workspaceList li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-block-start:1px solid var(--border);min-width:0}
+.workspaceList li:last-child{padding-block-end:0}
+.workspaceList li p{font-size:.86rem;overflow-wrap:anywhere;line-height:1.4;text-align:start}
+.appLink{font-weight:750;overflow-wrap:anywhere}.appLink:hover{text-decoration:underline}
+.guideLink{display:flex;align-items:center;gap:8px;width:fit-content;color:var(--rust);min-height:38px}
+.tabs{display:flex;gap:4px;background:var(--tint);border:1px solid var(--border);padding:4px;border-radius:13px;width:fit-content;max-width:100%}
+.tabs button{min-height:42px;padding:7px 10px;display:flex;justify-content:center;align-items:center;gap:6px;font-weight:650;font-size:.93rem;border:1px solid transparent;border-radius:10px;line-height:1.2;text-align:center}
+.tabs button[aria-pressed=true]{background:var(--panel);color:var(--rust);border-color:var(--border)}
+.fields{gap:16px}
+.fields label,.credential label{display:grid;gap:5px;min-width:0;font-weight:700}
+.fields small{font-size:.82rem;color:var(--sub);font-weight:500;line-height:1.5}
+.fields :is(input,textarea),.credential input{
+ width:100%;min-width:0;min-height:44px;font:inherit;font-weight:500;padding:8px 10px;background:var(--paper);color:var(--ink);border:1px solid var(--border);border-radius:9px;
+}
+.fields textarea{resize:vertical}
+.feedback,.success{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-radius:10px;border:1px solid var(--border);padding:9px 11px;background:var(--warm);color:var(--ink)}
+.success{background:var(--tint)}
+.identity{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+.identity .appLogo{width:64px;height:64px;font-size:1.45rem}
+.identity .bar{margin-block-start:8px}
+.upload{position:relative}.upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.upload:focus-within{outline:2px solid currentColor;outline-offset:2px}
+.credential{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.credential input{font-family:ui-monospace,monospace;font-size:.82rem}
+.switchRow{display:flex;align-items:center;gap:10px;min-height:42px;font-weight:700}.switchRow input{accent-color:var(--accent);width:18px;height:18px;flex-shrink:0}
+.policy{margin:0;display:grid;gap:7px;grid-template-columns:minmax(90px,1fr) minmax(0,2fr);font-size:.89rem}
+.policy dd{margin:0;overflow-wrap:anywhere;text-align:start}.policy dt{font-weight:700}
+.danger{border-color:color-mix(in srgb,#ce594b 50%,var(--border));justify-items:start}
+.appSummary{margin-block:12px;border:1px solid var(--border,#585759);border-radius:10px;padding:8px 12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.appSkeleton span{height:18px;display:block;width:54%;border-radius:6px;background:var(--tint)}
+.appSkeleton span:nth-child(2){width:80%;height:32px}.appSkeleton span:nth-child(3){width:64%;height:30px}
+@media(max-width:560px){
+ .workspaceHead{grid-template-columns:auto minmax(0,1fr);gap:10px}
+ .headActions{grid-column:1/-1;justify-self:start}
+ .tabs{width:100%}.tabs button{flex:1;min-width:0;padding:6px 3px;font-size:.84rem;gap:4px}.tabs button svg{width:14px}
+ .workspaceList li{gap:8px}.workspaceList li>.bar{grid-column:2/-1}
+}
+@media(max-width:350px){.tabs button svg{display:none}.workspaceList li .appLogo{width:35px;height:35px}}

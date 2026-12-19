@@ -1,4 +1,6 @@
 "use client";
+
+import OAuthApps from "./OAuthApps";
 import { supportAddress } from "../../lib/support-mail";
 import { agentBrand, isAgentHandle } from "../../lib/agent-identity";
 import {FeaturedWorks} from "./FeaturedWorks";
@@ -81,6 +83,7 @@ type Props = {
   sources: string[];
   name: string;
   adminRole?: AdminRole;
+  oauthPage?: string;
   account?: { email: string; provider: string; verified: boolean; oauthApps?: boolean };
 };
 export default function Portal({
@@ -91,6 +94,7 @@ export default function Portal({
   name,
   account,
   adminRole,
+  oauthPage,
 }: Props) {
   const { t, en, lang, toggleTheme, toggleLanguage } = usePreferences();
   const router = useRouter();
@@ -670,6 +674,9 @@ export default function Portal({
       case "admin":
         return adminRole ? <AdminPanel role={adminRole} /> : null;
       case "settings":
+        if(oauthPage)return account?.oauthApps && account.verified
+         ? <OAuthApps en={en} page={oauthPage}/>
+         : <p role="alert">{t("فعّل بريدك أولًا عشان تدير تطبيقات OAuth.","Verify your email to manage OAuth apps.")}</p>;
         return account ? <SettingsPage {...{ name, account, me }} /> : null;
       case "edit-profile":
         return <EditProfilePage me={me} run={run} />;

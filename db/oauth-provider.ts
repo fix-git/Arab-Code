@@ -3,7 +3,9 @@ type Statement = { bind(...args:(string|number|null)[]):Statement; first(): Prom
 type SQL = (query:string,...args:(string|number|null)[])=>Statement;
 export type OAuthProviderCommand =
  | {op:"oauthApps";session:string}
- | {op:"oauthCreate"|"oauthCreateV2";session:string;id:string;name:string;redirect:string;secret:string}
+ | {op:"oauthCreate"|"oauthCreateV2";session:string;id:string;name:string;redirect:string;secret:string;homepage?:string;description?:string}
+ | {op:"oauthUpdateApp";session:string;client:string;name:string;redirect:string;homepage:string;description:string}
+ | {op:"oauthPresentation";session:string;client:string;show:number}
  | {op:"oauthDelete"|"oauthRevokeGrant";session:string;client:string}
  | {op:"oauthClient";client:string}
  | {op:"oauthOwnsApp";session:string;client:string}
@@ -19,27 +21,40 @@ export async function oauthStore(sql:SQL,batch:(s:Statement[])=>Promise<unknown>
  switch(cmd.op){
   case "oauthApps": {
    const row=await sql(`WITH me AS (${account}) SELECT
-   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',id,'name',name,'redirect',redirect_uri,'logo',l.image_id) x FROM oauth_clients LEFT JOIN oauth_app_logos l ON l.client_id=id WHERE owner_uid=me.id ORDER BY created_at DESC)) own,
+   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',id,'name',name,'redirect',redirect_uri,'logo',l.image_id,'homepage',homepage,'description',description,'showDetails',show_details,'createdAt',created_at) x FROM oauth_clients LEFT JOIN oauth_app_logos l ON l.client_id=id WHERE owner_uid=me.id ORDER BY created_at DESC)) own,
    (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',c.id,'name',c.name,'redirect',c.redirect_uri,'logo',l.image_id) x FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id LEFT JOIN oauth_app_logos l ON l.client_id=c.id WHERE g.uid=me.id AND g.active=1 ORDER BY g.granted_at DESC)) approved FROM me`,cmd.session).first();
    return row?{own:JSON.parse(String(row.own)),approved:JSON.parse(String(row.approved))}:null;
   }
   case "oauthCreate": case "oauthCreateV2": {
    // Keep the duplicate check and insert in one write statement. Existing
    // duplicates are deliberately preserved: either client may be in use.
-   const created=await sql(`WITH me AS (${account}) INSERT INTO oauth_clients(id,owner_uid,name,redirect_uri,secret_hash)
-    SELECT ?,id,?,?,? FROM me WHERE (SELECT count(*) FROM oauth_clients WHERE owner_uid=me.id)<10
+   const created=await sql(`WITH me AS (${account}) INSERT INTO oauth_clients(id,owner_uid,name,redirect_uri,secret_hash,homepage,description)
+    SELECT ?,id,?,?,?,?,? FROM me WHERE (SELECT count(*) FROM oauth_clients WHERE owner_uid=me.id)<10
     AND NOT EXISTS(SELECT 1 FROM oauth_clients WHERE owner_uid=me.id AND name=? COLLATE NOCASE AND redirect_uri=?)
-    RETURNING id`,cmd.session,cmd.id,cmd.name,cmd.redirect,cmd.secret,cmd.name,cmd.redirect).first();
+    RETURNING id`,cmd.session,cmd.id,cmd.name,cmd.redirect,cmd.secret,cmd.homepage??"",cmd.description??"",cmd.name,cmd.redirect).first();
    if(created || cmd.op==="oauthCreate")return created;
    return sql(`SELECT 1 duplicate FROM oauth_clients WHERE owner_uid=(${account}) AND name=? COLLATE NOCASE AND redirect_uri=? LIMIT 1`,
      cmd.session,cmd.name,cmd.redirect).first();
   }
+  case "oauthUpdateApp": {
+   const changed=await sql(`UPDATE oauth_clients SET name=?,redirect_uri=?,homepage=?,description=?
+    WHERE id=? AND owner_uid=(${account}) AND ((oauth_clients.name=? COLLATE NOCASE AND oauth_clients.redirect_uri=?) OR NOT EXISTS (
+      SELECT 1 FROM oauth_clients other WHERE other.owner_uid=oauth_clients.owner_uid
+      AND other.id<>oauth_clients.id AND other.name=? COLLATE NOCASE AND other.redirect_uri=?
+    )) RETURNING id`,cmd.name,cmd.redirect,cmd.homepage,cmd.description,cmd.client,cmd.session,cmd.name,cmd.redirect,cmd.name,cmd.redirect).first();
+   if(changed)return changed;
+   return sql(`SELECT 1 duplicate FROM oauth_clients self JOIN oauth_clients other ON other.owner_uid=self.owner_uid
+    WHERE self.id=? AND self.owner_uid=(${account}) AND other.id<>self.id AND other.name=? COLLATE NOCASE AND other.redirect_uri=? LIMIT 1`,
+    cmd.client,cmd.session,cmd.name,cmd.redirect).first();
+  }
+  case "oauthPresentation":
+   return sql(`UPDATE oauth_clients SET show_details=? WHERE id=? AND owner_uid=(${account}) RETURNING id`,cmd.show,cmd.client,cmd.session).first();
   case "oauthDelete":
    return sql(`DELETE FROM oauth_clients WHERE id=? AND owner_uid=(${account}) RETURNING id`,cmd.client,cmd.session).first();
   case "oauthRevokeGrant":
    return sql(`UPDATE oauth_grants SET active=0 WHERE client_id=? AND uid=(${account}) AND active=1 RETURNING client_id`,cmd.client,cmd.session).first();
   case "oauthClient":
-   return sql(`SELECT c.id,c.name,c.redirect_uri,c.secret_hash,l.image_id logo FROM oauth_clients c
+   return sql(`SELECT c.id,c.name,c.redirect_uri,c.secret_hash,c.homepage,c.description,c.show_details,l.image_id logo FROM oauth_clients c
     LEFT JOIN oauth_app_logos l ON l.client_id=c.id WHERE c.id=? AND ${allowed("c.owner_uid")}`,cmd.client).first();
   case "oauthOwnsApp":
    return sql(`SELECT id FROM oauth_clients WHERE id=? AND owner_uid=(${account})`,cmd.client,cmd.session).first();

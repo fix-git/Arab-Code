@@ -25,4 +25,6 @@ ID token أو refresh token أو صلاحية للوصول للبريد أو ا�
 
 ### Application logo
 
-After registration, choose **Upload logo** beside your app in Settings → OAuth apps. PNG, JPEG, WebP and GIF uploads up to 1 MB are converted to a square static WebP image. The logo appears on the authorization screen and can be replaced or removed without changing credentials or grants. The image is publicly visible through Arab Code, not stored in D1. Upgrading an existing database requires applying `db/oauth-app-logos.sql` before deploying the Worker and frontend.
+After registration, open **Edit → General → Upload logo** in Settings → OAuth apps. PNG, JPEG, WebP and GIF uploads up to 1 MB are converted to a square static WebP image. The logo appears on the authorization screen and can be replaced or removed without changing credentials or grants. The image is publicly visible through Arab Code, not stored in D1. Upgrading an existing database requires applying `db/oauth-app-logos.sql` before deploying the Worker and frontend.
+
+The management routes are /settings/oauth-apps, /settings/oauth-apps/new, and /settings/oauth-apps/:id under /ar or /en. Apply `db/oauth-app-details.sql` before releasing those pages; legacy apps retain their credentials and logo. Changing a callback invalidates pending authorization codes.

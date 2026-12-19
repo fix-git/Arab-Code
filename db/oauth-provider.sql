@@ -1,6 +1,8 @@
 CREATE TABLE IF NOT EXISTS oauth_clients (
  id TEXT PRIMARY KEY, owner_uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  name TEXT NOT NULL, redirect_uri TEXT NOT NULL, secret_hash TEXT NOT NULL,
+ homepage TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+ show_details INTEGER NOT NULL DEFAULT 1 CHECK(show_details IN (0,1)),
  created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE INDEX IF NOT EXISTS oauth_clients_owner ON oauth_clients(owner_uid);
@@ -23,3 +25,8 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
  FOREIGN KEY(client_id,uid) REFERENCES oauth_grants(client_id,uid) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS oauth_tokens_expires ON oauth_tokens(expires_at);
+CREATE TRIGGER IF NOT EXISTS oauth_callback_changed AFTER UPDATE OF redirect_uri ON oauth_clients
+ WHEN OLD.redirect_uri IS NOT NEW.redirect_uri
+ BEGIN
+  DELETE FROM oauth_codes WHERE client_id=NEW.id;
+ END;
