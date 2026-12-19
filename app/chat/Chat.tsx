@@ -104,7 +104,7 @@ function pack(thread: Thread | undefined, text: string) {
   }
   return rows;
 }
-export default function Chat({ storageKey, article }: { storageKey: string; article?: { draft:string; model:string } }) {
+export default function Chat({ storageKey, article }: { storageKey: string; article?: { slug:string; draft:string; model:string } }) {
   const { ask, modal } = useDecision();
   const prefs = usePreferences(),
     { en, t, lang } = prefs;
@@ -123,6 +123,8 @@ export default function Chat({ storageKey, article }: { storageKey: string; arti
     [notice, note] = useState(""),
     [down, jump] = useState(false);
   const [clock, tick] = useState(0);
+  const articlePending = useRef(Boolean(article));
+  const savedSelection = useRef({active:"",model:models[2].id,modes:{} as Record<string,string>});
   const box = useRef<HTMLTextAreaElement>(null),
     file = useRef<HTMLInputElement>(null),
     scroll = useRef<HTMLDivElement>(null),
@@ -185,22 +187,20 @@ export default function Chat({ storageKey, article }: { storageKey: string; arti
             })),
           })),
         );
-        activate(stored.active);
-        choose(
-          models.find((m) => m.id === modelKey(stored.model || "")) ||
-            models[2],
+        const restoredModel=models.find(m=>m.id===modelKey(stored.model||""))??models[2];
+        const restoredModes=Object.fromEntries(
+          Object.entries(stored.modes||{}).map(([k,v])=>[modelKey(k),String(v)]),
         );
-        setModes(
-          Object.fromEntries(
-            Object.entries(stored.modes || {}).map(([k, v]) => [
-              modelKey(k),
-              String(v),
-            ]),
-          ),
-        );
+        savedSelection.current={
+          active:typeof stored.active==="string"?stored.active:"",
+          model:restoredModel.id,modes:restoredModes,
+        };
+        activate(savedSelection.current.active);
+        choose(restoredModel);
+        setModes(restoredModes);
       }
     } catch {}
-    if (article) {
+    if (article && articlePending.current) {
       // Start a fresh draft, not a continuation of an existing thread. Nothing is sent here.
       activate("");
       choose(models.find(m=>m.id===article.model)??models[2]);
@@ -214,10 +214,23 @@ export default function Chat({ storageKey, article }: { storageKey: string; arti
   useEffect(() => {
     if (!loaded || busy) return;
     try {
-      sessionStorage.setItem(
-        storageKey,
-        JSON.stringify({ threads, active, model: model.id, modes }),
-      );
+      // An unopened article conversation is a draft, not the last-used chat.
+      // Keep any explicit deletions, but preserve the normal selection until Send.
+      const saved=savedSelection.current;
+      const selection=articlePending.current ? {
+        ...saved,active:threads.some(thread=>thread.id===saved.active)?saved.active:"",
+      } : {active,model:model.id,modes};
+      sessionStorage.setItem(storageKey,JSON.stringify({threads,...selection}));
+      if(article&&!articlePending.current){
+        const url=new URL(window.location.href);
+        if(url.searchParams.get("article")===article.slug){
+          url.searchParams.delete("article");
+          url.searchParams.delete("agent");
+          // Normalize only after saving: reload now restores the conversation,
+          // without remounting the composer or repeating the request.
+          window.history.replaceState(null,"",url);
+        }
+      }
     } catch {
       note(
         t(
@@ -226,7 +239,7 @@ export default function Chat({ storageKey, article }: { storageKey: string; arti
         ),
       );
     }
-  }, [loaded, busy, threads, active, model, modes, storageKey]);
+  }, [loaded, busy, threads, active, model, modes, storageKey, article]);
   useEffect(() => {
     const dismiss = (e: PointerEvent) => {
       if (!(e.target as Element).closest(".talk-picker")) pop("");
@@ -266,6 +279,12 @@ export default function Chat({ storageKey, article }: { storageKey: string; arti
   }, [active, current?.turns]);
   function switchTo(id: string) {
     if (busy) return;
+    if(articlePending.current){
+      articlePending.current=false;
+      const saved=savedSelection.current;
+      choose(models.find(m=>m.id===saved.model)??models[2]);
+      setModes(saved.modes);
+    }
     activate(id);
     write("");
     note("");
@@ -295,6 +314,7 @@ export default function Chat({ storageKey, article }: { storageKey: string; arti
   async function send(question = draft, repeat = false) {
     const text = question.trim();
     if (!text || text.length > MAX || controller.current || !loaded) return;
+    articlePending.current=false;
     const session = active || crypto.randomUUID();
     const previous = repeat ? current?.turns.slice(0, -1) : current?.turns;
     const messages = pack({ id: session, turns: previous || [] }, text);

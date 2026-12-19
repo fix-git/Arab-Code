@@ -14,8 +14,8 @@ export function articleShare(lang:HelpLang, slug:unknown) {
     ? `Explain the Arab Code article “${title}” in simple terms and summarize the key steps. If you can’t open the link, ask me for the article text.\n\n${url}`
     : `اشرح لي مقال عرب كود «${title}» بطريقة بسيطة، ولخّص أهم الخطوات. لو ماقدرتش تفتح الرابط اطلب مني نص المقال.\n\n${url}`;
   const agentDraft=lang==="en"
-    ? "Explain this Arab Code article in simple terms and summarize the key steps. Use the article text below.\n\n"+url+"\n\n"+markdown
-    : "اشرح لي مقال عرب كود ده بطريقة بسيطة، ولخّص أهم الخطوات اعتمادًا على النص المرفق.\n\n"+url+"\n\n"+markdown;
+    ? "Explain this Arab Code article in simple terms and summarize the key steps. Use the article text below.\n\n"+markdown
+    : "اشرح لي مقال عرب كود ده بطريقة بسيطة، ولخّص أهم الخطوات اعتمادًا على النص المرفق.\n\n"+markdown;
   const chatGPT=new URL("https://chatgpt.com/");
   chatGPT.searchParams.set("q",prompt);
   return {slug:guide.slug,title,url,markdown,prompt,agentDraft,chatGPT:chatGPT.toString()};

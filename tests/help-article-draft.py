@@ -1,0 +1,79 @@
+"""Run against the Next test fixture server, with Playwright/Chromium installed."""
+import json
+import os
+import re
+from urllib.parse import parse_qs, urlencode, urlparse
+from playwright.sync_api import expect, sync_playwright
+
+base = os.environ.get("ARAB_TEST_BASE", "http://localhost:3344")
+assert urlparse(base).hostname in ("localhost", "127.0.0.1")
+headers = {"Origin": base, "Content-Type": "application/json"}
+response = [
+    {"phase": "answer", "text": "Only a local test answer."},
+    {"phase": "done"},
+]
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        executable_path=os.environ.get("ARAB_TEST_CHROMIUM"),
+        args=["--no-sandbox"],
+    )
+    for lang in ("ar", "en"):
+        context = browser.new_context(viewport={"width": 390, "height": 780}, is_mobile=True, has_touch=True)
+        login = context.request.post(base + "/api/auth/start/github", headers=headers, data={"lang": lang})
+        assert login.ok, login.text()
+        q = parse_qs(urlparse(login.json()["url"]).query)
+        callback = context.request.get(
+            base + "/api/auth/callback/github?" + urlencode({"code": q["code_challenge"][0] + ".", "state": q["state"][0]}),
+            max_redirects=0,
+        )
+        assert callback.status == 303, callback.text()
+        page = context.new_page()
+        sent = []
+
+        def mock_model(route):
+            sent.append(route.request.post_data_json)
+            route.fulfill(status=200, content_type="application/x-ndjson", body="\n".join(map(json.dumps, response)) + "\n")
+
+        page.route("**/api/chat", mock_model)
+        ordinary = base + "/" + lang + "/ai"
+        article = ordinary + "?article=activate-account&agent=minimax&fixture=keep"
+        page.goto(ordinary)
+        field = page.locator("textarea")
+        send_button=page.get_by_role("button",name=("إرسال" if lang=="ar" else "Send"),exact=True)
+        field.fill("Older unrelated chat " + lang)
+        expect(send_button).to_be_enabled()
+        send_button.click()
+        expect(page.get_by_text("Only a local test answer.", exact=True)).to_be_visible()
+        assert len(sent) == 1
+        normal_model = sent[0]["model"]
+        assert normal_model != "minimax"
+        page.goto(article)
+        expect(field).to_have_value(re.compile(r"activate-account"))
+        assert field.input_value().count("/help/articles/activate-account") == 1
+        expect(page.locator(".talk-picker").filter(has_text="MiniMax M3.1 Flash").first).to_be_visible()
+        assert len(sent) == 1
+        page.goto(ordinary)
+        expect(page.locator("article").get_by_text("Older unrelated chat " + lang, exact=True)).to_be_visible()
+        assert normal_model == "qwen"
+        expect(page.locator(".talk-picker").filter(has_text="Qwen4 35B A3B").first).to_be_visible()
+        expect(field).to_have_value("")
+        assert len(sent) == 1
+        page.goto(article)
+        expect(field).to_have_value(re.compile(r"activate-account"))
+        field.fill(field.input_value() + "\n\nExplicit test question " + lang)
+        expect(send_button).to_be_enabled()
+        send_button.click()
+        expect(page.get_by_text("Only a local test answer.", exact=True)).to_be_visible()
+        page.wait_for_url(ordinary + "?fixture=keep")
+        assert len(sent) == 2 and sent[1]["model"] == "minimax"
+        assert len(sent[1]["messages"]) == 1
+        assert "Older unrelated chat" not in sent[1]["messages"][0]["content"]
+        page.reload()
+        expect(page.get_by_text("Only a local test answer.", exact=True)).to_be_visible()
+        expect(page.locator("article")).to_have_count(1)
+        expect(field).to_have_value("")
+        assert "Explicit test question " + lang in page.locator("article").inner_text()
+        assert len(sent) == 2
+        context.close()
+    print("PASS Arabic and English: abandoned draft preserves the previous chat/model, explicit Send isolates the source, and refresh reopens the new conversation.")

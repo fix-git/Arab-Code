@@ -21,7 +21,7 @@ export default async function Assistant({ params,searchParams }: Props) {
   const query=await searchParams;
   const shared=articleShare(lang,query.article);
   const model=helpAgent(query.agent);
-  const article=shared&&model?{draft:shared.agentDraft,model:model.id}:undefined;
+  const article=shared&&model?{slug:shared.slug,draft:shared.agentDraft,model:model.id}:undefined;
   const user = await currentUser();
   if (!user) {
     if(!shared||!model)redirect("/"+lang+"/login");
