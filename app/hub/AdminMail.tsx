@@ -8,7 +8,7 @@ import { useText } from "./Components";
 import { adminError } from "./AdminModeration";
 
 const endpoint = "/api/admin/mail";
-type Sender = { id: string; label: string; from: string };
+type Sender = { id: string; label: string; from: string; replyTo?: string };
 type Recipient = { handle: string; displayName: string; role: string };
 type Preview = { token: string; sender: Sender; subject: string; message: string; count: number; eligible: number };
 type MailResult = { sent: number; failed: number };
@@ -157,6 +157,9 @@ export function AdminMail() {
           <label className="ac-admin-field">{t("المرسل", "Sender")} <select value={sender} disabled={pending} onChange={e => { setSender(e.target.value); invalidate(); }}>
             {senders.map(option => <option key={option.id} value={option.id}>{option.label} · {option.from}</option>)}
           </select></label>
+          {senders.find(option => option.id === sender)?.replyTo && <p className="ac-admin-note">
+            {t("لتنبيهات الأعطال والأخبار العاجلة. ردود المستخدمين تظهر في تبويب فريق الدعم.", "For outages and urgent service updates. User replies go to the Support Team tab.")}
+          </p>}
           <label className="ac-admin-field">{t("المستلمون", "Recipients")} <select value={scope} disabled={pending} onChange={e => { setScope(e.target.value as typeof scope); invalidate(); }}>
             <option value="selected">{t("حسابات أختارها", "Accounts I select")}</option>
             <option value="all">{t("كل الحسابات ذات البريد الموثق", "All accounts with verified email")}</option>
@@ -200,6 +203,7 @@ export function AdminMail() {
       <section className="ac-box ac-admin-results ac-admin-mail-preview" aria-label={t("معاينة الرسالة", "Mail preview")}>
         <h2>{t("معاينة الرسالة", "Mail preview")}</h2>
         <p><bdi>{preview.sender.from}</bdi> · {numbers.format(preview.count)} {t("مستلم في الإرسال ده", "recipients in this send")}</p>
+        {preview.sender.replyTo && <p className="ac-admin-note">{t("الرد على:", "Reply to:")} <bdi>{preview.sender.replyTo}</bdi></p>}
         {Number.isFinite(preview.eligible) && preview.eligible > preview.count && <p className="ac-admin-note" role="status">
           {t("الإرسال ده لا يشمل كل المستلمين المؤهّلين. العدد الظاهر أعلاه هو اللي هيستلم.", "This send does not include every eligible recipient. Only the previewed count will receive it.")}</p>}
         <strong dir="auto">{preview.subject}</strong><p className="ac-admin-mail-text" dir="auto">{preview.message}</p>

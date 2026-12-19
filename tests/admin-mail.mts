@@ -12,6 +12,11 @@ async function oauth(provider:string){
   const cookie=ck(end); assert.ok(cookie); return cookie;
 }
 const owner=await oauth("google");
+const configured=await fetch(base+root,{headers:opt(owner)});
+assert.deepEqual((await configured.json()).senders,[
+  {id:"arab-code",label:"Arab Code Alerts",from:"alerts@mail.arabcode.bmg-inc.web.id",replyTo:"support@mail.arabcode.bmg-inc.web.id"},
+  {id:"second",label:"Second",from:"operator@example.invalid"},
+]);
 const ordinary=await oauth("github");
 const member=await post("/api/auth/register",{email:"unverified@example.invalid",username:"unverified_mail",password:"Synthetic-Password-Multiple-2026"});
 const mem=ck(member);assert.ok(mem);
@@ -26,6 +31,8 @@ const pre=await post(root,msg,owner);
 assert.equal(pre.status,200);
 assert.match(pre.headers.get("cache-control")||"",/no-store/);
 const json=await pre.json();assert.equal(json.count,1);
+assert.equal(json.sender.from,"alerts@mail.arabcode.bmg-inc.web.id");
+assert.equal(json.sender.replyTo,"support@mail.arabcode.bmg-inc.web.id");
 assert.ok(!JSON.stringify(json).includes("qa@example.invalid"));
 assert.equal((await post(root,{action:"send",token:json.token},ordinary)).status,403);
 assert.equal((await post(root,{action:"send",token:"z".repeat(60)},owner)).status,409);

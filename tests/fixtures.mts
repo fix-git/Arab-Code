@@ -93,7 +93,13 @@ if (process.env.ARAB_TEST_SUPABASE) {
   process.env.SUPABASE_MEDIA_GATEWAY_KEY = "only-a-test";
 }
 const fixturePhotoPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4nGNkSDnBQAgwEVQxqmgAFAEAG9oBRJzm0BAAAAAASUVORK5CYII=","base64");
-if (process.env.ARAB_TEST_ADMIN_MAIL) process.env.ARAB_RESEND_API_KEY = "test-only";
+if (process.env.ARAB_TEST_ADMIN_MAIL) {
+  process.env.ARAB_RESEND_API_KEY = "test-only";
+  process.env.ARAB_ADMIN_MAIL_SENDERS = JSON.stringify([
+    {id:"legacy",label:"Legacy",from:"NO-REPLY@mail.arabcode.bmg-inc.web.id"},
+    {id:"second",label:"Second",from:"operator@example.invalid",replyTo:"untrusted@example.invalid"},
+  ]);
+}
 if (process.env.ARAB_TEST_SAFETY_REPORTS) process.env.ARAB_AGENT_MODERATION = "1";
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
@@ -134,7 +140,7 @@ globalThis.fetch = async (input, init) => {
     assert.equal(req.headers.get("authorization"), "Bearer test-only");
     assert.match(req.headers.get("idempotency-key") || "", /^arab-admin\/[a-f0-9-]{36}$/);
     const records = await req.json();
-    assert.deepEqual(records, [{from:"Arab Code <no-reply@mail.arabcode.bmg-inc.web.id>",to:["qa@example.invalid"],subject:"Synthetic notice",text:"Testing verified delivery."}]);
+    assert.deepEqual(records, [{from:"Arab Code Alerts <alerts@mail.arabcode.bmg-inc.web.id>",to:["qa@example.invalid"],subject:"Synthetic notice",text:"Testing verified delivery.",reply_to:"support@mail.arabcode.bmg-inc.web.id"}]);
     return Response.json({data:[{id:"fixture-admin-notice"}]});
   }
   if (url === "https://api.resend.com/emails" && process.env.ARAB_TEST_EMAIL_OUT) {
