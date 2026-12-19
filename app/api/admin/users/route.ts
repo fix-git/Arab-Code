@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { adminContext, type AdminMutation, type AdminPerson, type AdminRole } from "../../../../lib/auth/admin";
+import { adminGate, type AdminMutation, type AdminPerson, type AdminRole } from "../../../../lib/auth/admin";
 import { json, origin } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
 
@@ -7,7 +7,8 @@ export async function GET(req: NextRequest) {
   const term = (req.nextUrl.searchParams.get("q") ?? "").trim().replace(/^@/, "").toLowerCase();
   if (term.length > 80 || /\p{Cc}/u.test(term)) return json({ error: "invalid" }, 400);
   try {
-    const ctx = await adminContext();
+    const { ctx, limited } = await adminGate(req);
+    if (limited) return json({ error: "limit" }, 429);
     const page = ctx && await store<{ role: AdminRole; people: AdminPerson[] } | null>({ op: "adminSearch", ...ctx, term });
     return page ? json(page) : json({ error: "forbidden" }, 403);
   } catch {
@@ -21,7 +22,8 @@ export async function PATCH(req: NextRequest) {
       (req.headers.has("sec-fetch-site") && req.headers.get("sec-fetch-site") !== "same-origin"))
     return json({ error: "origin" }, 403);
   try {
-    const ctx = await adminContext();
+    const { ctx, limited } = await adminGate(req, "admin-write");
+    if (limited) return json({ error: "limit" }, 429);
     if (!ctx) return json({ error: "forbidden" }, 403);
     const reader = req.body?.getReader();
     if (!reader || Number(req.headers.get("content-length")) > 1024) return json({ error: "size" }, 413);

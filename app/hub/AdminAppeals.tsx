@@ -31,7 +31,7 @@ function AdminAppealRow({row,onResolve,scope}:{row: Appeal; onResolve:()=>void; 
   }
   return <li className="ac-box ac-appeal-card">
     <div className="ac-appeal-heading"><strong dir="auto">{scope==="account"?t("اعتراض على حظر","Ban appeal"):row.title}</strong>
-      {row.filed && <time dateTime={new Date(row.filed).toISOString()}>{new Date(row.filed).toLocaleDateString(en?"en":"ar-EG")}</time>}</div>
+      {row.filed && <time suppressHydrationWarning dateTime={new Date(row.filed).toISOString()}>{new Date(row.filed).toLocaleDateString(en?"en":"ar-EG")}</time>}</div>
     {row.handle && <Link href={path("u/"+row.handle)}><bdi>@{row.handle}</bdi></Link>}
     <small>{row.eligible ? t("الإجراء الأصلي ما زال ساريًا","Original action is still in effect") : t("الإجراء الأصلي تغيّر أو انتهى","Original action has changed or ended")}</small>
     <p dir="auto">{row.message}</p>

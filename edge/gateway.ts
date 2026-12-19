@@ -56,7 +56,7 @@ export default {
     const proof = await crypto.subtle.sign(
       "HMAC",
       key,
-      bytes.encode([domain, req.method, timestamp, ip].join("\n")),
+      bytes.encode([domain, req.method, timestamp, ip, url.pathname].join("\n")),
     );
     headers.set("x-arab-client", ip);
     headers.set("x-arab-time", timestamp);

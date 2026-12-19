@@ -1,4 +1,5 @@
-import { adminContext } from "../../../../lib/auth/admin";
+import type { NextRequest } from "next/server";
+import { adminGate } from "../../../../lib/auth/admin";
 import { json } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
 import { requiresEmailVerification } from "../../../../lib/auth/email-verification";
@@ -7,9 +8,10 @@ import { requirePhotoStorage } from "../../../../lib/supabase-profile-media";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const context = await adminContext();
+    const { ctx: context, limited } = await adminGate(req);
+    if (limited) return json({ error: "limit" }, 429);
     if (!context) return json({ error: "forbidden" }, 403);
     const health = await store<HealthRead | null>({ op: "platformHealthRead", ...context });
     if (!health) return json({ error: "forbidden" }, 403);

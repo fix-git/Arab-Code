@@ -3,6 +3,7 @@ import { supportAddress } from "../../lib/support-mail";
 import LoadingMark from "../LoadingMark";
 import { useEffect, useState, type FormEvent } from "react";
 import { PasswordField } from "./PasswordField";
+import Turnstile from "./Turnstile";
 import { Mark, usePreferences } from "../Preferences";
 import { GitHub, Google } from "./Providers";
 import styles from "./login.module.css";
@@ -37,6 +38,7 @@ export default function LoginForm({
   const [register, setRegister] = useState(startRegistration);
   const [notice, setNotice] = useState<Notice | null>(error ? "oauth" : null);
   const [busy, setBusy] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
   const heading = register
     ? t("إنشاء حساب في Arab code", "Create your Arab code account")
     : t("تسجيل الدخول إلى Arab code", "Log in to Arab code");
@@ -101,7 +103,20 @@ export default function LoginForm({
         setBusy(false);
         return;
       }
-      if (action.startsWith("start/")) window.location.assign(data.url);
+      if (action.startsWith("start/")) {
+        // Only ever navigate to the two configured OAuth providers.
+        let target: URL | null = null;
+        try {
+          target = new URL(data.url);
+        } catch {}
+        if (!target || target.protocol !== "https:" ||
+            !["accounts.google.com", "github.com"].includes(target.hostname)) {
+          setNotice("service");
+          setBusy(false);
+          return;
+        }
+        window.location.assign(target.href);
+      }
       else window.location.replace("/" + lang + "/home");
     } catch {
       setBusy(false);
@@ -121,6 +136,7 @@ export default function LoginForm({
       email: field(register ? "reg-email" : "login-email"),
       password,
       username: register ? field("reg-username") : "",
+      turnstileToken,
     });
   }
   return (
@@ -244,6 +260,7 @@ export default function LoginForm({
               register
             />
           )}
+          {register && <Turnstile onToken={setTurnstileToken} />}
           <button type="submit" disabled={busy} className={styles.primary}>
             {busy
               ? t("جارٍ المتابعة…", "Please wait…")
@@ -282,7 +299,7 @@ export default function LoginForm({
         <p>
           <a className={styles.link} href={`/${lang}/privacy`}>
             {t("سياسة الخصوصية", "Privacy Policy")}
-          </a> · <a className={styles.link} href={`/${lang}/help`}>{t("مركز المساعدة","Help center")}</a> · <a className={styles.link} href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
+          </a> · <a className={styles.link} href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
         </p>
         <p dir="ltr">© 2026 Bmg, Inc.</p>
       </footer>

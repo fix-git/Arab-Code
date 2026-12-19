@@ -1,7 +1,9 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { after, type NextRequest } from "next/server";
+import { captchaOk } from "./captcha";
 import { index, passwordHash } from "./crypto";
+import { isWeakPassword } from "./password-policy";
 import { json, throttle } from "./session";
 import { store } from "./store";
 import { accountSender, accountSupport } from "./account-mail";
@@ -34,8 +36,11 @@ async function sendCode(email:string,code:string,en:boolean) {
 export async function requestReset(req:NextRequest,input:Record<string,unknown>){
   const email=readEmail(input.email);
   if(!email)return json({error:"invalid"},400);
+  // Generic 202 either way once the address parses (anti-enumeration); a
+  // failed CAPTCHA silently drops the request without sending mail.
+  const captcha = await captchaOk(req, input.turnstileToken);
   const subject=index("email",email);
-  if(!(await throttle(req,"reset-request-ip",25))&&!(await throttle(req,"reset-request-mail",3,subject))){
+  if(captcha&&!(await throttle(req,"reset-request-ip",25))&&!(await throttle(req,"reset-request-mail",3,subject))){
     // The same opaque response is returned before account lookup/provider I/O.
     after(async()=>{
       try{
@@ -53,7 +58,8 @@ export async function finishReset(req:NextRequest,input:Record<string,unknown>){
   const email=readEmail(input.email);
   const {code,password}=input;
   if(!email||typeof code!=="string"||!/^\d{8}$/.test(code.trim())||
-    typeof password!=="string"||password.length>128||Array.from(password).length<15||!password.trim())
+    typeof password!=="string"||password.length>128||Array.from(password).length<15||!password.trim()||
+    isWeakPassword(password,email))
     return json({error:"invalid"},400);
   const subject=index("email",email);
   if(await throttle(req,"reset-finish-ip",45)||await throttle(req,"reset-finish-mail",12,subject))

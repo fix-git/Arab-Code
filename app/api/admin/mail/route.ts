@@ -54,9 +54,11 @@ async function recipients(ctx: AdminContext, f: Filters) {
 }
 const signature = (emails: string[]) => index("admin-mail-recipient-set", JSON.stringify(emails));
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    if (!await owner()) return json({error:"forbidden"},403);
+    const ctx = await owner();
+    if (!ctx) return json({error:"forbidden"},403);
+    if (await throttle(req, "admin-mail", 30, ctx.hash)) return json({error:"limit"},429);
     return json({senders:senders()});
   } catch { return json({error:"service"},503); }
 }
@@ -69,6 +71,7 @@ export async function POST(req: NextRequest) {
   try {
     const ctx = await owner();
     if (!ctx) return json({error:"forbidden"},403);
+    if (await throttle(req, "admin-mail", 30, ctx.hash)) return json({error:"limit"},429);
     const reader = req.body?.getReader();
     if (!reader || Number(req.headers.get("content-length")) > 27000) return json({error:"size"},413);
     let size=0;

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { adminContext } from "../../../../lib/auth/admin";
+import { adminGate } from "../../../../lib/auth/admin";
 import { open } from "../../../../lib/auth/crypto";
 import { json, origin } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
@@ -13,7 +13,8 @@ function unpack(r:Stored):SupportHeader {
 }
 export async function GET(req:NextRequest) {
   try {
-    const auth=await adminContext();
+    const {ctx:auth,limited}=await adminGate(req);
+    if(limited)return json({error:"limit"},429);
     if(!auth)return json({error:"forbidden"},403);
     const query=req.nextUrl.searchParams;
     if(query.get("access")==="1") {
@@ -47,7 +48,8 @@ export async function PATCH(req:NextRequest) {
   if(req.headers.get("origin")!==(process.env.VERCEL?origin:req.nextUrl.origin)||
     (req.headers.has("sec-fetch-site")&&req.headers.get("sec-fetch-site")!=="same-origin"))return json({error:"origin"},403);
   try {
-    const auth=await adminContext();
+    const {ctx:auth,limited}=await adminGate(req,"admin-write");
+    if(limited)return json({error:"limit"},429);
     if(!auth)return json({error:"forbidden"},403);
     const raw=await supportBody(req,2048);
     if(!raw)return json({error:"invalid"},400);

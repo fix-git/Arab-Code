@@ -35,26 +35,32 @@ export function proxy(req: NextRequest) {
     !process.env.VERCEL && url.hostname === "localhost"
       ? "http://127.0.0.1:" + url.port
       : runnerOrigin;
+  const turnstile = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+    ? " https://challenges.cloudflare.com"
+    : "";
   const policy = [
     "default-src 'self'",
     "script-src 'self' 'nonce-" +
       nonce +
       "' 'strict-dynamic'" +
+      turnstile +
       (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: " + bioImageOrigins.join(" "),
-    "frame-src " + runner + runnerPath + " " + url.origin + "/project-thumbnail",
+    "frame-src " + runner + runnerPath + " " + url.origin + "/project-thumbnail" + turnstile,
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
   ].join("; ");
-  if (protectedPage) headers.set("Content-Security-Policy", policy);
+  // The strict nonce CSP now covers public pages too (landing/privacy were
+  // previously left with only the weaker next.config fallback).
+  headers.set("Content-Security-Policy", policy);
   const res = NextResponse.next({ request: { headers } });
-  if (protectedPage) {
-    res.headers.set("Content-Security-Policy", policy);
-    res.headers.set("Cache-Control", "private, no-store");
-  }
+  res.headers.set("Content-Security-Policy", policy);
+  if (protectedPage) res.headers.set("Cache-Control", "private, no-store");
+  if (url.protocol === "https:" || process.env.VERCEL_ENV === "production")
+    res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   if (!req.headers.has("next-router-prefetch") && !req.headers.has("rsc")) {
     res.cookies.set("arab-lang", prefix, {
       path: "/",

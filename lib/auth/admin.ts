@@ -1,6 +1,7 @@
 import "server-only";
+import type { NextRequest } from "next/server";
 import { index } from "./crypto";
-import { sessionDigest } from "./session";
+import { sessionDigest, throttle } from "./session";
 import { store } from "./store";
 
 export type AdminRole = "owner" | "moderator";
@@ -28,6 +29,19 @@ export async function adminContext() {
   if (!email) return null;
   const hash = await sessionDigest();
   return hash ? { hash, ownerKey: index("email", email) } : null;
+}
+
+/**
+ * Pre-worker gate for admin routes: resolves the session context locally
+ * (no DB round-trip) and applies an account-scoped rate limit before any
+ * signed worker call, so anonymous hammering costs one cookie read.
+ */
+export async function adminGate(req: NextRequest, action = "admin") {
+  const ctx = await adminContext();
+  if (!ctx) return { ctx: null, limited: false } as const;
+  if (await throttle(req, action, 120, ctx.hash))
+    return { ctx, limited: true } as const;
+  return { ctx, limited: false } as const;
 }
 
 export async function currentAdmin(): Promise<{ role: AdminRole } | null> {

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { isIP } from "node:net";
 import { digest, index, open, random } from "./crypto";
 import { gatewayAddress } from "../gateway";
+import { securityEvent } from "../security-log";
 import { store } from "./store";
 
 export { siteOrigin as origin } from "../site";
@@ -19,8 +20,20 @@ export const noStore = {
   "Cache-Control": "private, no-store, max-age=0",
   "Referrer-Policy": "no-referrer",
 };
-export function json(data: unknown, status = 200) {
-  return NextResponse.json(data, { status, headers: noStore });
+export function json(data: unknown, status = 200, extra?: Record<string, string>) {
+  return NextResponse.json(data, {
+    status,
+    headers: { ...noStore, ...(status === 429 ? { "Retry-After": "900" } : {}), ...extra },
+  });
+}
+/** Client IP only from trusted terminators: the signed edge gateway, or
+ * Vercel's forwarded header when Vercel actually terminated the request.
+ * Returns null when no trustworthy address exists (never a shared bucket). */
+export function trustedClientIp(req: NextRequest): string | null {
+  const forwarded = process.env.VERCEL
+    ? req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
+    : undefined;
+  return gatewayAddress(req) || (forwarded && isIP(forwarded) ? forwarded : null);
 }
 export async function throttle(
   req: NextRequest,
@@ -28,23 +41,29 @@ export async function throttle(
   max: number,
   identifier?: string,
 ) {
-  // x-vercel-forwarded-for is only trustworthy when Vercel terminates the
-  // request. Anywhere else a client can spoof it to rotate limit buckets, so
-  // fall back to the shared "unknown" bucket instead of trusting the header.
-  const forwarded = process.env.VERCEL
-    ? req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
-    : undefined;
-  const ip =
-    gatewayAddress(req) ||
-    (forwarded && isIP(forwarded) ? forwarded : undefined) ||
-    "unknown";
-  const key = identifier ? "user:" + identifier : "ip:" + ip;
+  // Account/session-scoped limits never depend on IP. IP-scoped limits are
+  // only applied when a trustworthy address exists; without one we fail open
+  // for that bucket (and log it) instead of collapsing every caller into one
+  // shared "unknown" bucket that lets a single attacker lock out everyone.
+  // Production (Vercel or the signed edge gateway) always provides an IP.
+  const key = identifier
+    ? "user:" + identifier
+    : (() => {
+        const ip = trustedClientIp(req);
+        return ip ? "ip:" + ip : null;
+      })();
+  if (!key) {
+    securityEvent("rate_limit_unavailable", { action });
+    return false;
+  }
   const result = await store<{ hits: number }>({
     op: "limit",
     bucket: index("limit", action + ":" + key),
     seconds: 900,
   });
-  return !result?.hits || result.hits > max;
+  const limited = !result?.hits || result.hits > max;
+  if (limited) securityEvent("rate_limited", { action, scope: identifier ? "account" : "ip" });
+  return limited;
 }
 export function sessionDevice(req: NextRequest) {
   // Keep only a coarse platform/browser label, not the raw User-Agent.

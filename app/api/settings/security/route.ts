@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { digest, index, passwordHash, random, verifyPassword } from "../../../../lib/auth/crypto";
+import { isWeakPassword } from "../../../../lib/auth/password-policy";
 import { flags, json, origin, sessionDevice, sessionDigest, sessionName, throttle } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
 
@@ -64,12 +65,13 @@ export async function POST(req: NextRequest) {
     (req.headers.has("sec-fetch-site") &&
       req.headers.get("sec-fetch-site") !== "same-origin")
   ) return json({ error: "origin" }, 403);
+  // Authenticate before reading/parsing the body.
+  const hash = await sessionDigest();
+  if (!hash) return json({ error: "session" }, 401);
   const body = await input(req);
   if (!body) return json({ error: "invalid" }, 400);
 
   try {
-    const hash = await sessionDigest();
-    if (!hash) return json({ error: "session" }, 401);
     if (body.action === "revoke" || body.action === "revokeOthers") {
       const rows = await getDevices(hash);
       if (!rows) return json({ error: "session" }, 401);
@@ -95,7 +97,7 @@ export async function POST(req: NextRequest) {
     if (
       typeof current !== "string" || !current || current.length > 128 ||
       typeof next !== "string" || next.length > 128 ||
-      Array.from(next).length < 15 || !next.trim() || current === next
+      Array.from(next).length < 15 || !next.trim() || current === next || isWeakPassword(next)
     ) return json({ error: "password_policy" }, 400);
     const account = await store<{ id: string; provider: string; password_hash: string | null } | null>({
       op: "passwordRecord", hash,

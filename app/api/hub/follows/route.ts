@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { json, sessionDigest } from "../../../../lib/auth/session";
+import { json, sessionDigest, throttle } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
 
 const handlePattern = /^[a-z][a-z0-9_-]{2,23}$/;
@@ -25,6 +25,8 @@ export async function GET(req: NextRequest) {
   if (cursor && (!handlePattern.test(after) || Buffer.from(after, "ascii").toString("base64url") !== cursor))
     return json({ error: "invalid" }, 400);
   try {
+    if (await throttle(req, "follows-read", 120))
+      return json({ error: "limit" }, 429);
     const result = await store<Page | Failure>({
       op: "followList", hash: (await sessionDigest()) || "", handle, kind, term, after, limit: Number(max),
     });

@@ -1,12 +1,15 @@
 import "server-only";
 import type { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
-import { index, passwordHash, seal, verifyPassword } from "./crypto";
+import { captchaOk } from "./captcha";
+import { index, open, passwordHash, seal, verifyPassword } from "./crypto";
+import { isWeakPassword } from "./password-policy";
+import { securityEvent } from "../security-log";
 import { issue, json, throttle } from "./session";
 import { store } from "./store";
 import { requiresEmailVerification, sendSignupVerification } from "./email-verification";
 
-type EmailInput = { email?: unknown; username?: unknown; password?: unknown; lang?: unknown };
+type EmailInput = { email?: unknown; username?: unknown; password?: unknown; lang?: unknown; turnstileToken?: unknown };
 export async function emailAuth(
   req: NextRequest,
   data: EmailInput,
@@ -14,7 +17,7 @@ export async function emailAuth(
 ) {
   if (typeof data.email !== "string" || typeof data.password !== "string")
     return json({ error: "invalid" }, 400);
-  const email = data.email.trim().toLowerCase(),
+  const email = data.email.trim().normalize("NFC").toLowerCase(),
     password = data.password;
   if (!email || email.length > 254 || !password || password.length > 128)
     return json({ error: "invalid" }, 400);
@@ -33,8 +36,11 @@ export async function emailAuth(
       !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/u.test(email) ||
       !/^[\p{L}\p{N}_-]{3,32}$/u.test(name) ||
       Array.from(password).length < 15 ||
-      !password.trim()
+      !password.trim() ||
+      isWeakPassword(password, email)
     )
+      return json({ error: "invalid" }, 400);
+    if (!(await captchaOk(req, data.turnstileToken)))
       return json({ error: "invalid" }, 400);
     const hash = await passwordHash(password);
     if (requiresEmailVerification()) {
@@ -45,7 +51,12 @@ export async function emailAuth(
           key: index("username", name.toLowerCase()),
         }),
       ]);
-      if (emailTaken) return json({ error: "unavailable" }, 409);
+      // Anti-enumeration: an already-registered email gets the exact same
+      // response shape as a fresh signup (handles are public, so a taken
+      // username may still be reported). No mail is sent to the victim
+      // address. The expensive passwordHash above already ran, keeping
+      // timing comparable between the two paths.
+      if (emailTaken) return json({ ok: true, verifyEmail: true }, 202);
       if (nameTaken) return json({ error: "username_taken" }, 409);
       return sendSignupVerification({ email, name, hash }, data.lang, req.nextUrl.origin);
     }
@@ -62,12 +73,40 @@ export async function emailAuth(
     if (!user) return json({ error: "unavailable" }, 409);
     id = user.id;
   } else {
-    const user = await store<{ id: string; password_hash: string } | null>({
+    const user = await store<{ id: string; password_hash: string; provider: string; email_verified: number; profile_box: string } | null>({
       op: "lookup",
       key: lookup,
     });
-    if (!(await verifyPassword(password, user?.password_hash)) || !user)
+    if (!(await verifyPassword(password, user?.password_hash)) || !user) {
+      securityEvent("login_failed", { action });
       return json({ error: "credentials" }, 401);
+    }
+    // Legacy unverified email accounts never receive a full session while
+    // verification is required (always the case in production). Their data
+    // is preserved; re-verification flips the existing row (see
+    // email-verification.ts). Resends are account-throttled.
+    if (
+      requiresEmailVerification() &&
+      user.provider === "email" &&
+      user.email_verified !== 1
+    ) {
+      if (await throttle(req, "login-verify-resend", 3, lookup))
+        return json({ ok: true, verifyEmail: true }, 202);
+      let knownEmail = email.includes("@") ? email : "";
+      let knownName = "";
+      try {
+        const profile = open<{ email: string; name: string }>("profile", user.profile_box);
+        knownEmail = profile.email || knownEmail;
+        knownName = profile.name || "";
+      } catch {}
+      if (!knownEmail || !user.password_hash)
+        return json({ error: "credentials" }, 401);
+      return sendSignupVerification(
+        { email: knownEmail, name: knownName, hash: user.password_hash, uid: user.id },
+        data.lang,
+        req.nextUrl.origin,
+      );
+    }
     id = user.id;
     expectedPassword = user.password_hash;
   }

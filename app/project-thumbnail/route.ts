@@ -1,3 +1,5 @@
+import type { NextRequest } from "next/server";
+import { throttle } from "../../lib/auth/session";
 import { store } from "../../lib/auth/store";
 import type { Snapshot } from "../../lib/hub";
 import { canShowThumbnail, projectThumbnail } from "../../lib/project-thumbnail";
@@ -21,6 +23,8 @@ export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!/^[a-zA-Z0-9_-]{1,48}$/.test(id))
     return new Response(empty, { status: 404, headers });
+  if (await throttle(request as NextRequest, "thumbnail-read", 60))
+    return new Response(empty, { status: 429, headers: { ...headers, "Retry-After": "900" } });
   try {
     // Always read as a guest, even if the viewer owns the work. The store
     // returns public free source only; also verify kind and publication here.

@@ -5,16 +5,20 @@ import { digest, index, open, seal, verifyPassword } from "./crypto";
 import { issue, json, throttle } from "./session";
 import { store } from "./store";
 import { siteOrigin } from "../site";
+import { emailVerificationRequired } from "../security-config";
 import { accountSender, activationMail } from "./account-mail";
 import { recordHealth } from "../record-platform-health";
 
 const purpose = "signup-email-v1";
 const lifetime = 30 * 60 * 1000;
 
-type PendingSignup = { email: string; name: string; hash: string; expires: number };
+// uid is set only for legacy unverified accounts re-verifying ownership;
+// their row already exists and confirmSignup flips email_verified instead
+// of creating a new account.
+type PendingSignup = { email: string; name: string; hash: string; expires: number; uid?: string };
 
 export function requiresEmailVerification() {
-  return process.env.ARAB_EMAIL_VERIFY === "1";
+  return emailVerificationRequired();
 }
 
 export async function sendSignupVerification(
@@ -77,6 +81,17 @@ export async function confirmSignup(req: NextRequest, input: Record<string, unkn
   // activate a signup someone else started for this mailbox.
   if (!(await verifyPassword(password, pending.hash)))
     return json({ error: "credentials" }, 401);
+  if (pending.uid) {
+    // Legacy account: flip the existing row to verified. Bound to the
+    // password hash carried by the sealed token, so a password change
+    // since the mail was sent invalidates the link. No data is deleted.
+    const flipped = await store<{ id: string } | null>({
+      op: "verifyEmail", id: pending.uid, password: pending.hash,
+    });
+    return flipped
+      ? issue(req, json({ ok: true }), flipped.id)
+      : json({ error: "credentials" }, 401);
+  }
   const user = await store<{ id: string } | null>({
     op: "create",
     provider: "email",

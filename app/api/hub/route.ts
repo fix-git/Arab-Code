@@ -5,6 +5,8 @@ import { listComments, mutate } from "../../../lib/portal";
 export const maxDuration = 120;
 export async function GET(req: NextRequest) {
   try {
+    if (await throttle(req, "comments-read", 120))
+      return json({ error: "limit" }, 429);
     const page = await listComments(req.nextUrl.searchParams);
     return page ? json(page) : json({ error: "missing" }, 404);
   } catch (e) {
@@ -22,6 +24,9 @@ export async function POST(req: NextRequest) {
       req.headers.get("sec-fetch-site") !== "same-origin")
   )
     return json({ error: "origin" }, 403);
+  // Authenticate before reading/parsing the request body.
+  const user = await currentUser();
+  if (!user) return json({ error: "session" }, 401);
   const reader = req.body?.getReader();
   if (!reader || Number(req.headers.get("content-length")) > 110000)
     return json({ error: "size" }, 413);
@@ -41,8 +46,6 @@ export async function POST(req: NextRequest) {
     const input = JSON.parse(Buffer.concat(chunks).toString());
     if (!input || typeof input !== "object" || Array.isArray(input))
       return json({ error: "invalid" }, 400);
-    const user = await currentUser();
-    if (!user) return json({ error: "session" }, 401);
     if (input.type === "mark") {
       const result = await mutate(user.id, input);
       if (result && typeof result === "object" && "commentRestricted" in result)

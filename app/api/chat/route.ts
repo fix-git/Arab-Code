@@ -70,6 +70,9 @@ export async function POST(req: NextRequest) {
       req.headers.get("sec-fetch-site") !== "same-origin")
   )
     return json({ error: "origin" }, 403);
+  // Authenticate before any body parsing work.
+  const user = await currentUser();
+  if (!user) return json({ error: "session" }, 401);
   const input = await parse(req).catch(() => null);
   if (!input) return json({ error: "invalid" }, 400);
   const stop = new AbortController();
@@ -79,8 +82,6 @@ export async function POST(req: NextRequest) {
     AbortSignal.timeout(budget(input.model.id)),
   ]);
   try {
-    const user = await currentUser();
-    if (!user) return json({ error: "session" }, 401);
     const config = connection();
     if (!config) return json({ error: "offline" }, 503);
     if (

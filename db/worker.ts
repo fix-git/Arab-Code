@@ -458,6 +458,7 @@ export type Command =
   | HubCommand
   | { op: "limit"; bucket: string; seconds: number }
   | { op: "lookup"; key: string }
+  | { op: "verifyEmail"; id: string; password: string }
   | {
       op: "create";
       id: string;
@@ -953,10 +954,11 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       const limit = subtree ? 80 : 20;
       const descendants = (
         root: "?" | "i.id",
-      ) => `WITH RECURSIVE descendants(id) AS (
-        SELECT child FROM comment_links WHERE parent=${root}
+      ) => `WITH RECURSIVE descendants(id,depth) AS (
+        SELECT child,1 FROM comment_links WHERE parent=${root}
         UNION ALL
-        SELECT l.child FROM comment_links l JOIN descendants d ON d.id=l.parent
+        SELECT l.child,d.depth+1 FROM comment_links l JOIN descendants d ON d.id=l.parent
+        WHERE d.depth<30
       )`;
       const replyCount =
         cmd.tree && !parent
@@ -1182,7 +1184,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         return sql(`INSERT INTO password_resets(uid,proof,issued,expires)
           SELECT id,?,unixepoch(),unixepoch()+600 FROM users WHERE subject_key=? AND provider='email' AND email_verified=1
           ON CONFLICT(uid) DO UPDATE SET proof=excluded.proof,issued=excluded.issued,expires=excluded.expires,attempts=0,replacement=NULL
-          WHERE password_resets.issued<=unixepoch()-60 RETURNING 1 ok`,cmd.proof,cmd.subject).first();
+          WHERE password_resets.issued<=unixepoch()-300 RETURNING 1 ok`,cmd.proof,cmd.subject).first();
       }
       if(!/^s1\.[a-zA-Z0-9_-]{43}\.[a-zA-Z0-9_-]{86}$/.test(cmd.password)) return null;
       return sql(`UPDATE password_resets SET attempts=attempts+1,
@@ -1193,10 +1195,20 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     }
     case "lookup":
       return sql(
-        "SELECT id,password_hash FROM users WHERE provider='email' AND (subject_key=? OR username_key=?)",
+        "SELECT id,password_hash,provider,email_verified,profile_box FROM users WHERE provider='email' AND (subject_key=? OR username_key=?)",
         cmd.key,
         cmd.key,
       ).first();
+    case "verifyEmail": {
+      // Flip a legacy unverified account after sealed-token + password proof.
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(cmd.id) || !/^s1\.[a-zA-Z0-9_-]{43}\.[a-zA-Z0-9_-]{86}$/.test(cmd.password))
+        return null;
+      return sql(
+        `UPDATE users SET email_verified=1 WHERE id=? AND provider='email'
+         AND password_hash=? RETURNING id`,
+        cmd.id, cmd.password,
+      ).first();
+    }
     case "create": {
       const insert = `INSERT INTO users(id,provider,subject_key,username_key,profile_box,password_hash,email_verified)
       VALUES(?,?,?,?,?,?,?)`;

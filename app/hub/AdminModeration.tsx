@@ -32,7 +32,7 @@ export async function readModeration(view: View, q = "", signal?: AbortSignal): 
   const response = await fetch(endpoint + "?" + new URLSearchParams({ view, ...(q && { q }) }), { signal, cache: "no-store" });
   if (!response.ok) throw response.status;
   const data: Data = await response.json();
-  if (!["owner", "moderator"].includes(data.role)) throw 503;
+  if (!data || typeof data !== "object" || !["owner", "moderator"].includes(data.role)) throw 503;
   return data;
 }
 

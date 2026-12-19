@@ -60,6 +60,11 @@ function ConnectionResults({ handle, kind, viewer, run, term, t, path }: ListPro
       }
       if (!r.ok) throw new Error();
       const result: Page = await r.json();
+      // Never trust the payload shape: a malformed body must land in the
+      // error state, not crash the render tree.
+      if (!result || typeof result !== "object" || !Array.isArray(result.people) ||
+          !(result.nextCursor === null || typeof result.nextCursor === "string"))
+        throw new Error();
       if (!controller.signal.aborted) {
         setRows(previous => next ? [
           ...previous,
