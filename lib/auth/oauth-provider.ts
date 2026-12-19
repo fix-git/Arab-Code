@@ -25,7 +25,7 @@ export function appName(value:string) {
   return name.length>=2 && name.length<=64 && /^[\p{L}\p{M}\p{N} ._+-]+$/u.test(name) &&
     !/(arab[\s_.+-]*code|عرب[\s_.+-]*كود)/iu.test(name) ? name : null;
 }
-type Row = {id:string; name:string; redirect_uri:string; secret_hash:string};
+type Row = {id:string; name:string; redirect_uri:string; secret_hash:string; logo:string|null};
 export const getOAuthClient = (client:string) => key.test(client)
   ? store<Row|null>({op:"oauthClient",client}) : Promise.resolve(null);
 type Inputs = { client_id:string;redirect_uri:string;response_type:"code";scope:"profile";state:string;code_challenge:string;code_challenge_method:"S256" };

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import sharp from "sharp";
 import { createHash,randomBytes } from "node:crypto";
 const base=process.env.ARAB_TEST_BASE??"http://localhost:3376";
 assert.match(base,/^http:\/\/localhost:\d+$/);
@@ -46,9 +47,37 @@ function redeem(app:{id:string;secret:string},ticket:{code:string;verifier:strin
  else{payload.set("client_id",app.id);payload.set("client_secret",app.secret);}
  return http("/api/oauth/token",{method:"POST",headers:h,body:payload});
 }
+const logoRoute=`/api/oauth/apps/${first.id}/logo`;
+const imagePath=(id:string)=>`/api/oauth/logo/${id}`;
+const png=await sharp({create:{width:300,height:100,channels:3,background:"#b47a55"}}).png().toBuffer();
+const upload=(c:string,bytes:Buffer=png,mime="image/png",from=base)=>http(logoRoute,{method:"PUT",headers:{Origin:from,Cookie:c,"Content-Type":mime},body:new Uint8Array(bytes)});
+const remove=()=>http(logoRoute,{method:"DELETE",headers:{Origin:base,Cookie:develop}});
+let storedLogo:string;
+if(process.env.ARAB_TEST_SUPABASE){
+ await expect(await upload("",png),403);
+ await expect(await upload(member,png),404);
+ await expect(await upload(develop,png,"image/png","https://elsewhere.invalid"),403);
+ await expect(await upload(develop,Buffer.from("<svg></svg>")),415);
+ await expect(await upload(develop,Buffer.alloc(1024*1024+1)),413);
+ const original=(await expect(await upload(develop),200)).logo;
+ const image=await http(imagePath(original));
+ assert.equal(image.status,200);
+ assert.equal(image.headers.get("content-type"),"image/webp");
+ const meta=await sharp(Buffer.from(await image.arrayBuffer())).metadata();
+ assert.deepEqual([meta.width,meta.height],[256,256]);
+ const replaced=(await expect(await upload(develop),200)).logo;
+ assert.notEqual(replaced,original);
+ await expect(await http(imagePath(original)),404);
+ await expect(await remove(),200);
+ await expect(await http(imagePath(replaced)),404);
+ storedLogo=(await expect(await upload(develop),200)).logo;
+ const list=await expect(await http(apps,{headers:{Cookie:develop}}),200);
+ assert.equal(list.own.find((x:{id:string})=>x.id===first.id)?.logo,storedLogo);
+}
 const draft=query(first);
 const page=await http("/en/oauth/authorize?"+draft.q,{headers:{Cookie:member}});
-assert.equal(page.status,200);assert.match(await page.text(),/client\.example\.invalid/);
+assert.equal(page.status,200);const html=await page.text();assert.match(html,/client\.example\.invalid/);
+if(process.env.ARAB_TEST_SUPABASE)assert.ok(html.includes(imagePath(storedLogo!)) && html.includes("/arab-code-email-mark.png"));
 await expect(await consent(draft.q,"allow","https://unrelated.example.invalid"),403);
 const wrong=new URLSearchParams(draft.q);wrong.set("redirect_uri",redirect+"/different");
 await expect(await consent(wrong),400);
@@ -76,6 +105,7 @@ const revised=await expect(await redeem(first,await issue(first)),200);
 assert.equal((await expect(await info(revised.access_token),200)).id,who.id);
 await expect(await info(creds.access_token),401);
 await expect(await jsonPost(apps,develop,{action:"delete",id:first.id}),200);
+if(process.env.ARAB_TEST_SUPABASE)await expect(await http(imagePath(storedLogo!)),404);
 await expect(await info(revised.access_token),401);
 await expect(await info(other.access_token),200);
 console.log("Verified client registration, approval, callback checks, S256 exchange, one-time codes, per-app IDs, scope, revocation and deletion.");

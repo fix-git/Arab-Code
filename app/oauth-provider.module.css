@@ -11,3 +11,23 @@
 .list{margin:0;padding:0;list-style:none}.list li{border-block-start:1px solid var(--line,#585759);padding:.7rem 0;display:flex;gap:.7rem;flex-wrap:wrap;justify-content:space-between;align-items:center}.list li>div:first-child{min-width:0}
 .card code{display:block;white-space:normal;overflow-wrap:anywhere;text-align:start;font-size:.82em}.details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.5rem;margin:1rem 0}.details dd{margin:0;overflow-wrap:anywhere}.details dt{font-weight:700}
 .card.embedded{border:0;padding:0;background:transparent}.embedded form:first-child{margin-block-start:0}
+
+.appIdentity{display:flex;align-items:center;gap:.75rem;flex:1 1 220px;min-width:0}
+.appIdentity>div{min-width:0}
+.appLogo{width:48px;height:48px;position:relative;border:1px solid var(--line,#585759);border-radius:50%;background:var(--panel,#4d4a48);color:inherit;display:inline-grid;place-items:center;flex:none;overflow:hidden;font-size:1.2rem;font-weight:800;isolation:isolate}
+.appLogo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--panel,#fff)}
+.logoControls{display:flex;flex-wrap:wrap;gap:.4rem}
+.logoControls label{position:relative}
+.logoControls label:focus-within{outline:2px solid currentColor;outline-offset:2px}
+.logoControls label[aria-disabled=true]{opacity:.65;cursor:wait}
+.card .fileInput{position:absolute;opacity:0;inline-size:1px;block-size:1px;min-height:0;overflow:hidden;padding:0;pointer-events:none}
+.logoHint{margin-block:.25rem .65rem}
+.consentHeader{text-align:center;padding-block:.5rem 1.25rem;border-block-end:1px solid var(--line,#585759);margin-block-end:1.25rem}
+.consentHeader h1{margin:.85rem 0 .25rem}
+.consentHeader p{margin:0}
+.connection{display:flex;align-items:center;justify-content:center;direction:ltr}
+.connection .appLogo{width:clamp(58px,17vw,80px);height:clamp(58px,17vw,80px);font-size:1.9rem}
+.connectionLine{display:grid;position:relative;place-items:center;inline-size:clamp(53px,20vw,100px);isolation:isolate}
+.connectionLine:before{content:"";position:absolute;inset-inline:0;top:50%;border-top:2px dashed var(--line,#585759);z-index:-1}
+.connectionLine svg{box-sizing:content-box;background:var(--panel,#353332);border-radius:50%;padding:7px;border:1px solid var(--line,#585759)}
+.platformLogo img{object-fit:cover}

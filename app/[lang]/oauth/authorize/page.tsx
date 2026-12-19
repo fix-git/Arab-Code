@@ -1,3 +1,4 @@
+import OAuthAppLogo from "../../../hub/OAuthAppLogo";
 import OAuthConsentForm from "../../../hub/OAuthConsentForm";
 import { notFound } from "next/navigation";
 import { currentUser } from "../../../../lib/auth/session";
@@ -17,8 +18,15 @@ export default async function Page({params,searchParams}:Props) {
  }
  if(!input)return <main className={styles.wrap}><div className={styles.card}><h1>{t("طلب تطبيق غير صالح","Invalid application request")}</h1><p>{t("تواصل مع مطوّر التطبيق. لم تتم مشاركة أي بيانات.","Contact the application developer. No data was shared.")}</p></div></main>;
  return <main className={styles.wrap} lang={lang} dir={en?"ltr":"rtl"}><div className={styles.card}>
-  <a className={styles.brand} href={`/${lang}`}>Arab Code</a>
-  <h1>{t("تسجيل الدخول بعرب كود","Sign in with Arab Code")}</h1>
+  <header className={styles.consentHeader}>
+   <div className={styles.connection} aria-hidden="true">
+    <OAuthAppLogo name={input.client.name} logo={input.client.logo}/>
+    <span className={styles.connectionLine}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.6l-1.7 1.7"/><path d="M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.6l1.7-1.7"/></svg></span>
+    <span className={`${styles.appLogo} ${styles.platformLogo}`}><img src="/arab-code-email-mark.png" width="80" height="80" alt=""/></span>
+   </div>
+   <h1>{t("السماح لتطبيق","Authorize")} <bdi>{input.client.name}</bdi></h1>
+   <p>{t("سجّل الدخول بعرب كود لتطبيق خارجي","Sign in to a third-party app with Arab Code")}</p>
+  </header>
   <p><bdi>{input.client.name}</bdi> {t("يطلب إذن تسجيل الدخول.","is requesting sign-in permission.")}</p>
   <dl className={styles.details}><dt>{t("الموقع المستلِم","Destination website")}</dt><dd dir="ltr">{new URL(input.params.redirect_uri).hostname}</dd>
    <dt>{t("البيانات المسموح بها","Data shared")}</dt><dd>{t("معرّف خاص بالتطبيق، واسم العرض واسم المستخدم العامّان.","An app-specific identifier and your public display name and username.")}</dd></dl>

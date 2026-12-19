@@ -6,6 +6,9 @@ export type OAuthProviderCommand =
  | {op:"oauthCreate";session:string;id:string;name:string;redirect:string;secret:string}
  | {op:"oauthDelete"|"oauthRevokeGrant";session:string;client:string}
  | {op:"oauthClient";client:string}
+ | {op:"oauthOwnsApp";session:string;client:string}
+ | {op:"oauthSetLogo";session:string;client:string;image:string|null}
+ | {op:"oauthLogoExists";image:string}
  | {op:"oauthSaveCode";session:string;client:string;redirect:string;hash:string;subject:string;epoch:string;challenge:string;expires:number}
  | {op:"oauthCode"|"oauthConsumeCode"|"oauthIdentity";hash:string}
  | {op:"oauthSaveToken";hash:string;client:string;uid:string;epoch:string;expires:number};
@@ -16,8 +19,8 @@ export async function oauthStore(sql:SQL,batch:(s:Statement[])=>Promise<unknown>
  switch(cmd.op){
   case "oauthApps": {
    const row=await sql(`WITH me AS (${account}) SELECT
-   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',id,'name',name,'redirect',redirect_uri) x FROM oauth_clients WHERE owner_uid=me.id ORDER BY created_at DESC)) own,
-   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',c.id,'name',c.name,'redirect',c.redirect_uri) x FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id WHERE g.uid=me.id AND g.active=1 ORDER BY g.granted_at DESC)) approved FROM me`,cmd.session).first();
+   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',id,'name',name,'redirect',redirect_uri,'logo',l.image_id) x FROM oauth_clients LEFT JOIN oauth_app_logos l ON l.client_id=id WHERE owner_uid=me.id ORDER BY created_at DESC)) own,
+   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',c.id,'name',c.name,'redirect',c.redirect_uri,'logo',l.image_id) x FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id LEFT JOIN oauth_app_logos l ON l.client_id=c.id WHERE g.uid=me.id AND g.active=1 ORDER BY g.granted_at DESC)) approved FROM me`,cmd.session).first();
    return row?{own:JSON.parse(String(row.own)),approved:JSON.parse(String(row.approved))}:null;
   }
   case "oauthCreate":
@@ -28,7 +31,17 @@ export async function oauthStore(sql:SQL,batch:(s:Statement[])=>Promise<unknown>
   case "oauthRevokeGrant":
    return sql(`UPDATE oauth_grants SET active=0 WHERE client_id=? AND uid=(${account}) AND active=1 RETURNING client_id`,cmd.client,cmd.session).first();
   case "oauthClient":
-   return sql(`SELECT id,name,redirect_uri,secret_hash FROM oauth_clients c WHERE id=? AND ${allowed("c.owner_uid")}`,cmd.client).first();
+   return sql(`SELECT c.id,c.name,c.redirect_uri,c.secret_hash,l.image_id logo FROM oauth_clients c
+    LEFT JOIN oauth_app_logos l ON l.client_id=c.id WHERE c.id=? AND ${allowed("c.owner_uid")}`,cmd.client).first();
+  case "oauthOwnsApp":
+   return sql(`SELECT id FROM oauth_clients WHERE id=? AND owner_uid=(${account})`,cmd.client,cmd.session).first();
+  case "oauthSetLogo":
+   return sql(`INSERT INTO oauth_app_logos(client_id,image_id)
+    SELECT id,? FROM oauth_clients WHERE id=? AND owner_uid=(${account})
+    ON CONFLICT(client_id) DO UPDATE SET image_id=excluded.image_id RETURNING image_id`,cmd.image,cmd.client,cmd.session).first();
+  case "oauthLogoExists":
+   return sql(`SELECT 1 ok FROM oauth_app_logos l JOIN oauth_clients c ON c.id=l.client_id
+     WHERE l.image_id=? AND ${allowed("c.owner_uid")}`,cmd.image).first();
   case "oauthSaveCode": {
    const out=await batch([
     sql("DELETE FROM oauth_codes WHERE expires_at<=unixepoch()"),

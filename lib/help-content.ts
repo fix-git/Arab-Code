@@ -3,7 +3,7 @@ import { supportAddress } from "./support-mail";
 
 export type HelpLang = "ar" | "en";
 type Local = Record<HelpLang, string>;
-type Destination = "login" | "settings" | "edit-profile" | "workspace" | "explore" | "saved" | "notifications" | "appeals" | "ai";
+type Destination = "login" | "settings" | "settings#oauth-apps" | "edit-profile" | "workspace" | "explore" | "saved" | "notifications" | "appeals" | "ai";
 type Section = { id: string; title: Local; body: Local; signIn?: Local; link?: { to: Destination; label: Local } };
 export type Guide = { slug: string; group: GroupId; title: Local; summary: Local; terms: string; sections: Section[] };
 type GroupId = "account" | "works" | "profiles" | "safety" | "community" | "support";
@@ -64,6 +64,33 @@ export const helpGuides: Guide[] = [
     sections:[
       {id:"write",title:l("ابعت رسالة جديدة للدعم","Send a new support email"),body:l("بريد التفعيل والتنبيهات للإرسال فقط. افتح رسالة جديدة لبريد الدعم من الرابط أسفل المقال. ابعت وصف المشكلة كنص من غير مرفقات عشان ما تترفضش رسالة كبيرة.","Account and alerts emails only send messages. Use the link below to start a new support email. Describe the issue in text without attachments so an oversized message isn’t rejected.")},
       {id:"include", title:l("إيه اللي تكتبه في الرسالة؟","What to include"),body:l("حط عنوان قصير وواضح، ومعاه رابط الصفحة لو متاح، والخطوات اللي عملتها، ونص الخطأ. ما تبعتش كلمات مرور أو أكواد تفعيل أو استعادة.","Include a short subject, the page URL if available, the steps you took, and the error text. Don’t include passwords, activation links, or reset codes.")},
+    ]},
+  { slug:"oauth-apps", group:"account", title:l("إنشاء تطبيق OAuth وتسجيل الدخول بعرب كود","Create an OAuth app and sign in with Arab Code"),
+    summary:l("سجّل تطبيقك، ارفع شعاره، واربط موقعك بحسابات عرب كود من غير ما تطلب كلمة مرور المستخدم.","Register your app, upload its logo, and let people use their Arab Code account without giving your app their password."),
+    terms:"تطبيقات OAuth للمطورين تسجيل الدخول بعرب كود إنشاء ربط برنامج مزود هوية شعار Authorization Code PKCE S256 Callback Client ID Secret userinfo",
+    sections:[
+      {id:"before-you-start",title:l("قبل ما تبدأ","Before you start"),
+       body:l("الميزة دي بتخلي الناس تدخل إلى موقعك بحساب عرب كود؛ مش معناها ربط GitHub أو Google بحسابك عندنا. هتحتاج حساب عرب كود ببريد مفعّل، وتطبيق ويب عنده خادم يحتفظ بسر العميل، ورابط رجوع HTTPS. التطبيق اللي بيشتغل في المتصفح أو الموبايل وحده مش مدعوم حاليًا.",
+        "This lets people sign in to your website with Arab Code. It is separate from signing in to Arab Code with GitHub or Google. You need an Arab Code account with a verified email, a web app with a server that can hold a client secret, and an HTTPS callback URL. Browser-only and mobile-only apps aren’t currently supported.")},
+      {id:"register",title:l("١. سجّل تطبيقك","1. Register your app"),
+       body:l("افتح «الإعدادات ← للمطورين ← تطبيقات OAuth»، واضغط «سجّل تطبيق جديد». اكتب اسم التطبيق ورابط الرجوع الكامل، مثل https://example.com/auth/arabcode/callback. لازم الرابط اللي يبعتُه تطبيقك يطابق المسجّل حرفيًا، بما فيه المسار والشرطة الأخيرة إن وُجدت. بعد الإنشاء، احفظ Client ID وClient Secret. السر بيظهر مرة واحدة؛ خزّنه على الخادم، مش في كود الواجهة أو GitHub.",
+        "Open Settings → For developers → OAuth Apps, then register an application. Enter its name and full callback URL, such as https://example.com/auth/arabcode/callback. Your app must send the exact registered URL, including the path and any trailing slash. Save the Client ID and Client Secret after registration. The secret is shown once; keep it on your server, not in frontend code or on GitHub."),
+       link:{to:"settings#oauth-apps",label:l("افتح تطبيقات OAuth","Open OAuth Apps")}},
+      {id:"logo",title:l("٢. حط صورة لتطبيقك","2. Add an app logo"),
+       body:l("من «تطبيقاتك»، اضغط «رفع صورة» بجانب التطبيق. اختار صورة PNG أو JPG أو WebP أو GIF لحد ١ ميجابايت. الصورة بتظهر بشكل دائري بجانب شعار عرب كود على شاشة الموافقة. تقدر تغيّرها أو تشيلها من غير ما تغيّر بيانات الربط أو الأذونات. الأفضل تختار صورة مربّعة وواضحة، لأنها هتكون ظاهرة للمستخدمين.",
+        "Under Your apps, select Upload logo next to your app. Pick a PNG, JPG, WebP, or GIF up to 1 MB. The logo appears in a circle beside the Arab Code mark on the authorization screen. You can replace or remove it without changing credentials or grants. Use a clear square image that you’re comfortable showing to users.")},
+      {id:"authorize",title:l("٣. ابعت المستخدم لشاشة الموافقة","3. Send users to the authorization screen"),
+       body:l("خلي زر تسجيل الدخول يوجّه المستخدم إلى /ar/oauth/authorize أو /en/oauth/authorize على arabcode.bmg-inc.web.id. استخدم Authorization Code مع PKCE S256. ابعت client_id وredirect_uri وresponse_type=code وscope=profile وstate وcode_challenge وcode_challenge_method=S256. ولّد state ومُحقّق PKCE جديدين لكل محاولة، واحتفظ بربطهم بجلسة المستخدم على موقعك.",
+        "Point your sign-in button to /ar/oauth/authorize or /en/oauth/authorize on arabcode.bmg-inc.web.id. Use Authorization Code with PKCE S256. Send client_id, redirect_uri, response_type=code, scope=profile, state, code_challenge, and code_challenge_method=S256. Generate a fresh state and PKCE verifier for each attempt and bind both to the session on your own website.")},
+      {id:"exchange",title:l("٤. استبدل الكود واقرأ هوية المستخدم","4. Exchange the code and look up the user"),
+       body:l("لما المستخدم يرجع لموقعك، طابق state مع القيمة اللي حفظتها قبل ما تكمل. من الخادم، ابعت POST إلى /api/oauth/token بصيغة application/x-www-form-urlencoded، مع بيانات العميل وgrant_type=authorization_code وcode وcode_verifier ورابط الرجوع نفسه. بعدها اطلب GET /api/oauth/userinfo باستخدام Authorization: Bearer مع رمز الوصول. اربط الحساب المحلي بالحقل id، مش باسم المستخدم. الكود صالح ٣ دقايق ولمرة واحدة، ورمز الوصول صالح ١٥ دقيقة.",
+        "When the user returns, compare state with the value you saved before continuing. From your server, POST to /api/oauth/token as application/x-www-form-urlencoded with your client credentials, grant_type=authorization_code, code, code_verifier, and the same callback URL. Then call GET /api/oauth/userinfo with the access token as Authorization: Bearer. Link the local account to id, not the username. The code expires in three minutes and is single-use; the access token lasts 15 minutes.")},
+      {id:"permissions",title:l("إيه اللي التطبيق بيشوفه؟","What does the app receive?"),
+       body:l("بعد الموافقة، التطبيق بياخد معرّفًا ثابتًا خاصًا به، واسم العرض واسم المستخدم العامّين لو موجودين. مش بياخد البريد أو كلمة المرور، ومش مسموح له ينشر أو يعدّل باسم المستخدم. الخدمة OAuth 2.0 وليست OpenID Connect؛ مفيش ID token أو refresh token.",
+        "After approval, the app receives an identifier stable for that app, plus the public display name and username when available. It doesn’t receive the email address or password, and it can’t publish or edit as the user. This is OAuth 2.0, not OpenID Connect. There is no ID token or refresh token.")},
+      {id:"troubleshooting",title:l("لو الربط وقف أو عايز تلغي الوصول","Troubleshoot or revoke access"),
+       body:l("لو ظهر «طلب تطبيق غير صالح»، راجع رابط الرجوع المسجّل وحقول الطلب. لو المستخدم رفض، خلّيه يرجع لموقعك من غير ما تنشئ جلسة. لو الكود انتهى أو اتستخدم، ابدأ محاولة جديدة. المستخدم يقدر يلغي الإذن من «تطبيقات سمحت لها بالدخول»؛ حذفك للتطبيق يلغي وصوله لكل المستخدمين.",
+        "If you see an invalid application request, check the registered callback URL and request parameters. If a user declines, return them to your website without creating a session. If a code expired or was already used, start a new attempt. Users can revoke access under Authorized apps; deleting the app revokes access for everyone.")},
     ]},
   ...additionalGuides,
 ];

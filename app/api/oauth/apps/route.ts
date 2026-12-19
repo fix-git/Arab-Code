@@ -1,4 +1,5 @@
-import { NextRequest } from "next/server";
+import { drainImages } from "../../../../lib/profile-images";
+import { after,NextRequest } from "next/server";
 import { currentUser,json,sessionDigest,throttle } from "../../../../lib/auth/session";
 import { digest,random } from "../../../../lib/auth/crypto";
 import { store } from "../../../../lib/auth/store";
@@ -34,6 +35,7 @@ export async function POST(req:NextRequest){
   }
   if((v.action==="delete"||v.action==="revoke")&&typeof v.id==="string"&&key.test(v.id)){
    const ok=await store({op:v.action==="delete"?"oauthDelete":"oauthRevokeGrant",session:a.session,client:v.id});
+   if(ok && v.action==="delete")after(async()=>{try{await drainImages();}catch{/* Durable cleanup retries. */}});
    return ok?json({ok:true}):json({error:"not_found"},404);
   }
   return json({error:"invalid"},400);
