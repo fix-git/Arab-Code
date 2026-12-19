@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect,useState,useRef,type FormEvent,type ReactNode } from "react";
 import { ArrowUpRight,BookOpen,ChevronLeft,ChevronRight,CircleAlert,CodeXml,Copy,Globe2,ImagePlus,KeyRound,LayoutGrid,Link2,Plus,Settings2,ShieldCheck,SlidersHorizontal,Trash2 } from "lucide-react";
 import OAuthAppLogo from "./OAuthAppLogo";
+import OAuthLogoCrop,{LogoColorField} from "./OAuthLogoCrop";
+import { appLogoColor,defaultLogoColor,logoMaxBytes,logoTypes,oauthAppLimit } from "../../lib/oauth-app-media";
 import styles from "../oauth-provider.module.css";
 
-type App={id:string;name:string;redirect:string;logo?:string|null;homepage?:string;description?:string;showDetails?:number;createdAt?:number};
+type App={id:string;name:string;redirect:string;logo?:string|null;logoColor?:string|null;homepage?:string;description?:string;showDetails?:number;createdAt?:number};
 type Data={own:App[];approved:App[]};
 type Fields={name:string;redirect:string;homepage:string;description:string};
 type T=(ar:string,en:string)=>string;
@@ -18,8 +20,10 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
  const [apps,setApps]=useState<Data>(),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false),[tab,setTab]=useState<"general"|"options"|"advanced">("general"),[remove,setRemove]=useState(false);
  const [revoke,setRevoke]=useState(""),[secret,setSecret]=useState<{id:string;secret:string}>();
+ const [crop,setCrop]=useState<File>();
  const lock=useRef(false), credentialHeading=useRef<HTMLHeadingElement>(null);
  const app=apps?.own.find(x=>x.id===page), list=page==="list", create=page==="new";
+ const full=(apps?.own.length??0)>=oauthAppLimit;
 
  async function load(signal?:AbortSignal){
   try{
@@ -43,9 +47,10 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
   load:t("تعذّر تحميل تطبيقاتك.","Could not load your applications."),
   invalid_app:t("راجع الاسم والروابط. رابط الرجوع لازم يكون HTTPS ومطابق للرابط على خادمك.","Check the name and URLs. The callback must be an exact HTTPS URL."),
   duplicate_app:t("عندك بالفعل تطبيق بنفس الاسم ورابط الرجوع.","An app with this name and callback already exists."),
-  limit_or_forbidden:t("الحد الأقصى ١٠ تطبيقات لكل حساب موثّق.","A verified account can have up to 10 apps."),
+  limit_or_forbidden:t("وصلت للحد الأقصى: ٣ تطبيقات OAuth لكل حساب.","You’ve reached the limit of 3 OAuth apps per account."),
   rate_limited:t("طلبت تغييرات كتير في وقت قصير. جرّب تاني بعد شوية.","Too many changes. Try again in a few minutes."),
   not_found:t("التطبيق مش موجود أو مش تابع لحسابك.","This app is unavailable or isn’t owned by your account."),
+  invalid_color:t("اختار لونًا صالحًا من ٦ خانات، مثل #FAF7F3.","Choose a valid six-digit color, e.g. #FAF7F3."),
   logoSize:t("حجم الصورة لازم يكون ١ ميجابايت أو أقل.","The logo must be 1 MB or smaller."),
   logoFormat:t("اختار صورة PNG أو JPG أو WebP أو GIF صالحة.","Choose a valid PNG, JPG, WebP or GIF image."),
   save:t("تعذّر حفظ التغيير. جرّب تاني.","Could not save the change. Try again."),
@@ -64,18 +69,25 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
    await load();
   }catch{setError("save");}finally{lock.current=false;setBusy(false);}
  }
- async function logo(file?:File){
-  if(!app || lock.current)return;
-  if(file && file.size>1024*1024){setError("logoSize");return;}
-  if(file && !["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)){setError("logoFormat");return;}
+ function openCrop(file:File){
+  if(lock.current)return;
+  setError("");setNotice("");
+  if(file.size>logoMaxBytes){setError("logoSize");return;}
+  if(!logoTypes.includes(file.type)){setError("logoFormat");return;}
+  setCrop(file);
+ }
+ async function logo(file?:File,color?:string):Promise<boolean>{
+  if(!app || lock.current)return false;
   lock.current=true;setBusy(true);setError("");setNotice("");
   try{
-   const r=await fetch(`/api/oauth/apps/${app.id}/logo`,file?{method:"PUT",headers:{"Content-Type":file.type},body:file}:{method:"DELETE"});
-   if(!r.ok){setError(r.status===413?"logoSize":r.status===415?"logoFormat":"save");return;}
+   const r=await fetch(`/api/oauth/apps/${app.id}/logo`,file?{method:"PUT",headers:{"Content-Type":file.type,...(color?{"X-OAuth-Logo-Color":color}:{})},body:file}:{method:"DELETE"});
+   if(!r.ok){setError(r.status===413?"logoSize":r.status===415?"logoFormat":"save");return false;}
    const x=await r.json();
-   setApps(data=>data&&({...data,own:data.own.map(a=>a.id===app.id?{...a,logo:x.logo}:a)}));
+   setApps(data=>data&&({...data,own:data.own.map(a=>a.id===app.id?{...a,logo:x.logo,logoColor:x.logoColor}:a)}));
    setNotice(file?t("تم تحديث صورة التطبيق.","App logo updated."):t("تمت إزالة الصورة.","Logo removed."));
-  }catch{setError("save");}finally{lock.current=false;setBusy(false);}
+   if(file)setCrop(undefined);
+   return true;
+  }catch{setError("save");return false;}finally{lock.current=false;setBusy(false);}
  }
  async function copy(value:string){
   try{await navigator.clipboard.writeText(value);setNotice(t("تم النسخ.","Copied."));}
@@ -83,7 +95,7 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
  }
  const crumbs=!embedded&&<nav className={styles.crumbs} aria-label={t("مسار الصفحة","Breadcrumb")}><Link href={`/${lang}/settings`}>{t("الإعدادات","Settings")}</Link><RootArrow size={14}/>{list?<span aria-current="page">{t("تطبيقات OAuth","OAuth Apps")}</span>:<Link href={root}>{t("تطبيقات OAuth","OAuth Apps")}</Link>}</nav>;
  const message=<>{error&&<p className={styles.feedback} role="alert"><CircleAlert size={18}/>{errors[error]??errors.save}{error==="load"&&<button type="button" className="ac-soft" onClick={()=>void load()}>{t("إعادة المحاولة","Retry")}</button>}</p>}{notice&&<p className={styles.success} role="status">{notice}</p>}</>;
- const add=<Link className="ac-btn" href={root+"/new"}><Plus size={18}/>{t("تسجيل تطبيق جديد","Register new app")}</Link>;
+ const add=full?null:<Link className="ac-btn" href={root+"/new"}><Plus size={18}/>{t("تسجيل تطبيق جديد","Register new app")}</Link>;
  const visibleHero=!embedded||!list;
  const header=(icon:ReactNode,title:string,desc:string,actions?:ReactNode)=><header className={styles.workspaceHead}>
   <div className={styles.headMark}>{icon}</div><div className={styles.headText}><h1 dir="auto">{title}</h1><p>{desc}</p></div>{actions&&<div className={styles.headActions}>{actions}</div>}
@@ -91,7 +103,7 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
 
  if(list)return <div className={styles.workspace}>{crumbs}
   {visibleHero&&header(<Link2/>,t("تطبيقات OAuth","OAuth Apps"),t("خلّي المستخدمين يسجّلوا الدخول لموقعك بحساب عرب كود.","Let users sign in to your site with their Arab Code account."),apps?.own.length?add:undefined)}
-  {embedded&&!!apps?.own.length&&<div className={styles.panelBar}>{add}</div>}
+  {embedded&&!!apps?.own.length&&!full&&<div className={styles.panelBar}>{add}</div>}
   {message}
   {loading&&<Loading t={t}/>}
   {apps&&<>
@@ -101,9 +113,10 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
     <p>{t("سجّل أول تطبيق وابدأ ربط تسجيل الدخول بعرب كود بخادم موقعك.","Register your first app to add Arab Code sign-in to your website’s backend.")}</p>
     <div className={styles.bar}>{add}<Link href={docs} className="ac-soft"><BookOpen size={17}/>{t("اقرأ دليل الربط","Read the guide")}</Link></div>
    </section>:<section className={styles.panel}>
-    <div className={styles.panelBar}><h2>{t("تطبيقاتك","Your apps")}</h2><span className={styles.pill}>{new Intl.NumberFormat(lang).format(apps.own.length)} / 10</span></div>
+    <div className={styles.panelBar}><h2>{t("تطبيقاتك","Your apps")}</h2><span className={styles.pill}>{new Intl.NumberFormat(lang).format(apps.own.length)} / {new Intl.NumberFormat(lang).format(oauthAppLimit)}</span></div>
+    {full&&<p>{errors.limit_or_forbidden}</p>}
     <ul className={styles.workspaceList}>{apps.own.map(a=><li key={a.id}>
-     <OAuthAppLogo name={a.name} logo={a.logo}/>
+     <OAuthAppLogo name={a.name} logo={a.logo} color={a.logoColor}/>
      <div><Link href={root+"/"+a.id} className={styles.appLink}><bdi>{a.name}</bdi></Link>
       <p dir={a.description?"auto":"ltr"}>{a.description||a.redirect}</p></div>
      <Link className="ac-soft" href={root+"/"+a.id} aria-label={t(`تحرير ${a.name}`,`Edit ${a.name}`)}>{t("تحرير","Edit")}<RootArrow size={15}/></Link>
@@ -113,7 +126,7 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
     <div className={styles.panelBar}><h2>{t("تطبيقات سمحت لها بالدخول","Authorized apps")}</h2><ShieldCheck size={19}/></div>
     {apps.approved.length===0?<p>{t("مفيش تطبيقات مرتبطة بحسابك حاليًا.","No apps currently have access to your account.")}</p>:
      <ul className={styles.workspaceList}>{apps.approved.map(a=><li key={a.id}>
-      <OAuthAppLogo name={a.name} logo={a.logo}/><div><strong dir="auto">{a.name}</strong><p dir="ltr">{a.redirect}</p></div>
+      <OAuthAppLogo name={a.name} logo={a.logo} color={a.logoColor}/><div><strong dir="auto">{a.name}</strong><p dir="ltr">{a.redirect}</p></div>
       {revoke===a.id?<div className={styles.bar}><button className="ac-soft" disabled={busy} onClick={()=>void action({action:"revoke",id:a.id})}>{t("تأكيد الإلغاء","Confirm revocation")}</button><button className="ac-soft" onClick={()=>setRevoke("")}>{t("رجوع","Cancel")}</button></div>:
        <button type="button" className="ac-soft" onClick={()=>setRevoke(a.id)}>{t("إلغاء الوصول","Revoke access")}</button>}
      </li>)}</ul>}
@@ -128,21 +141,24 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
   {secret?<section className={styles.panel}><h2 ref={credentialHeading} tabIndex={-1}>{t("تطبيقك جاهز للربط","Your app is ready to connect")}</h2><p>{t("انسخ سر العميل دلوقتي. مش هيظهر تاني بعد ما تسيب الصفحة.","Copy the client secret now. It won’t be shown again after you leave this page.")}</p>
    <Credential label="Client ID" value={secret.id} copy={copy} t={t}/><Credential label="Client Secret" value={secret.secret} copy={copy} t={t}/>
    <div className={styles.bar}><Link className="ac-btn" href={root+"/"+secret.id}>{t("افتح إعدادات التطبيق","Open app settings")}</Link><Link className="ac-soft" href={root}>{t("رجوع للتطبيقات","Back to apps")}</Link></div>
-  </section>:<AppForm t={t} busy={busy} root={root} submit={fields=>void action({action:"create",...fields})}/>}
+  </section>:loading?<Loading t={t}/>:full?<section className={styles.panel}><h2>{errors.limit_or_forbidden}</h2><Link className="ac-soft" href={root}>{t("رجوع للتطبيقات","Back to apps")}</Link></section>:<AppForm t={t} busy={busy} root={root} submit={fields=>void action({action:"create",...fields})}/>}
  </div>;
 
  if(!app)return <div className={styles.workspace}>{crumbs}{message}{loading?<Loading t={t}/>:!error&&<p className={styles.panel} role="status">{errors.not_found}</p>}<Link className="ac-soft" href={root}>{t("رجوع للتطبيقات","Back to apps")}</Link></div>;
  const tabs=[["general",LayoutGrid,t("عام","General")],["options",SlidersHorizontal,t("ميزات اختيارية","Optional features")],["advanced",Settings2,t("متقدم","Advanced")]] as const;
  return <div className={styles.workspace}>{crumbs}
-  {header(<OAuthAppLogo name={app.name} logo={app.logo}/>,app.name,t("إعدادات التطبيق وربطه بعرب كود","Application settings and Arab Code integration"))}
+  {header(<OAuthAppLogo name={app.name} logo={app.logo} color={app.logoColor}/>,app.name,t("إعدادات التطبيق وربطه بعرب كود","Application settings and Arab Code integration"))}
   <nav className={styles.tabs} aria-label={t("أقسام تحرير التطبيق","App settings sections")}>{tabs.map(([id,Icon,title])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>{setTab(id);window.history.replaceState(null,"","#"+id);setRemove(false);setNotice("");setError("");}}><Icon size={17}/>{title}</button>)}</nav>
   {message}
   {tab==="general"&&<>
    <section className={styles.panel}><div className={styles.panelBar}><h2>{t("هوية التطبيق","App identity")}</h2><ImagePlus size={19}/></div>
-    <div className={styles.identity}><OAuthAppLogo name={app.name} logo={app.logo}/><div><p>{t("الصورة بتظهر على شاشة الموافقة. الأفضل صورة مربّعة أقل من ١ ميجابايت.","The logo appears on the consent screen. A square image under 1 MB works best.")}</p>
+    <div className={styles.identity}><OAuthAppLogo name={app.name} logo={app.logo} color={app.logoColor}/><div><p>{t("الصورة بتظهر على شاشة الموافقة. الأفضل صورة مربّعة أقل من ١ ميجابايت.","The logo appears on the consent screen. A square image under 1 MB works best.")}</p>
      <div className={styles.bar}><label className={`ac-soft ${styles.upload}`} aria-disabled={busy}><ImagePlus size={17}/>{app.logo?t("تغيير الصورة","Change logo"):t("رفع صورة","Upload logo")}
-      <input type="file" aria-label={t("صورة التطبيق","App logo")} accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value="";if(f)void logo(f);}}/></label>
+      <input type="file" aria-label={t("صورة التطبيق","App logo")} accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value="";if(f)openCrop(f);}}/></label>
       {app.logo&&<button type="button" className="ac-soft" disabled={busy} onClick={()=>void logo()}>{t("إزالة الصورة","Remove logo")}</button>}</div></div></div>
+    {app.logo&&<SavedColor key={app.logo+":"+(app.logoColor||"")} t={t} app={app} busy={busy}
+     save={color=>void action({action:"logo_color",id:app.id,color})}/>}
+    {crop&&<OAuthLogoCrop file={crop} t={t} initialColor={app.logoColor} busy={busy} close={()=>setCrop(undefined)} save={logo}/>}
    </section>
    <AppForm key={app.id} app={app} t={t} busy={busy} root={root} submit={fields=>void action({action:"update",id:app.id,...fields})}/>
    <section className={styles.panel}><div className={styles.panelBar}><h2>{t("بيانات الربط","Integration credentials")}</h2><KeyRound size={19}/></div>
@@ -167,6 +183,17 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
      <button type="button" className="ac-soft" onClick={()=>setRemove(true)}><Trash2 size={17}/>{t("حذف التطبيق","Delete app")}</button>}
    </section>
   </>}
+ </div>;
+}
+
+function SavedColor({t,app,busy,save}:{t:T;app:App;busy:boolean;save:(color:string)=>void}){
+ const saved=appLogoColor(app.logoColor)??defaultLogoColor;
+ const [value,setValue]=useState(saved);
+ const valid=appLogoColor(value);
+ return <div className={styles.savedColor}>
+  <OAuthAppLogo name={app.name} logo={app.logo} color={valid??saved}/>
+  <LogoColorField t={t} value={value} change={setValue}/>
+  <button type="button" className="ac-soft" disabled={busy||!valid||valid===saved} onClick={()=>valid&&save(valid)}>{t("حفظ اللون","Save color")}</button>
  </div>;
 }
 

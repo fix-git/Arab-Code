@@ -1,13 +1,15 @@
 "use client";
 import { useState } from "react";
+import { appLogoColor,defaultLogoColor } from "../../lib/oauth-app-media";
 import styles from "../oauth-provider.module.css";
 
-export default function OAuthAppLogo({ name, logo }: { name: string; logo?: string | null }) {
+export default function OAuthAppLogo({ name, logo,color }: { name: string; logo?: string | null;color?:string|null }) {
   const [failed, setFailed] = useState<string>();
-  return <span className={styles.appLogo} aria-hidden="true">
-    <bdi>{Array.from(name.trim())[0]?.toUpperCase() || "↗"}</bdi>
-    {logo && failed !== logo &&
+  const show=!!logo&&logo!==failed;
+  return <span className={`${styles.appLogo}${show?" "+styles.framedLogo:""}`} style={show?{backgroundColor:appLogoColor(color)??defaultLogoColor}:undefined} aria-hidden="true">
+    {!show&&<bdi>{Array.from(name.trim())[0]?.toUpperCase() || "↗"}</bdi>}
+    {show &&
       /* eslint-disable-next-line @next/next/no-img-element */
-      <img alt="" width={80} height={80} src={`/api/oauth/logo/${encodeURIComponent(logo)}`} onError={() => setFailed(logo)}/>}
+      <img alt="" width={80} height={80} src={`/api/oauth/logo/${encodeURIComponent(logo!)}`} onError={() => setFailed(logo!)}/>}
   </span>;
 }

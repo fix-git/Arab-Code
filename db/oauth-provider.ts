@@ -1,3 +1,4 @@
+import { oauthAppLimit } from "../lib/oauth-app-media.ts";
 type Row = Record<string,unknown>;
 type Statement = { bind(...args:(string|number|null)[]):Statement; first(): Promise<Row|null>; run(): Promise<unknown> };
 type SQL = (query:string,...args:(string|number|null)[])=>Statement;
@@ -9,7 +10,8 @@ export type OAuthProviderCommand =
  | {op:"oauthDelete"|"oauthRevokeGrant";session:string;client:string}
  | {op:"oauthClient";client:string}
  | {op:"oauthOwnsApp";session:string;client:string}
- | {op:"oauthSetLogo";session:string;client:string;image:string|null}
+ | {op:"oauthSetLogo";session:string;client:string;image:string|null;color?:string|null}
+ | {op:"oauthLogoColor";session:string;client:string;color:string}
  | {op:"oauthLogoExists";image:string}
  | {op:"oauthSaveCode";session:string;client:string;redirect:string;hash:string;subject:string;epoch:string;challenge:string;expires:number}
  | {op:"oauthCode"|"oauthConsumeCode"|"oauthIdentity";hash:string}
@@ -21,15 +23,15 @@ export async function oauthStore(sql:SQL,batch:(s:Statement[])=>Promise<unknown>
  switch(cmd.op){
   case "oauthApps": {
    const row=await sql(`WITH me AS (${account}) SELECT
-   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',id,'name',name,'redirect',redirect_uri,'logo',l.image_id,'homepage',homepage,'description',description,'showDetails',show_details,'createdAt',created_at) x FROM oauth_clients LEFT JOIN oauth_app_logos l ON l.client_id=id WHERE owner_uid=me.id ORDER BY created_at DESC)) own,
-   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',c.id,'name',c.name,'redirect',c.redirect_uri,'logo',l.image_id) x FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id LEFT JOIN oauth_app_logos l ON l.client_id=c.id WHERE g.uid=me.id AND g.active=1 ORDER BY g.granted_at DESC)) approved FROM me`,cmd.session).first();
+   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',id,'name',name,'redirect',redirect_uri,'logo',l.image_id,'logoColor',l.color,'homepage',homepage,'description',description,'showDetails',show_details,'createdAt',created_at) x FROM oauth_clients LEFT JOIN oauth_app_logos l ON l.client_id=id WHERE owner_uid=me.id ORDER BY created_at DESC)) own,
+   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',c.id,'name',c.name,'redirect',c.redirect_uri,'logo',l.image_id,'logoColor',l.color) x FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id LEFT JOIN oauth_app_logos l ON l.client_id=c.id WHERE g.uid=me.id AND g.active=1 ORDER BY g.granted_at DESC)) approved FROM me`,cmd.session).first();
    return row?{own:JSON.parse(String(row.own)),approved:JSON.parse(String(row.approved))}:null;
   }
   case "oauthCreate": case "oauthCreateV2": {
    // Keep the duplicate check and insert in one write statement. Existing
    // duplicates are deliberately preserved: either client may be in use.
    const created=await sql(`WITH me AS (${account}) INSERT INTO oauth_clients(id,owner_uid,name,redirect_uri,secret_hash,homepage,description)
-    SELECT ?,id,?,?,?,?,? FROM me WHERE (SELECT count(*) FROM oauth_clients WHERE owner_uid=me.id)<10
+    SELECT ?,id,?,?,?,?,? FROM me WHERE (SELECT count(*) FROM oauth_clients WHERE owner_uid=me.id)<${oauthAppLimit}
     AND NOT EXISTS(SELECT 1 FROM oauth_clients WHERE owner_uid=me.id AND name=? COLLATE NOCASE AND redirect_uri=?)
     RETURNING id`,cmd.session,cmd.id,cmd.name,cmd.redirect,cmd.secret,cmd.homepage??"",cmd.description??"",cmd.name,cmd.redirect).first();
    if(created || cmd.op==="oauthCreate")return created;
@@ -54,14 +56,19 @@ export async function oauthStore(sql:SQL,batch:(s:Statement[])=>Promise<unknown>
   case "oauthRevokeGrant":
    return sql(`UPDATE oauth_grants SET active=0 WHERE client_id=? AND uid=(${account}) AND active=1 RETURNING client_id`,cmd.client,cmd.session).first();
   case "oauthClient":
-   return sql(`SELECT c.id,c.name,c.redirect_uri,c.secret_hash,c.homepage,c.description,c.show_details,l.image_id logo FROM oauth_clients c
+   return sql(`SELECT c.id,c.name,c.redirect_uri,c.secret_hash,c.homepage,c.description,c.show_details,l.image_id logo,l.color logo_color FROM oauth_clients c
     LEFT JOIN oauth_app_logos l ON l.client_id=c.id WHERE c.id=? AND ${allowed("c.owner_uid")}`,cmd.client).first();
   case "oauthOwnsApp":
    return sql(`SELECT id FROM oauth_clients WHERE id=? AND owner_uid=(${account})`,cmd.client,cmd.session).first();
   case "oauthSetLogo":
-   return sql(`INSERT INTO oauth_app_logos(client_id,image_id)
-    SELECT id,? FROM oauth_clients WHERE id=? AND owner_uid=(${account})
-    ON CONFLICT(client_id) DO UPDATE SET image_id=excluded.image_id RETURNING image_id`,cmd.image,cmd.client,cmd.session).first();
+   return sql(`INSERT INTO oauth_app_logos(client_id,image_id,color)
+    SELECT id,?,COALESCE(?,'') FROM oauth_clients WHERE id=? AND owner_uid=(${account})
+    ON CONFLICT(client_id) DO UPDATE SET image_id=excluded.image_id,color=COALESCE(?,oauth_app_logos.color)
+    RETURNING image_id,color`,cmd.image,cmd.color??null,cmd.client,cmd.session,cmd.color??null).first();
+  case "oauthLogoColor":
+   return sql(`UPDATE oauth_app_logos SET color=? WHERE client_id=? AND image_id IS NOT NULL
+    AND EXISTS(SELECT 1 FROM oauth_clients WHERE id=oauth_app_logos.client_id AND owner_uid=(${account})) RETURNING color`,
+    cmd.color,cmd.client,cmd.session).first();
   case "oauthLogoExists":
    return sql(`SELECT 1 ok FROM oauth_app_logos l JOIN oauth_clients c ON c.id=l.client_id
      WHERE l.image_id=? AND ${allowed("c.owner_uid")}`,cmd.image).first();

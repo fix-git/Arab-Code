@@ -20,7 +20,7 @@ export default async function Page({params,searchParams}:Props) {
  return <main className={styles.wrap} lang={lang} dir={en?"ltr":"rtl"}><div className={styles.card}>
   <header className={styles.consentHeader}>
    <div className={styles.connection} aria-hidden="true">
-    <OAuthAppLogo name={input.client.name} logo={input.client.logo}/>
+    <OAuthAppLogo name={input.client.name} logo={input.client.logo} color={input.client.logo_color}/>
     <span className={styles.connectionLine}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.6l-1.7 1.7"/><path d="M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.6l1.7-1.7"/></svg></span>
     <span className={`${styles.appLogo} ${styles.platformLogo}`}><img src="/arab-code-email-mark.png" width="80" height="80" alt=""/></span>
    </div>

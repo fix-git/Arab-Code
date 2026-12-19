@@ -94,3 +94,25 @@
  .workspaceList li{gap:8px}.workspaceList li>.bar{grid-column:2/-1}
 }
 @media(max-width:350px){.tabs button svg{display:none}.workspaceList li .appLogo{width:35px;height:35px}}
+
+.appLogo.framedLogo{box-shadow:inset 0 0 0 1px #0001}
+.appLogo.framedLogo img{inset:20%;width:60%;height:60%;background:transparent;object-fit:contain}
+.cropDialog{box-sizing:border-box;width:min(94vw,590px);max-width:none;max-height:min(88dvh,770px);padding:clamp(12px,3vw,23px);margin:auto;overflow:auto;overscroll-behavior:contain;border-radius:17px;border:1px solid var(--border);background:var(--panel);color:var(--ink);box-shadow:0 16px 90px #0008}
+.cropDialog[open]{display:grid;gap:13px}.cropDialog::backdrop{background:#0009}
+.cropHead,.cropHead>span{display:flex;align-items:center;gap:8px}.cropHead{justify-content:space-between}.cropHead h2{font-size:clamp(1.04rem,3.8vw,1.35rem)}
+.cropHead>span>svg{color:var(--rust);flex-shrink:0}
+.cropGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(68px,108px);gap:12px;align-items:center}
+.cropStage{position:relative;aspect-ratio:1;max-width:306px;width:100%;border:1px solid var(--border);border-radius:10px;overflow:hidden;justify-self:center;background:repeating-conic-gradient(var(--tint) 0 25%,var(--paper) 0 50%) 0/16px 16px}
+.cropStage::after{pointer-events:none;position:absolute;inset:0;content:"";border:1px dashed #fff9;border-radius:10px;box-shadow:inset 0 0 0 1px #0007}
+.cropStage canvas{display:block;touch-action:none;width:100%;height:100%;cursor:grab}.cropStage canvas:active{cursor:grabbing}
+.cropPreview{display:grid;justify-items:center;text-align:center;gap:8px;color:var(--sub)}.cropCircle{position:relative;display:grid;place-items:center;width:min(100%,91px);aspect-ratio:1;border-radius:50%;border:1px solid var(--border);overflow:hidden}
+.cropCircle canvas{display:block;width:60%;height:60%}
+.cropControls{display:grid;gap:8px}.cropControls>button{justify-self:start}
+.cropControls label{display:grid;grid-template-columns:minmax(75px,1fr) minmax(0,2fr);gap:9px;align-items:center;font-size:.83rem}
+.cropControls input{width:100%;accent-color:var(--accent);min-height:27px}
+.colorInputs{display:flex;gap:10px;flex-wrap:wrap;align-items:end;color:var(--ink)}
+.colorInputs label{display:grid;gap:3px;font-size:.8rem;line-height:1.35}.colorInputs input{border:1px solid var(--border);background:var(--paper);color:var(--ink);border-radius:8px;height:40px}
+.colorInputs input[type=color]{width:62px;padding:3px;cursor:pointer}.colorInputs input:not([type=color]){width:95px;padding-inline:7px;font: .86rem ui-monospace,monospace}
+.savedColor{display:flex;gap:10px 15px;flex-wrap:wrap;align-items:end;border-block-start:1px solid var(--border);padding-block-start:11px}
+.savedColor .appLogo{width:58px;height:58px}
+@media(max-width:375px){.cropGrid{grid-template-columns:minmax(0,1fr) 65px;gap:8px}.cropDialog{gap:9px;padding:11px}}

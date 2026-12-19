@@ -40,7 +40,7 @@ export function appDescription(value:unknown):string|null {
  if(typeof value!=="string" || value.length>320 || /[\p{Cc}\p{Cf}]/u.test(value.replace(/[\t\r\n]/g," ")))return null;
  return value.trim();
 }
-type Row = {id:string; name:string; redirect_uri:string; secret_hash:string; logo:string|null; homepage:string;description:string;show_details:number};
+type Row = {id:string; name:string; redirect_uri:string; secret_hash:string; logo:string|null; logo_color:string|null; homepage:string;description:string;show_details:number};
 export const getOAuthClient = (client:string) => key.test(client)
   ? store<Row|null>({op:"oauthClient",client}) : Promise.resolve(null);
 type Inputs = { client_id:string;redirect_uri:string;response_type:"code";scope:"profile";state:string;code_challenge:string;code_challenge_method:"S256" };
