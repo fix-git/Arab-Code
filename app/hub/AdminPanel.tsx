@@ -6,7 +6,7 @@ import { ChartNoAxesColumn, Database, Headset, Layers3, Mail, Search, ShieldChec
 import { useText } from "./Components";
 import { Byline } from "./Profile";
 import type { AdminRole, AdminPerson as Person, AdminMutation as Change, Verification } from "../../lib/auth/admin";
-import { AccountModeration, AdminCommentsQueue, AdminContent, AdminOverview, AdminReports, type ModerationAccount } from "./AdminModeration";
+import { AccountModeration, AdminContent, AdminOverview, AdminReports, type ModerationAccount } from "./AdminModeration";
 import AdminDeleteAccount from "./AdminDeleteAccount";
 import { AdminMail } from "./AdminMail";
 import { AdminSupport } from "./AdminSupport";
@@ -241,7 +241,7 @@ export function AdminPanel({ role }: { role: AdminRole }) {
   const [tab, select] = useState<AdminTab>("overview");
   const [accountsOpened, setAccountsOpened] = useState(false);
   const [accountSection, setAccountSection] = useState<"search"|"appeals">("search");
-  const [contentSection, setContentSection] = useState<"review"|"reports"|"comments"|"featured"|"appeals">("review");
+  const [contentSection, setContentSection] = useState<"review"|"reports"|"featured"|"appeals">("review");
   const [toolsSection, setToolsSection] = useState<"audit"|"health">("audit");
   const buttons = useRef<Partial<Record<AdminTab, HTMLButtonElement | null>>>({});
   const options = [
@@ -312,12 +312,11 @@ export function AdminPanel({ role }: { role: AdminRole }) {
         {key === "support" && <AdminSupport />}
         {key === "content" && <>
           <SectionButtons value={contentSection} choose={setContentSection} options={[
-            ["review",t("المراجعة","Review")],["reports",t("البلاغات","Reports")],["comments",t("التعليقات","Comments")],
+            ["review",t("المراجعة","Review")],["reports",t("البلاغات","Reports")],
             ["featured",t("الأعمال المميّزة","Featured works")],["appeals",t("استئنافات المحتوى","Content appeals")],
           ]} />
           {contentSection==="review" && <AdminContent />}
           {contentSection==="reports" && <AdminReports />}
-          {contentSection==="comments" && <AdminCommentsQueue live />}
           {contentSection==="featured" && <FeaturedWorksAdmin />}
           {contentSection==="appeals" && <AdminAppeals scope="work" />}
         </>}

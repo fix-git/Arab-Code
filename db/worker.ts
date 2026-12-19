@@ -810,15 +810,9 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
             FROM merged WHERE EXISTS(SELECT 1 FROM actor)
             AND (?='' OR instr(lower(reason),?) OR instr(item||' '||handle,?))
             ORDER BY (state='open') DESC,created DESC LIMIT 60`,
-          comments:`SELECT p.id,p.item,c.handle,p.message,p.created,
-              CASE WHEN u.id<>actor.id AND NOT ${ownerSql("u")} THEN 1 ELSE 0 END canWarn
-            FROM actor CROSS JOIN comment_reviews p JOIN creators c ON c.uid=p.uid JOIN users u ON u.id=p.uid WHERE p.state='pending'
+          comments:`SELECT p.id,p.item,c.handle,p.message,p.created
+            FROM actor CROSS JOIN comment_reviews p JOIN creators c ON c.uid=p.uid WHERE p.state='pending'
             AND (?='' OR instr(lower(p.message),?) OR instr(c.handle,?)) ORDER BY p.created DESC LIMIT 60`,
-          "live-comments":`SELECT i.id,i.target item,c.handle,substr(i.message,1,800) message,i.stamp created,
-              CASE WHEN u.id<>actor.id AND NOT ${ownerSql("u")} THEN 1 ELSE 0 END canWarn
-            FROM actor CROSS JOIN interactions i JOIN works w ON w.id=i.target JOIN creators c ON c.uid=i.uid JOIN users u ON u.id=i.uid
-            WHERE i.kind='comment' AND w.live=1
-              AND (?='' OR instr(lower(i.message),?) OR instr(c.handle,?)) ORDER BY i.stamp DESC LIMIT 60`,
         };
         const {results}=await sql(`${cte}${cmd.view==="reports"?"":" "}${projections[cmd.view]}`,...context,cmd.term,cmd.term,cmd.term).run() as {results:unknown[]};
         return {role:viewer.role,[cmd.view]:results};
@@ -827,6 +821,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       const p=parseModeration(cmd.patch);
       if(!p) return null;
       const action=p.type==="ban" ? (p.until===null?"unban":"ban") :
+        p.type==="reported-comment" ? "comment:"+p.action :
         p.type==="work"||p.type==="comment"||p.type==="report" ? p.type+":"+p.action : p.type;
       const target="handle" in p ? p.handle : "id" in p ? p.id : "";
       const detail=p.type==="premoderation" ? (p.enabled?"on":"off") :
@@ -851,20 +846,35 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         return log(sql(`${cte} UPDATE OR IGNORE ${table} SET state=?
           WHERE id=? AND EXISTS(SELECT 1 FROM actor) RETURNING 1 ok`,...context,state,p.id));
       }
-      if(p.type==="comment") {
-        if(p.action==="delete-live") return log(sql(`${cte} DELETE FROM interactions
-          WHERE id=? AND target=? AND kind='comment' AND EXISTS(SELECT 1 FROM actor)
-          AND EXISTS(SELECT 1 FROM works w WHERE w.id=interactions.target AND w.live=1)
-          RETURNING 1 ok`,...context,p.id,p.item));
-        if(p.action==="warn") return log(sql(`${cte} INSERT INTO private_warnings(uid,message,created)
+      if(p.type==="reported-comment") {
+        const guardian=guardianId.test(p.id);
+        const table=guardian?"guardian_reports":"safety_reports";
+        // Resolve target and author from the existing report inside the write.
+        // A raw comment ID, unrelated work/chat report, or stale target cannot authorize an action.
+        const scope=`${cte}, reported AS (SELECT item,comment,${guardian?"uid":"NULL"} author
+          FROM ${table} WHERE id=? AND comment<>''${guardian?" AND kind='comment'":""})`;
+        const match=(row:string,item:string)=>`EXISTS(SELECT 1 FROM reported r
+          WHERE r.comment=${row}.id AND r.item=${row}.${item} AND (r.author IS NULL OR r.author=${row}.uid))`;
+        const visible="EXISTS(SELECT 1 FROM works w WHERE w.id=interactions.target AND w.live=1)";
+        const queued=`EXISTS(SELECT 1 FROM works w WHERE w.id=comment_reviews.item AND (w.live=1 OR
+          EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=w.id AND r.state='pending')))`;
+        if(p.action==="delete-live") return log(sql(`${scope} DELETE FROM interactions WHERE id=(SELECT comment FROM reported) AND kind='comment'
+          AND ${match("interactions","target")} AND ${visible} AND EXISTS(SELECT 1 FROM actor)
+          RETURNING 1 ok`,...context,p.id));
+        if(p.action==="delete-pending") return log(sql(`${scope} DELETE FROM comment_reviews WHERE id=(SELECT comment FROM reported) AND state='pending'
+          AND ${match("comment_reviews","item")} AND ${queued} AND EXISTS(SELECT 1 FROM actor)
+          RETURNING 1 ok`,...context,p.id));
+        if(p.action==="warn") return log(sql(`${scope} INSERT INTO private_warnings(uid,message,created)
           SELECT u.id,?,? FROM actor CROSS JOIN users u
           WHERE u.id=COALESCE(
-            (SELECT i.uid FROM interactions i JOIN works w ON w.id=i.target AND w.live=1
-              WHERE i.id=? AND i.target=? AND i.kind='comment'),
-            (SELECT p.uid FROM comment_reviews p JOIN works w ON w.id=p.item
-              WHERE p.id=? AND p.item=? AND p.state='pending' AND
-                (w.live=1 OR EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=w.id AND r.state='pending'))))
-          AND u.id<>actor.id AND ${protectedTarget} RETURNING 1 ok`,...context,p.message,Date.now(),p.id,p.item,p.id,p.item));
+            (SELECT uid FROM interactions WHERE id=(SELECT comment FROM reported) AND kind='comment'
+              AND ${match("interactions","target")} AND ${visible}),
+            (SELECT uid FROM comment_reviews WHERE id=(SELECT comment FROM reported) AND state='pending'
+              AND ${match("comment_reviews","item")} AND ${queued}))
+          AND u.id<>actor.id AND ${protectedTarget} RETURNING 1 ok`,...context,p.id,p.message,Date.now()));
+        return null;
+      }
+      if(p.type==="comment") {
         if(p.action==="delete") return log(sql(`${cte} DELETE FROM comment_reviews WHERE id=? AND EXISTS(SELECT 1 FROM actor)
           RETURNING 1 ok`,...context,p.id));
         return log(sql(`${cte} UPDATE comment_reviews SET state='approved',parent=CASE WHEN EXISTS(

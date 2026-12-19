@@ -18,6 +18,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH","/tmp/chromium"),args=["--no-sandbox","--disable-dev-shm-usage"])
     owner=browser.new_context()
     oauth(owner,"google")
+    assert owner.request.patch(base+"/api/admin/moderation",headers=headers,data={"type":"premoderation","enabled":False}).ok
     moderator=browser.new_context(viewport={"width":320,"height":750},is_mobile=True,has_touch=True)
     oauth(moderator,"github")
     assert moderator.request.post(base+"/api/hub",headers=headers,data={
@@ -54,9 +55,7 @@ with sync_playwright() as p:
     assert member.request.get(focus).ok
     assert any(n["message"]==warning for n in member.request.get(base+"/api/moderation/notices").json()["notices"])
     assert moderator.request.get(base+"/api/moderation/notices").json()["notices"]==[]
-    page.get_by_role("button",name="التعليقات",exact=True).click()
-    page.get_by_role("searchbox").fill("mobilecommenter")
-    page.get_by_role("search").get_by_role("button",name="بحث",exact=True).click()
+    expect(page.get_by_role("button",name="التعليقات",exact=True)).to_have_count(0)
     card=page.get_by_role("listitem").filter(has_text=comment)
     card.get_by_role("button",name="حذف التعليق",exact=True).click()
     dialog.get_by_role("button",name="احذف التعليق",exact=True).click()
@@ -65,4 +64,4 @@ with sync_playwright() as p:
     assert page.locator("html").evaluate("el=>el.scrollWidth===el.clientWidth")
     assert not errors, errors
     browser.close()
-print("PASS Arabic mobile staff report warning and published-comment removal")
+print("PASS Arabic mobile staff report warning and reported-comment removal")

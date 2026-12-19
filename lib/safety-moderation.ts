@@ -1,12 +1,12 @@
-export const views = ["overview","analytics","accounts","works","reports","comments","live-comments","account","audit"] as const;
+export const views = ["overview","analytics","accounts","works","reports","comments","account","audit"] as const;
 export type ModerationView = typeof views[number];
 export type ModerationPatch =
  | {type:"ban"; handle:string; until:number|null}
  | {type:"warn"; handle:string; message:string}
  | {type:"work"; id:string; action:"hide"|"restore"|"delete"|"approve";message?:string}
  | {type:"comment"; id:string; action:"approve"|"delete"}
- | {type:"comment"; id:string; item:string; action:"delete-live"}
- | {type:"comment"; id:string; item:string; action:"warn"; message:string}
+ | {type:"reported-comment"; id:string; action:"delete-live"|"delete-pending"}
+ | {type:"reported-comment"; id:string; action:"warn"; message:string}
  | {type:"premoderation"; enabled:boolean}
  | {type:"report"; id:string; action:"close"|"reopen"};
 export const moderationId = /^[a-zA-Z0-9_-]{1,76}$/;
@@ -25,14 +25,12 @@ export function parseModeration(v: unknown): ModerationPatch|null {
        typeof x.message!=="string" || !x.message.trim() || x.message.length>720 || x.message.includes("\0"))) return null;
    return {type:x.type,id,action:x.action,...(typeof x.message==="string"?{message:x.message.trim()}:{})};
   }
-  case "comment": {
-   if (!id) return null;
-   if (x.action==="approve"||x.action==="delete") return {type:x.type,id,action:x.action};
-   const item=typeof x.item==="string"&&moderationId.test(x.item)?x.item:"";
-   if(!item) return null;
-   if(x.action==="delete-live") return {type:x.type,id,item,action:x.action};
+  case "comment": return id && (x.action==="approve"||x.action==="delete") ? {type:x.type,id,action:x.action} : null;
+  case "reported-comment": {
+   if(!id) return null;
+   if(x.action==="delete-live"||x.action==="delete-pending") return {type:x.type,id,action:x.action};
    if(x.action==="warn"&&typeof x.message==="string"&&x.message.trim()&&x.message.length<=720&&!x.message.includes("\0"))
-     return {type:x.type,id,item,action:x.action,message:x.message.trim()};
+     return {type:x.type,id,action:x.action,message:x.message.trim()};
    return null;
   }
   case "report": return id && (x.action==="close"||x.action==="reopen") ? {type:x.type,id,action:x.action} : null;
