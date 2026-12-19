@@ -151,7 +151,9 @@
 .hc-share-pop small:not(:first-child) {border-block-start:1px solid var(--border);margin-top:5px}
 .hc .hc-share-pop :is(a,button) {width:100%;padding:6px 8px;min-height:37px;border-radius:8px;font-size:13px;text-align:start}
 .hc .hc-share-pop :is(a,button):hover {background:var(--tint)}
-.hc .hc-share-pop img {object-fit:contain;flex-shrink:0}
+.hc .hc-share-pop .hc-model-icon {width:16px;height:16px;flex:none}
+.hc-model-icon-claude {color:#ac4930}
+.dark .hc-model-icon-claude {color:#f2997e}
 .hc .hc-copy-status {display:block;font-size:12px;color:var(--rust);margin-top:4px}
 .hc .hc-share textarea {max-width:100%;margin-top:5px}
 @media(max-width:540px) {

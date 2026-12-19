@@ -16,14 +16,12 @@ export function articleShare(lang:HelpLang, slug:unknown) {
     }),
     (lang==="en"?"Source: ":"المصدر: ")+url].join("\n\n");
   const prompt=lang==="en"
-    ? `Explain the Arab Code article “${title}” in simple terms and summarize the key steps. If you can’t open the link, ask me for the article text.\n\n${url}`
-    : `اشرح لي مقال عرب كود «${title}» بطريقة بسيطة، ولخّص أهم الخطوات. لو ماقدرتش تفتح الرابط اطلب مني نص المقال.\n\n${url}`;
-  const agentDraft=lang==="en"
-    ? "Explain this Arab Code article in simple terms and summarize the key steps. Use the article text below.\n\n"+markdown
-    : "اشرح لي مقال عرب كود ده بطريقة بسيطة، ولخّص أهم الخطوات اعتمادًا على النص المرفق.\n\n"+markdown;
+    ? `Explain this Arab Code article briefly. If the link won't open, ask me for the text.\n\n${url}`
+    : `اشرح لي مقال عرب كود ده باختصار. لو الرابط ما فتحش، اطلب مني النص.\n\n${url}`;
   const chatGPT=new URL("https://chatgpt.com/");
-  chatGPT.searchParams.set("q",prompt);
-  return {slug:guide.slug,title,url,markdown,prompt,agentDraft,chatGPT:chatGPT.toString()};
+  const claude=new URL("https://claude.ai/new");
+  for (const chat of [chatGPT,claude]) chat.searchParams.set("q",prompt);
+  return {slug:guide.slug,title,url,markdown,prompt,chatGPT:chatGPT.toString(),claude:claude.toString()};
 }
 
 export function helpAgentPath(lang:HelpLang,slug:string,agent:string) {

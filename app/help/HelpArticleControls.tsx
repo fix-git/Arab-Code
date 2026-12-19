@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Check, ChevronDown, Copy, FileText, Link2, Menu, X } from "lucide-react";
+import { Check, ChevronDown, Copy, FileText, Link2, Menu, X } from "lucide-react";
 import type { HelpLang } from "../../lib/help-content";
 import { helpAgentPath, type articleShare } from "../../lib/help-sharing";
 import { models } from "../../lib/models";
+import { ShareModelIcon } from "./ShareModelIcon";
 
 export function ArticleMenu({lang,children}: {lang:HelpLang;children:ReactNode}) {
   const en=lang==="en", drawer=useRef<HTMLDialogElement>(null);
@@ -54,9 +55,13 @@ export function ArticleShare({lang,article}: {lang:HelpLang;article:NonNullable<
           <button type="button" onClick={()=>void copy(article.url,t("اتنسخ رابط المقال","Article link copied"))}><Link2 aria-hidden/>{t("نسخ الرابط","Copy link")}</button>
           <button type="button" onClick={()=>void copy(article.prompt,t("اتنسخ طلب الشرح","Explanation prompt copied"))}><Copy aria-hidden/>{t("نسخ طلب الشرح","Copy explanation prompt")}</button>
           <small>{t("اشرح المقال باستخدام","Explain with")}</small>
-          <a href={article.chatGPT} target="_blank" rel="noopener noreferrer"><ArrowUpRight aria-hidden/><span dir="ltr">ChatGPT</span></a>
+          {([{id:"chatgpt",name:"ChatGPT",href:article.chatGPT},{id:"claude",name:"Claude",href:article.claude}] as const).map(({id,name,href})=>
+            <a key={id} href={href} target="_blank" rel="noopener noreferrer" onClick={()=>{if(menu.current)menu.current.open=false;}}>
+              <ShareModelIcon id={id}/><bdi dir="ltr">{name}</bdi>
+            </a>
+          )}
           {models.map(m=><Link key={m.id} prefetch={false} href={helpAgentPath(lang,article.slug,m.id)} onClick={()=>{if(menu.current)menu.current.open=false;}}>
-            <img src={m.logo} alt="" width="17" height="17"/><span dir="ltr">{m.name}</span>
+            <ShareModelIcon id={m.id}/><bdi dir="ltr">{m.name}</bdi>
           </Link>)}
         </div>
       </details>

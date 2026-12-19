@@ -19,7 +19,11 @@ with sync_playwright() as p:
         args=["--no-sandbox"],
     )
     for lang in ("ar", "en"):
-        context = browser.new_context(viewport={"width": 390, "height": 780}, is_mobile=True, has_touch=True)
+        context = browser.new_context(
+            viewport={"width": 320 if lang=="ar" else 1180, "height": 780},
+            is_mobile=lang=="ar", has_touch=lang=="ar",
+            color_scheme="dark" if lang=="ar" else "light",
+        )
         login = context.request.post(base + "/api/auth/start/github", headers=headers, data={"lang": lang})
         assert login.ok, login.text()
         q = parse_qs(urlparse(login.json()["url"]).query)
@@ -48,9 +52,28 @@ with sync_playwright() as p:
         assert len(sent) == 1
         normal_model = sent[0]["model"]
         assert normal_model != "minimax"
-        page.goto(article)
+        guide = base + "/" + lang + "/help/articles/activate-account"
+        assert page.goto(guide).ok
+        page.locator(".hc-share-menu summary").click()
+        menu = page.locator(".hc-share-pop")
+        expect(menu.locator(".hc-model-icon")).to_have_count(6)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        article_url = "https://arabcode.bmg-inc.web.id/" + lang + "/help/articles/activate-account"
+        prompts = []
+        for name, host, path in [("ChatGPT","chatgpt.com","/"),("Claude","claude.ai","/new")]:
+            link = menu.get_by_role("link", name=name, exact=True)
+            expect(link.locator("svg")).to_be_visible()
+            href = urlparse(link.get_attribute("href"))
+            assert (href.scheme, href.netloc, href.path) == ("https", host, path)
+            prompts.append(parse_qs(href.query)["q"][0])
+        assert prompts[0] == prompts[1] and prompts[0].endswith(article_url)
+        assert len(prompts[0]) < 250 and "##" not in prompts[0]
+        full = context.request.get(guide.replace("/articles/", "/markdown/")).text()
+        assert full.startswith("# ") and "\n\n## " in full and len(full) > len(prompts[0])
+        expect(menu.get_by_role("button", name="Copy link" if lang=="en" else "نسخ الرابط")).to_be_visible()
+        menu.get_by_role("link", name="MiniMax M3.1 Flash").click()
         expect(field).to_have_value(re.compile(r"activate-account"))
-        assert field.input_value().count("/help/articles/activate-account") == 1
+        assert field.input_value() == prompts[0]
         expect(page.locator(".talk-picker").filter(has_text="MiniMax M3.1 Flash").first).to_be_visible()
         assert len(sent) == 1
         page.goto(ordinary)
@@ -76,4 +99,4 @@ with sync_playwright() as p:
         assert "Explicit test question " + lang in page.locator("article").inner_text()
         assert len(sent) == 2
         context.close()
-    print("PASS Arabic and English: abandoned draft preserves the previous chat/model, explicit Send isolates the source, and refresh reopens the new conversation.")
+    print("PASS Arabic and English: model icons, short external and internal drafts, full Markdown, no auto-send, previous chat preserved, and explicit Send persisted.")
