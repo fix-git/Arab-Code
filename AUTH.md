@@ -72,3 +72,10 @@ actions without reversing them.
   are enforced by the Worker. Expired entries do not reserve a rank.
 - Platform health is owner-only and reports recent aggregate observations,
   not synthetic checks, inbox delivery, or a guarantee of uptime.
+
+The owner-only Database tab exposes a read-only D1 connection and schema
+presence check. It does not expose member records, schema SQL, credentials,
+arbitrary queries or mutation tools; it does not validate backups or row
+integrity. Staff overview analytics expose aggregate counts only. Its history
+uses seven UTC calendar dates and counts only the latest update of each work
+that is currently public, not a publication-event log.

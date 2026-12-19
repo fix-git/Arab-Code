@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, History, Search } from "lucide-react";
 import { useText } from "./Components";
+import { AdminBlockTitle, AdminEmpty } from "./AdminSurface";
 import { AdminLoading, type AdminLoadingVariant } from "./AdminLoading";
 import { adminError } from "./AdminModeration";
 import type { AdminPerson } from "../../lib/auth/admin";
@@ -53,7 +54,7 @@ const labels: Record<string,[string,string]> = {
 };
 function Actions({rows}:{rows:AuditRow[]}) {
   const {t}=useText();
-  if(!rows.length) return <p>{t("مفيش قرارات مسجلة في العرض ده.","No recorded decisions in this view.")}</p>;
+  if(!rows.length) return <AdminEmpty icon={History} title={t("مفيش قرارات مسجلة في العرض ده.","No recorded decisions in this view.")}/>;
   return <ol className="ac-admin-list ac-admin-history">{rows.map(row=>{
     const message=labels[row.action];
     const detail=row.action==="ban"?(row.detail==="0"?t("دائم","Permanent"):null):
@@ -75,14 +76,14 @@ export function AdminAudit() {
   const {t}=useText();
   const [draft,setDraft]=useState(""),[query,setQuery]=useState("");
   const {data,error,retry}=useRead<{audit:AuditRow[]}>("audit",query);
-  return <section className="ac-box ac-admin-results">
-    <h2>{t("سجل قرارات الإدارة","Staff decision log")}</h2>
-    <p>{t("آخر ١٠٠ قرار مطابق للبحث، من وقت تفعيل السجل. محتوى الرسائل الخاصة مش بيتسجّل هنا.","Up to 100 matching decisions recorded since this log was enabled. Private message text is not logged here.")}</p>
+  return <section className="ac-box ac-admin-results ac-admin-pane ac-admin-audit">
+    <AdminBlockTitle icon={History} title={t("سجل قرارات الإدارة","Staff decision log")}
+      note={t("آخر ١٠٠ قرار مطابق للبحث من وقت تفعيل السجل. نصوص الرسائل الخاصة مش موجودة هنا.","Up to 100 matching decisions since this log was enabled. Private message text is not included.")}/>
     <form className="ac-admin-search-controls" role="search" onSubmit={e=>{e.preventDefault();const q=draft.trim().replace(/^@/,"");if(q===query) retry();else setQuery(q);}}>
       <input type="search" aria-label={t("ابحث في سجل القرارات","Search decision log")} placeholder={t("اسم المستخدم أو معرّف العنصر","Handle or item ID")} maxLength={80} value={draft} onChange={e=>setDraft(e.target.value)} dir="auto" />
       <button className="ac-soft" type="submit"><Search aria-hidden /> {t("بحث","Search")}</button>
     </form>
-    {data&&!error?<Actions rows={data.audit}/>:<ReadState {...{error,retry}}/>}
+    {data&&!error?<Actions rows={data.audit}/>:<ReadState {...{error,retry}} variant="audit"/>}
   </section>;
 }
 

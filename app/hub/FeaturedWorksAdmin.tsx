@@ -4,6 +4,7 @@ import {Search,Star} from "lucide-react";
 import {useText} from "./Components";
 import {maxFeaturedRank,type FeaturedEntry,type FeaturedPatch} from "../../lib/featured-works";
 import "./featured-works.css";
+import { AdminBlockTitle, AdminEmpty } from "./AdminSurface";
 import { AdminLoading } from "./AdminLoading";
 
 export default function FeaturedWorksAdmin(){
@@ -43,14 +44,14 @@ export default function FeaturedWorksAdmin(){
   }
   function schedule(e:FormEvent){e.preventDefault();if(selected)void change({id:selected,rank:Number(rank),expiresAt:Date.now()+Number(days)*86400000});}
   const active=rows.filter(r=>r.expiresAt!==null);
-  return <section className="ac-box ac-featured-admin" aria-busy={loading}>
-    <h2><Star size={16} aria-hidden/> {t("الأعمال المميّزة","Featured works")}</h2>
-    <p>{t("اختار عمل منشور وحدّد ترتيبه ومدة ظهوره في صفحة الاستكشاف.","Choose a published work, its rank, and how long it appears in Explore.")}</p>
+  return <section className="ac-box ac-featured-admin ac-admin-pane" aria-busy={loading}>
+    <AdminBlockTitle icon={Star} title={t("الأعمال المميّزة","Featured works")}
+      note={t("اختار عمل منشور وحدّد ترتيبه ومدة ظهوره في «استكشف».","Choose a published work, its rank, and how long it appears in Explore.")}/>
     <form onSubmit={(e)=>{e.preventDefault();void load(query);}} className="ac-featured-form">
       <input type="search" aria-label={t("ابحث عن عمل","Find a work")} value={query} maxLength={80} onChange={e=>setQuery(e.target.value)} />
       <button type="submit" className="ac-soft"><Search size={15} aria-hidden/> {t("ابحث","Search")}</button>
     </form>
-    {loading ? <AdminLoading en={en} /> : loadError ? <p role="alert">{loadError}</p> : <>
+    {loading ? <AdminLoading en={en} variant="featured" /> : loadError ? <p role="alert">{loadError}</p> : <>
     <form onSubmit={schedule} className="ac-featured-form">
       <label>{t("العمل","Work")}<select value={selected} onChange={e=>setSelected(e.target.value)} required>
         <option value="">{t("اختار عمل","Select a work")}</option>
@@ -64,7 +65,7 @@ export default function FeaturedWorksAdmin(){
       <span><strong dir="auto">{r.rank}. {r.eligible?r.title:t("عمل غير متاح للعامة","Work not publicly available")}</strong>
         <small>{t("ينتهي","Ends")} {new Date(r.expiresAt!).toLocaleString(en?"en":"ar-EG")}</small></span>
       <button className="ac-soft" type="button" disabled={busy} onClick={()=>void change({id:r.id,remove:true})}>{t("إلغاء التمييز","Remove feature")}</button>
-    </li>)}</ul>:<p>{t("مفيش أعمال مميّزة حاليًا.","No featured works right now.")}</p>}
+    </li>)}</ul>:<AdminEmpty icon={Star} title={t("مفيش أعمال مميّزة حاليًا.","No featured works right now.")}/>}
     </>}
     {feedback&&<p role="status">{feedback}</p>}
   </section>;

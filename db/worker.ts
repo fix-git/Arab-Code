@@ -1,3 +1,6 @@
+import { analyticsDays, secondsPerDay, type PlatformAnalytics } from "../lib/platform-analytics.ts";
+import { databaseHealth } from "./database-health.ts";
+import type { DatabaseHealthCommand } from "../lib/database-health.ts";
 import {runAppeals,type AppealCommand,type AppealStatement} from "./appeals.ts";
 import {featured, type FeaturedStatement} from "./featured.ts";
 import type {FeaturedCommand} from "../lib/featured-works.ts";
@@ -401,6 +404,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | DatabaseHealthCommand
   | AppealCommand
   | FeaturedCommand
   | { op: "platformHealthRead"; hash: string; ownerKey: string }
@@ -472,6 +476,8 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "databaseHealth":
+      return databaseHealth(sql,cmd,actorSql);
     case "appealIssue":
     case "appealRevoke":
     case "appealMine":
@@ -651,6 +657,50 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
             (SELECT COUNT(*) FROM account_bans WHERE until_ms=0 OR until_ms>unixepoch()*1000) banned,
             COALESCE((SELECT premoderation FROM safety_config WHERE singleton=1),0) premoderation FROM actor`,...context).first();
           return row ? {role:viewer.role,overview:{...row,premoderation:!!row.premoderation}} : null;
+        }
+        if (cmd.view === "analytics") {
+          // Staff only, aggregate counts only, and exactly seven UTC buckets.
+          const now = Math.floor(Date.now() / 1000);
+          const today = Math.floor(now / secondsPerDay);
+          const earliest = today - analyticsDays + 1;
+          const [membership, queues, updates] = await db.batch([
+            sql(`${cte} SELECT
+              CASE WHEN u.created_at BETWEEN ? AND ? THEN CAST(u.created_at / 86400 AS INTEGER) ELSE -1 END day,
+              SUM(u.id NOT LIKE 'agent:%' AND u.email_verified=1) verified,
+              SUM(u.id NOT LIKE 'agent:%' AND u.email_verified=0) unverified,
+              SUM(u.id LIKE 'agent:%') agents
+              FROM actor CROSS JOIN users u GROUP BY day`,
+              ...context, earliest * secondsPerDay, now),
+            sql(`${cte} SELECT
+              (SELECT COUNT(*) FROM work_reviews WHERE state='hidden') hidden,
+              (SELECT COUNT(*) FROM work_reviews WHERE state='pending') pendingWorks,
+              (SELECT COUNT(*) FROM comment_reviews WHERE state='pending') pendingComments
+              FROM actor`, ...context),
+            sql(`${cte} SELECT CAST(w.updated / 86400000 AS INTEGER) day, COUNT(*) total
+              FROM actor CROSS JOIN works w
+              WHERE w.live=1 AND w.updated BETWEEN ? AND ?
+              GROUP BY day`, ...context, earliest * secondsPerDay * 1000, now * 1000 + 999),
+          ]) as [
+            { results: { day: number; verified: number; unverified: number; agents: number }[] },
+            { results: PlatformAnalytics["queue"][] },
+            { results: { day: number; total: number }[] },
+          ];
+          // If authorization changed after the initial role lookup, fail closed.
+          if (!queues.results[0]) return null;
+          const members = { verified: 0, unverified: 0, agents: 0 };
+          const registration = new Map<number, number>();
+          for (const row of membership.results) {
+            members.verified += row.verified;
+            members.unverified += row.unverified;
+            members.agents += row.agents;
+            registration.set(row.day, row.verified + row.unverified);
+          }
+          const publicUpdates = new Map(updates.results.map(row => [row.day, row.total]));
+          const days = Array.from({ length: analyticsDays }, (_, index) => {
+            const day = earliest + index;
+            return { day: day * secondsPerDay * 1000, registrations: registration.get(day) ?? 0, publicUpdates: publicUpdates.get(day) ?? 0 };
+          });
+          return { role: viewer.role, analytics: { members, queue: queues.results[0], days } satisfies PlatformAnalytics };
         }
         if(cmd.view==="audit") {
           const {results}=await sql(`${cte} SELECT a.id,a.actor_handle actor,a.actor_role actorRole,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Layers3, UserRound, type LucideIcon } from "lucide-react";
 import { useText } from "./Components";
 
@@ -72,16 +73,30 @@ export function AdminCharts({values,open}:{values:Data;open:(target:"accounts"|"
   </div>;
 }
 
-export function AdminGeometry() {
+export function AdminGeometry({variant="overview"}:{variant?:string}) {
+  const dots="staff-dots-"+useId().replace(/[^a-zA-Z0-9_-]/g,"");
+  const motifs:Record<string,string>={
+    accounts:"M65 110V57l35-20 35 20v53l-35 20-35-20Zm68 0V57l35-20 35 20v53l-35 20-35-20Z",
+    mail:"m65 60 70-24 70 24v53l-70 25-70-25V60Zm0 0 70 40 70-40",
+    content:"m56 72 77-44 77 44-77 45-77-45Zm0 25 77 45 77-45m-154-7 77 44 77-44",
+    tools:"m60 84 37-37 37 37-37 37-37-37Zm75 0 37-37 37 37-37 37-37-37ZM97 84h75",
+    database:"m77 51 56-24 56 24-56 23-56-23Zm0 0v58l56 24 56-24V51m-112 20 56 24 56-24m-112 19 56 24 56-24",
+  };
+  const motif=motifs[variant];
   return <svg className="ac-admin-geometry" aria-hidden="true" viewBox="0 0 270 166" fill="none">
-    <defs><pattern id="ac-staff-dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="currentColor" opacity=".42"/></pattern></defs>
-    <path d="M16 8h246v154H16z" fill="url(#ac-staff-dots)" opacity=".65"/>
+    <defs><pattern id={dots} width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="currentColor" opacity=".42"/></pattern></defs>
+    <path d="M16 8h246v154H16z" fill={`url(#${dots})`} opacity=".65"/>
+    {motif ? <>
+      <path d={motif} fill="currentColor" fillOpacity=".10" stroke="currentColor"/>
+      <circle cx="52" cy="84" r="2.5" fill="currentColor"/><circle cx="216" cy="84" r="2.5" fill="currentColor"/>
+    </> : <>
     <path d="m56 86 77-46 77 46-77 45-77-45Z" stroke="currentColor" opacity=".34"/>
     <path d="m74 86 59-34 59 34-59 35-59-35Z" fill="currentColor" fillOpacity=".08" stroke="currentColor" opacity=".6"/>
     <path d="m91 81 42-25 42 25-42 24-42-24Z" fill="currentColor" fillOpacity=".13" stroke="currentColor"/>
     <path d="M91 81v22l42 25 42-25V81m-42 24v23m0-72V34m0 94v23m-64-31h32m64-66h31" stroke="currentColor" opacity=".7"/>
     <circle cx="133" cy="33" r="3" fill="currentColor"/><circle cx="133" cy="151" r="3" fill="currentColor"/>
     <circle cx="196" cy="54" r="2.5" fill="currentColor"/><circle cx="69" cy="120" r="2.5" fill="currentColor"/>
+    </>}
     <path d="M42 55v12m-6-6h12m171 35v12m-6-6h12M224 34v10m-5-5h10" stroke="currentColor" opacity=".56"/>
   </svg>;
 }

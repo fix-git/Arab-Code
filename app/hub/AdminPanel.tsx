@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { ChartNoAxesColumn, Layers3, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChartNoAxesColumn, Database, Layers3, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useText } from "./Components";
 import { Byline } from "./Profile";
 import type { AdminRole, AdminPerson as Person, AdminMutation as Change, Verification } from "../../lib/auth/admin";
@@ -12,9 +12,12 @@ import { AdminGeometry } from "./AdminCharts";
 import { AdminLoading } from "./AdminLoading";
 import { AdminAudit, AdminDossier } from "./AdminDirectory";
 import { AdminAppeals } from "./AdminAppeals";
+import { AdminBlockTitle, AdminEmpty } from "./AdminSurface";
+import DatabaseAdmin from "./DatabaseAdmin";
 import { AdminHealth } from "./AdminHealth";
 import FeaturedWorksAdmin from "./FeaturedWorksAdmin";
 import "./admin-panel.css";
+import "./admin-suite.css";
 
 function errorMessage(status: number, en: boolean) {
   const messages = en
@@ -153,7 +156,9 @@ function AdminAccounts() {
   };
   const searchForm=<>
 
-      <form onSubmit={find} role="search" className="ac-box ac-admin-search">
+      <form onSubmit={find} role="search" className="ac-box ac-admin-search ac-admin-pane ac-admin-account-search">
+        <AdminBlockTitle icon={UsersRound} title={t("دليل الحسابات","Account directory")}
+          note={t("اختار حساب عشان تراجع بياناته وإجراءاته من ملف واحد.","Open an account to review its details and moderation history.")}/>
         <label htmlFor="ac-admin-search">{t("ابحث عن حساب", "Find an account")}</label>
         <div className="ac-admin-search-controls">
           <input id="ac-admin-search" value={search} onChange={e => setSearch(e.target.value)}
@@ -173,7 +178,7 @@ function AdminAccounts() {
             </div>
             {result.people.length > 0 && <ul className="ac-admin-list">
               {result.people.map(person => (
-                <li key={person.handle} className="ac-box ac-admin-account-top">
+                <li key={person.handle} className="ac-box ac-admin-account-top ac-admin-account-result">
                   <Link href={path("u/"+person.handle)}><Byline person={person}/></Link>
                   <button type="button" className="ac-soft" onClick={()=>setSelected(person)}>{t("إدارة الحساب","Manage account")}</button>
                 </li>
@@ -181,11 +186,9 @@ function AdminAccounts() {
             </ul>}
           </>
         )}
-        {!pending && !error && !result && <div className="ac-admin-empty ac-admin-empty-search">
-          <span className="ac-admin-intro-icon"><UsersRound aria-hidden /></span>
-          <div><strong>{t("ابدأ بحساب معيّن", "Start with an account")}</strong>
-          <p>{t("ابحث بالاسم الظاهر أو اسم المستخدم. عناوين البريد مش ظاهرة هنا.", "Search by display name or handle. Email addresses are not displayed here.")}</p></div>
-        </div>}
+        {!pending && !error && !result && <AdminEmpty icon={Search}
+          title={t("ابدأ بحساب معيّن","Start with an account")}
+          note={t("ابحث بالاسم الظاهر أو اسم المستخدم. عناوين البريد مش ظاهرة هنا.","Search by display name or handle. Email addresses are not displayed here.")}/>}
       </div>
     </>;
   if(!selected||!result) return searchForm;
@@ -199,7 +202,7 @@ function AdminAccounts() {
        onModeration={refresh} onChange={change=>{changePerson(selected,change);refresh();}}/></ul>}/>;
 }
 
-type AdminTab = "overview" | "accounts" | "mail" | "content" | "tools";
+type AdminTab = "overview" | "accounts" | "mail" | "content" | "tools" | "database";
 
 function SectionButtons<T extends string>({value,choose,options}:{value:T;choose:(value:T)=>void;options: [T,string][]}) {
   const {t}=useText();
@@ -225,6 +228,8 @@ export function AdminPanel({ role }: { role: AdminRole }) {
     ...(role === "owner" ? [["mail", t("البريد", "Mail"), Mail, t("راجع المرسل والمستلمين ومحتوى الرسالة قبل ما تأكّد الإرسال.", "Review the sender, recipients and message before you confirm sending.")] as const] : []),
     ["content", t("المحتوى", "Content"), Layers3, t("راجع الأعمال والتعليقات اللي مستنية قرار الإدارة.", "Review work and comments awaiting a staff decision.")],
     ["tools", t("الأدوات", "Tools"), SlidersHorizontal, role==="owner"?t("تابع قرارات الإدارة وصحة المنصة.", "Track staff decisions and platform health."):t("تابع قرارات فريق الإدارة.","Track staff decisions.")],
+    ...(role==="owner" ? [["database",t("قاعدة البيانات","Database"),Database,
+      t("افحص الاتصال وجاهزية جداول المنصة من غير تعديل أي بيانات.","Check the connection and schema without changing any data.")] as const] : []),
   ] as const;
   const active = options.find(option => option[0] === tab) ?? options[0];
   function activate(next: AdminTab) {
@@ -253,18 +258,18 @@ export function AdminPanel({ role }: { role: AdminRole }) {
         <Icon aria-hidden /> <span>{label}</span>
       </button>)}
     </div>
-    {options.map(([key, label, Icon, description]) => <div key={key} className="ac-admin-body" role="tabpanel" aria-labelledby={id + "-" + key}
+    {options.map(([key, label, Icon, description]) => <div key={key} className="ac-admin-body" data-admin-section={key} role="tabpanel" aria-labelledby={id + "-" + key}
       id={id + "-panel-" + key} hidden={key !== active[0]} tabIndex={0}>
       {(key === active[0] || (key === "accounts" && accountsOpened)) && <>
         <header className="ac-box ac-admin-hero" data-overview={key==="overview"||undefined}>
           <div className="ac-admin-intro-icon"><Icon aria-hidden /></div>
           <div className="ac-admin-hero-copy">
-            {key==="overview"&&<small className="ac-admin-kicker">ARAB CODE<span aria-hidden="true"> / </span>{t("الإشراف","MODERATION")}</small>}
+            <small className="ac-admin-kicker">ARAB CODE<span aria-hidden="true"> / </span>{key==="overview"?t("الإدارة","ADMIN"):label}</small>
             <h2>{key==="overview"?(role==="owner"?t("مركز إدارة عرب كود","Arab Code administration"):t("مركز الإشراف","Moderation workspace")):label}</h2>
             <p>{key==="overview"&&role==="moderator"?t("راجع البلاغات والأعمال المعلّقة وادخل لحسابات الأعضاء من مكان واحد.","Review reports, pending work, and member accounts in one place."):description}</p>
           </div>
           <small className="ac-admin-scope"><ShieldCheck aria-hidden />{role === "owner" ? t("المالك", "Owner") : t("مشرف", "Moderator")}</small>
-          {key==="overview"&&<AdminGeometry />}
+          <AdminGeometry variant={key} />
         </header>
         {key === "overview" && <AdminOverview open={target => {
           const page=target==="reports"?"content":target;
@@ -279,6 +284,7 @@ export function AdminPanel({ role }: { role: AdminRole }) {
           {key===active[0] && accountSection==="appeals" && <AdminAppeals scope="account" /> }
         </>}
         {key === "mail" && role === "owner" && <AdminMail />}
+        {key === "database" && role === "owner" && <DatabaseAdmin />}
         {key === "content" && <>
           <SectionButtons value={contentSection} choose={setContentSection} options={[
             ["review",t("المراجعة","Review")],["reports",t("البلاغات","Reports")],

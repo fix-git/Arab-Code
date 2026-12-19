@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Search, X } from "lucide-react";
+import { ClipboardCheck, Mail, Search, UsersRound, X } from "lucide-react";
+import { AdminBlockTitle } from "./AdminSurface";
 import { AdminLoading } from "./AdminLoading";
 import { useText } from "./Components";
 import { adminError } from "./AdminModeration";
@@ -135,15 +136,24 @@ export function AdminMail() {
 
   const numbers = new Intl.NumberFormat(en ? "en" : "ar-EG");
   const canPreview = !!sender && !!subject.trim() && !!message.trim() && (scope === "all" || audience.length > 0);
+  const steps=[t("إعداد الرسالة","Compose"),t("مراجعة المعاينة","Review"),t("تأكيد الإرسال","Confirm")];
+  const stage=result ? 3 : preview ? (checked?2:1) : 0;
   return <>
+    <ol className="ac-admin-mail-steps" aria-label={t("خطوات الإرسال","Mail workflow")}>
+      {steps.map((step,i)=><li key={step} data-stage={i<stage?"done":i===stage?"active":"next"} aria-current={i===stage?"step":undefined}>
+        <span>{i<stage?<ClipboardCheck aria-hidden />:numbers.format(i+1)}</span><b>{step}</b>
+      </li>)}
+    </ol>
     {error && <div className="ac-box ac-admin-results"><p className="ac-admin-error" role="alert">{error}</p>
       {!senders && <button className="ac-soft" type="button" onClick={() => refresh(n => n + 1)}>{t("حاول تاني", "Try again")}</button>}
     </div>}
-    {!senders && !error && <AdminLoading en={en} />}
+    {!senders && !error && <AdminLoading en={en} variant="mail" />}
     {senders?.length === 0 && <p className="ac-box" role="status">{t("مفيش عناوين مُرسلة موثّقة متاحة.", "No verified senders are available.")}</p>}
     {!!senders?.length && (
       <>
-        <div className="ac-box ac-admin-results">
+        <div className="ac-box ac-admin-results ac-admin-pane">
+          <AdminBlockTitle icon={UsersRound} title={t("المرسل والجمهور","Sender and audience")}
+            note={t("اختار عنوانًا موثّقًا وحدّد مين هيستلم.","Choose a verified sender and select who should receive the message.")}/>
           <label className="ac-admin-field">{t("المرسل", "Sender")} <select value={sender} disabled={pending} onChange={e => { setSender(e.target.value); invalidate(); }}>
             {senders.map(option => <option key={option.id} value={option.id}>{option.label} · {option.from}</option>)}
           </select></label>
@@ -177,7 +187,9 @@ export function AdminMail() {
             </ul>}
           </>}
         </div>
-        <form onSubmit={makePreview} className="ac-box ac-admin-results">
+        <form onSubmit={makePreview} className="ac-box ac-admin-results ac-admin-pane">
+          <AdminBlockTitle icon={Mail} title={t("محتوى البريد","Message content")}
+            note={t("المعاينة مش بتبعت الرسالة.","Previewing does not send the message.")}/>
           <label className="ac-admin-field">{t("عنوان الرسالة", "Subject")} <input value={subject} onChange={e => { setSubject(e.target.value); invalidate(); }} disabled={pending} maxLength={120} dir="auto" required /></label>
           <label className="ac-admin-field">{t("نص الرسالة", "Message")} <textarea value={message} onChange={e => { setMessage(e.target.value); invalidate(); }} disabled={pending} maxLength={4000} rows={6} dir="auto" required /></label>
           <button className="ac-btn" type="submit" disabled={pending || !canPreview}>{t("معاينة قبل الإرسال", "Preview before sending")}</button>

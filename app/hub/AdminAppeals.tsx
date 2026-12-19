@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { Appeal, AppealDecision, AppealScope } from "../../lib/appeals";
+import { FileText } from "lucide-react";
+import { AdminBlockTitle, AdminEmpty } from "./AdminSurface";
 import { AdminLoading } from "./AdminLoading";
 import { useText } from "./Components";
 import "./appeals.css";
@@ -72,9 +74,9 @@ export function AdminAppeals({scope}: {scope:AppealScope}) {
   const shown=rows.filter(row=>tab==="open"?!row.decision:!!row.decision);
   function refresh() {setPending(true);setRevision(n=>n+1);}
   return <section className="ac-admin-results" aria-busy={pending}>
-    <div className="ac-box ac-admin-results">
-      <h2>{scope==="account" ? t("استئنافات الحسابات","Account appeals") : t("استئنافات المحتوى","Content appeals")}</h2>
-      <p>{t("الرد خاص. أي تعديل على الحظر أو ظهور العمل بيتعمل لوحده في أدوات الإشراف، مش بمجرد إرسال الرد.","Replies are private. Changing a ban or work visibility is a separate moderation action, not a side effect of replying.")}</p>
+    <div className="ac-box ac-admin-results ac-admin-pane">
+      <AdminBlockTitle icon={FileText} title={scope==="account"?t("استئنافات الحسابات","Account appeals"):t("استئنافات المحتوى","Content appeals")}
+        note={t("الرد خاص. تغيير الحظر أو ظهور العمل إجراء منفصل.","Replies are private. Changing a ban or work visibility is a separate action.")}/>
       <label className="ac-admin-field">{t("الاستئنافات","Appeals")}
         <select value={tab} onChange={e=>setTab(e.target.value as "open"|"resolved")}>
           <option value="open">{t("في الانتظار","Waiting")}</option>
@@ -85,8 +87,8 @@ export function AdminAppeals({scope}: {scope:AppealScope}) {
     </div>
     {feedback && <p role="status">{feedback}</p>}
     {failure ? <p role="alert">{t("تعذّر تحميل الاستئنافات.","Appeals could not be loaded.")}</p> :
-      pending ? <AdminLoading en={en}/> :
+      pending ? <AdminLoading en={en} variant="appeals"/> :
       shown.length ? <ul className="ac-appeal-list">{shown.map(row=><AdminAppealRow key={row.id} row={row} scope={scope} onResolve={()=>{setFeedback(t("تم حفظ الرد الخاص.","Private reply saved."));refresh();}} />)}</ul> :
-      <p>{t("مفيش استئنافات في القائمة دي.","There are no appeals in this list.")}</p>}
+      <AdminEmpty icon={FileText} title={t("مفيش استئنافات في القائمة دي.","There are no appeals in this list.")}/>}
   </section>;
 }

@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpLeft, ArrowUpRight, CircleAlert, Clock3, Flag, Search, ShieldCheck } from "lucide-react";
+import { ArrowUpLeft, ArrowUpRight, CircleAlert, Clock3, Flag, Layers3, MessageCircle, Search, ShieldCheck } from "lucide-react";
 import { useText } from "./Components";
 import { useDecision } from "../Decision";
-import { AdminLoading } from "./AdminLoading";
+import { AdminBlockTitle, AdminEmpty } from "./AdminSurface";
+import { AdminLoading, type AdminLoadingVariant } from "./AdminLoading";
 import { AdminCharts } from "./AdminCharts";
+import { AdminPlatformAnalytics, PlatformTotals } from "./AdminPlatformOverview";
+import type { PlatformAnalytics } from "../../lib/platform-analytics";
 import type { AdminRole } from "../../lib/auth/admin";
 
 const endpoint = "/api/admin/moderation";
@@ -22,8 +25,8 @@ type Action =
   | { type: "comment"; id: string; action: "approve" | "delete" }
   | { type: "report"; id: string; action: "close" | "reopen" }
   | { type: "premoderation"; enabled: boolean };
-type View = "overview" | "works" | "reports" | "accounts" | "comments";
-type Data = { role: AdminRole; overview?: Overview; works?: Work[]; reports?: Report[]; accounts?: ModerationAccount[]; comments?: PendingComment[] };
+type View = "overview" | "analytics" | "works" | "reports" | "accounts" | "comments";
+type Data = { role: AdminRole; overview?: Overview; analytics?: PlatformAnalytics; works?: Work[]; reports?: Report[]; accounts?: ModerationAccount[]; comments?: PendingComment[] };
 
 export async function readModeration(view: View, q = "", signal?: AbortSignal): Promise<Data> {
   const response = await fetch(endpoint + "?" + new URLSearchParams({ view, ...(q && { q }) }), { signal, cache: "no-store" });
@@ -98,35 +101,50 @@ function useView(view: Exclude<View, "accounts">, q = "") {
   return { data:value?.data, failure:value?.failure, refresh };
 }
 
-function ViewState({ failure, refresh }: { failure: unknown; refresh: () => void }) {
+function ViewState({ failure, refresh, variant }: { failure: unknown; refresh: () => void; variant?:AdminLoadingVariant }) {
   const { en, t } = useText();
   return failure ? <div className="ac-box ac-admin-results">
     <p className="ac-admin-error" role="alert">{adminError(failure, en)}</p>
     <button className="ac-soft" type="button" onClick={refresh}>{t("حاول تاني", "Try again")}</button>
-  </div> : <AdminLoading en={en} />;
+  </div> : <AdminLoading en={en} variant={variant} />;
 }
 
 export function AdminOverview({ open }: { open: (target: "accounts" | "content" | "reports") => void }) {
   const { data, failure, refresh } = useView("overview");
+  const analytics = useView("analytics");
   const { t, en } = useText();
   const overview = data?.overview;
   if (!overview || failure) return failure ? <ViewState {...{ failure, refresh }} /> : <AdminLoading en={en} variant="overview" />;
   const numbers = new Intl.NumberFormat(en ? "en" : "ar-EG");
   const Arrow = en ? ArrowUpRight : ArrowUpLeft;
+  const detail = analytics.data?.analytics;
+  const reviewSummary = detail
+    ? t(`أعمال: ${numbers.format(detail.queue.pendingWorks)} · تعليقات: ${numbers.format(detail.queue.pendingComments)}`,
+        `Work: ${numbers.format(detail.queue.pendingWorks)} · Comments: ${numbers.format(detail.queue.pendingComments)}`)
+    : t("أعمال وتعليقات محتاجة قرار", "Work and comments needing a decision");
   const tasks = [
-    [t("بانتظار المراجعة", "Awaiting review"), t("أعمال وتعليقات محتاجة قرار","Work and comments needing a decision"), overview.pending, Clock3, "content", "review"],
+    [t("بانتظار المراجعة", "Awaiting review"), reviewSummary, overview.pending, Clock3, "content", "review"],
     [t("بلاغات مفتوحة", "Open reports"), t("بلاغات مستنية متابعة","Reports needing follow-up"), overview.reports, Flag, "reports", "reports"],
     [t("حسابات موقوفة", "Suspended accounts"), t("إيقاف مؤقت أو دائم","Temporary or permanent"), overview.banned, CircleAlert, "accounts", "suspensions"],
   ] as const;
   return <>
+    <PlatformTotals values={overview} open={open} />
     <section aria-label={t("طابور الإشراف","Moderation queue")} className="ac-admin-queue">
       {tasks.map(([label, note, value, Icon, target, kind]) => <button type="button" className="ac-box ac-admin-metric" data-metric={kind} key={kind} onClick={() => open(target)}>
         <span className="ac-admin-metric-top"><Icon aria-hidden /><Arrow aria-hidden /></span>
         <strong>{Number.isFinite(value) ? numbers.format(value) : "—"}</strong>
-        <b>{label}</b><span className="ac-admin-metric-note">{note}</span>
+        <b>{label}</b><span className={"ac-admin-metric-note"+(kind==="review"&&detail?" ac-admin-review-counts":"")}>{note}</span>
       </button>)}
     </section>
-    <AdminCharts values={overview} open={open}/>
+    {detail ? <AdminPlatformAnalytics data={detail} live={overview.live} /> :
+      analytics.failure || analytics.data ? <>
+        <div className="ac-box ac-overview-fallback">
+          <p className="ac-overview-note" role="status">{t("الملخص ظاهر، لكن تفاصيل التوزيع والنشاط مش متاحة حاليًا.", "Totals are available, but the detailed breakdown and activity are currently unavailable.")}</p>
+          <button className="ac-soft" type="button" onClick={analytics.refresh}>{t("إعادة تحميل التفاصيل", "Reload details")}</button>
+        </div>
+        <AdminCharts values={overview} open={open} />
+      </> : <AdminLoading en={en} variant="analytics" />}
+
 
     <div className="ac-box ac-admin-review-summary">
       <ShieldCheck aria-hidden />
@@ -213,8 +231,8 @@ export function AdminContent() {
     });
   }
   return <>
-    <section className="ac-box ac-admin-results">
-      <h2>{t("المراجعة قبل النشر", "Review before publication")}</h2>
+    <section className="ac-box ac-admin-results ac-admin-pane">
+      <AdminBlockTitle icon={ShieldCheck} title={t("المراجعة قبل النشر", "Review before publication")}/>
       <p>{t("لما الإعداد ده يشتغل، الأعمال والتعليقات الجديدة تستنى موافقة الإدارة. لو صاحب عمل منشور حفظ تعديل للنشر، العمل يختفي لحد اعتماد التعديل.", "When on, new work and comments wait for approval. Editing a published work takes it offline until staff approve the edit.")}</p>
       {typeof global === "boolean" && !overview.failure && (overview.data?.role === "owner" ?
         <button type="button" className="ac-soft" disabled={actions.pending} onClick={() => void actions.apply({ type: "premoderation", enabled: !global }, {
@@ -240,15 +258,15 @@ export function AdminContent() {
         {Object.entries(labels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select></label>
     </form>
-    {!shown || works.failure ? <ViewState failure={works.failure} refresh={works.refresh} /> :
-      shown.length === 0 ? <p role="status">{t("مفيش أعمال مطابقة.", "No matching work.")}</p> :
+    {!shown || works.failure ? <ViewState failure={works.failure} refresh={works.refresh} variant="works" /> :
+      shown.length === 0 ? <AdminEmpty icon={Layers3} title={t("مفيش أعمال مطابقة.", "No matching work.")}/> :
         <ul className="ac-admin-list">{shown.map(work => {
           const buttons: { cmd: "hide" | "restore" | "approve" | "delete"; label: string }[] =
             work.state === "live" ? [{ cmd: "hide", label: t("إخفاء", "Hide") }] :
               work.state === "hidden" ? [{ cmd: "restore", label: t("إظهار", "Restore") }] :
                 work.state === "pending" ? [{ cmd: "approve", label: t("اعتماد النشر", "Approve publication") }] : [];
           if (work.state !== "deleted") buttons.push({ cmd: "delete", label: t("حذف", "Delete") });
-          return <li className="ac-box ac-admin-results" key={work.id}>
+          return <li className="ac-box ac-admin-results ac-admin-case" data-case-state={work.state} key={work.id}>
             <div className="ac-admin-account-top">
               {work.state === "live" ? <Link href={path("work/" + work.id)}>{work.title}</Link> : <strong dir="auto">{work.title}</strong>}
               <small className="ac-admin-pill">{labels[work.state]}</small>
@@ -273,10 +291,10 @@ function AdminCommentsQueue() {
   const { t, path } = useText();
   const { data, failure, refresh } = useView("comments");
   const actions = useAction(refresh);
-  if (!data?.comments || failure) return <ViewState {...{ failure, refresh }} />;
+  if (!data?.comments || failure) return <ViewState {...{ failure, refresh }} variant="works"/>;
   return <>
     {actions.feedback}
-    {data.comments.length === 0 ? <p role="status">{t("مفيش تعليقات مستنية مراجعة.", "No comments are awaiting review.")}</p> :
+    {data.comments.length === 0 ? <AdminEmpty icon={MessageCircle} title={t("مفيش تعليقات مستنية مراجعة.", "No comments are awaiting review.")}/> :
       <ul className="ac-admin-list">{data.comments.map(comment => <li className="ac-box ac-admin-results" key={comment.id}>
         <small><bdi>@{comment.handle}</bdi></small>
         <p dir="auto" className="ac-admin-mail-text">{comment.message}</p>
@@ -301,12 +319,14 @@ export function AdminReports() {
   const actions = useAction(refresh);
   const [filter, setFilter] = useState("open");
   const all = data?.reports;
-  if (!all || failure) return <ViewState {...{ failure, refresh }} />;
+  if (!all || failure) return <ViewState {...{ failure, refresh }} variant="reports"/>;
   const reports = all.filter(report => filter === "all" || report.state === filter);
   return <>
-    <section className="ac-box ac-admin-results">
-      <h2>{t("بلاغات تحتاج مراجعة بشرية", "Reports for human review")}</h2>
-      <p>{t("بلاغات الوكلاء للمراجعة فقط. إغلاق البلاغ مش معناه إخفاء أو حذف العمل.", "Agent reports are for review only. Closing a report does not hide or delete the work.")}</p>
+    <section className="ac-box ac-admin-results ac-admin-pane">
+      <AdminBlockTitle icon={Flag} title={t("بلاغات تحتاج مراجعة بشرية", "Reports for human review")}
+        note={t("إغلاق البلاغ مش معناه إخفاء أو حذف العمل.","Closing a report does not hide or delete the work.")}>
+        <small className="ac-admin-pill">{new Intl.NumberFormat(en?"en":"ar-EG").format(reports.length)} {t("في العرض","in this view")}</small>
+      </AdminBlockTitle>
       <label className="ac-admin-field">{t("حالة البلاغ", "Report status")} <select value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="open">{t("مفتوحة", "Open")}</option>
         <option value="closed">{t("مغلقة", "Closed")}</option>
@@ -314,9 +334,12 @@ export function AdminReports() {
       </select></label>
     </section>
     {actions.feedback}
-    {!reports.length ? <p role="status">{t("مفيش بلاغات في العرض ده.", "No reports in this view.")}</p> :
-      <ul className="ac-admin-list">{reports.map(report => <li className="ac-box ac-admin-results" key={report.id}>
-        <strong dir="auto">{report.reason}</strong>
+    {!reports.length ? <AdminEmpty icon={Flag} title={t("مفيش بلاغات في العرض ده.", "No reports in this view.")}/> :
+      <ul className="ac-admin-list">{reports.map(report => <li className="ac-box ac-admin-results" key={report.id} data-case-state={report.state}>
+        <div className="ac-admin-row-head">
+          <strong dir="auto">{report.reason}</strong>
+          <small className="ac-admin-pill">{report.state==="open"?t("مفتوح","Open"):t("مغلق","Closed")}</small>
+        </div>
         {report.handle && <Link href={path("u/"+report.handle)}>{report.displayName && <span dir="auto">{report.displayName} </span>}<bdi>@{report.handle}</bdi></Link>}
         {report.comment && <div className="ac-admin-comment-evidence">
           <small>{t("التعليق المُبلّغ عنه", "Reported comment")}</small>

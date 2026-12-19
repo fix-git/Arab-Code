@@ -1,0 +1,150 @@
+.ac .ac-overview-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--border);
+}
+.ac .ac-overview-total {
+  display: grid;
+  position: relative;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--panel);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.ac .ac-overview-total:hover,
+.ac .ac-overview-total:focus-visible {
+  z-index: 1;
+  background: var(--tint);
+}
+.ac-overview-total span, .ac-overview-note {
+  color: var(--sub);
+  font-size: 13px;
+}
+.ac-overview-total strong {
+  align-self: end;
+  font-size: clamp(21px, 2.5vw, 35px);
+  line-height: 1.15;
+}
+.ac .ac-overview-total > svg {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-end: 10px;
+  width: 14px;
+  height: 14px;
+  color: var(--sub);
+}
+.ac-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  min-width: 0;
+  gap: 12px;
+}
+.ac-overview-figure {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 12px;
+  margin: 0;
+}
+.ac-overview-figure-head {
+  display: flex;
+  align-items: start;
+  min-width: 0;
+  gap: 9px;
+}
+.ac-overview-figure-head h3 { margin: 0; }
+.ac-overview-figure-head p { color: var(--sub); font-size: 13px; }
+.ac .ac-overview-figure-head .ac-admin-chip-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+.ac .ac-overview-stack {
+  display: block;
+  width: 100%;
+  height: 9px;
+  border-radius: 5px;
+}
+.ac-overview-figure [data-tone] { fill: var(--overview-tone); }
+.ac-overview-figure [data-tone="confirmed"],
+.ac-overview-figure [data-tone="updates"] { --overview-tone: #2e876f; }
+.ac-overview-figure [data-tone="unconfirmed"],
+.ac-overview-figure [data-tone="registrations"] { --overview-tone: #c8754d; }
+.ac-overview-figure [data-tone="agents"] { --overview-tone: #8572bb; }
+html.dark .ac-overview-figure [data-tone="confirmed"],
+html.dark .ac-overview-figure [data-tone="updates"] { --overview-tone: #5cb49a; }
+html.dark .ac-overview-figure [data-tone="unconfirmed"],
+html.dark .ac-overview-figure [data-tone="registrations"] { --overview-tone: #e5926a; }
+html.dark .ac-overview-figure [data-tone="agents"] { --overview-tone: #a996de; }
+.ac-overview-figure i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 3px;
+  background: var(--overview-tone);
+}
+.ac-overview-legend {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+.ac-overview-legend div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ac-overview-legend dt, .ac-overview-activity-key {
+  color: var(--sub);
+  font-size: 13px;
+}
+.ac-overview-legend dd { margin: 0; font-weight: 650; }
+.ac-overview-activity-key {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 15px;
+  row-gap: 5px;
+}
+.ac-overview-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
+}
+.ac-overview-bar-day { display: grid; justify-items: center; color: var(--sub); }
+.ac .ac-overview-bar-day svg { width: 100%; height: clamp(72px, 12vw, 120px); overflow: visible; }
+.ac .ac-overview-bar-day svg path { fill: none; stroke: var(--border); stroke-width: .75; }
+.ac-overview-data {
+  padding-block-start: 9px;
+  border-block-start: 1px solid var(--border);
+}
+.ac-overview-data summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.ac-overview-data table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block-start: 5px;
+  font-size: 13px;
+}
+.ac-overview-data :is(th, td) {
+  border-block-end: 1px solid var(--border);
+  padding: 5px;
+  text-align: start;
+}
+.ac-overview-fallback { display: grid; align-items: start; gap: 8px; }
+@media (max-width: 450px) {
+  .ac .ac-overview-total { padding: 9px 7px; }
+  .ac-overview-total span { font-size: 12px; }
+  .ac .ac-overview-total > svg { inset-inline-end: 6px; inset-block-end: 7px; width: 12px; height: 12px; }
+}

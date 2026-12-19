@@ -38,13 +38,12 @@ with sync_playwright() as p:
     assert response.ok
     expect(page.get_by_role("heading",name="مركز الإشراف")).to_be_visible()
     expect(page.locator(".ac-admin-body:not([hidden]) .ac-admin-loading")).to_be_visible()
-    expect(page.locator(".ac-admin-body:not([hidden]) figure")).to_have_count(2)
+    expect(page.locator(".ac-admin-body:not([hidden]) figure")).to_have_count(3)
     expect(page.locator(".ac-admin-body:not([hidden]) .ac-admin-loading")).to_have_count(0)
     assert page.get_by_role("tab",name="البريد").count()==0
     assert page.locator("html").evaluate("(el)=>el.scrollWidth===el.clientWidth")
     assert page.locator(".ac-admin-geometry").bounding_box()["width"]>140
-    assert page.locator(".ac-admin-donut svg").bounding_box()["width"]>70
-    actual=page.locator(".ac-admin-chart-legend").first.locator("dd").last.inner_text()
+    actual=page.locator(".ac-overview-totals").locator("strong").first.inner_text()
     assert int(actual.replace("٬",""))==data["overview"]["users"]
     page.screenshot(path="/tmp/arab-dashboard-mobile.png")
     page.route(re.compile(r"/api/admin/users\?q="), lambda route: (page.wait_for_timeout(700),route.continue_()))
@@ -59,8 +58,8 @@ with sync_playwright() as p:
     assert wide.goto(BASE+"/en/admin").ok
     expect(wide.get_by_role("heading",name="Arab Code administration")).to_be_visible()
     expect(wide.get_by_role("tab",name="Mail")).to_be_visible()
-    expect(wide.locator(".ac-admin-chart")).to_have_count(2)
-    bounds=wide.locator(".ac-admin-chart").evaluate_all("(cards)=>cards.map(x=>x.getBoundingClientRect().top)")
+    expect(wide.locator(".ac-overview-grid figure")).to_have_count(2)
+    bounds=wide.locator(".ac-overview-grid figure").evaluate_all("(cards)=>cards.map(x=>x.getBoundingClientRect().top)")
     assert bounds[0]==bounds[1],bounds
     assert wide.locator("html").evaluate("(el)=>el.scrollWidth===el.clientWidth")
     wide.screenshot(path="/tmp/arab-dashboard-desktop.png")

@@ -48,7 +48,7 @@ export function AdminHealth() {
   }
 
   return <section className="ac-health-panel" aria-labelledby="ac-health-title">
-    <header className="ac-box ac-health-header">
+    <header className="ac-box ac-health-header ac-admin-pane">
       <Activity aria-hidden />
       <div>
         <h2 id="ac-health-title">{t("حالة تشغيل المنصة", "Platform health")}</h2>
