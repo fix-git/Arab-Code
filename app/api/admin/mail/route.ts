@@ -10,16 +10,17 @@ import { supportAddress } from "../../../../lib/support-mail";
 export const maxDuration = 45;
 const knownSenderDomain = "mail.arabcode.bmg-inc.web.id";
 const batchLimit = 100;
-const purpose = "admin-service-mail-v1";
+const purpose = "admin-service-mail-v2";
+const alertsFooter = `هذا العنوان لا يستقبل الردود. للمساعدة، أرسل رسالة جديدة إلى ${supportAddress}.\nThis address does not accept replies. For support, send a new email to ${supportAddress}.`;
 const handle = /^[a-z][a-z0-9_-]{2,23}$/;
 const address = /^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/u;
-type Sender = {id:string; label:string; from:string; replyTo?:string};
+type Sender = {id:string; label:string; from:string; noReply?:boolean};
 type Filters = {scope:"selected"|"all"; handles:string[]};
-type Draft = Filters & { sender: string; senderFrom:string; replyTo?:string; subject:string; message:string; expires:number; id:string; session:string; audience:string };
+type Draft = Filters & { sender: string; senderFrom:string; subject:string; message:string; expires:number; id:string; session:string; audience:string };
 type AdminContext = NonNullable<Awaited<ReturnType<typeof adminContext>>>;
 
 function senders(): Sender[] {
-  const builtin: Sender = {id:"arab-code",label:"Arab Code Alerts",from:"alerts@" + knownSenderDomain,replyTo:supportAddress};
+  const builtin: Sender = {id:"arab-code",label:"Arab Code Alerts",from:"alerts@" + knownSenderDomain,noReply:true};
   try {
     const list: unknown = JSON.parse(process.env.ARAB_ADMIN_MAIL_SENDERS || "[]");
     return [builtin, ...(Array.isArray(list) ? list.filter((x): x is Sender =>
@@ -96,9 +97,10 @@ export async function POST(req: NextRequest) {
       const result = await recipients(ctx,f);
       if (!result) return json({error:"forbidden"},403);
       if (result.tooMany) return json({error:"audience_too_large",limit:batchLimit},422);
-      const token = seal(purpose,{...f,sender:sender.id,senderFrom:sender.label+" <"+sender.from+">",replyTo:sender.replyTo,subject,message,expires:Date.now()+15*60_000,
+      const finalMessage = sender.noReply ? message + "\n\n" + alertsFooter : message;
+      const token = seal(purpose,{...f,sender:sender.id,senderFrom:sender.label+" <"+sender.from+">",subject,message:finalMessage,expires:Date.now()+15*60_000,
         id:randomUUID(),session:ctx.hash,audience:signature(result.emails)} satisfies Draft);
-      return json({token,sender,subject,message,count:result.emails.length,eligible:result.emails.length});
+      return json({token,sender,subject,message:finalMessage,count:result.emails.length,eligible:result.emails.length});
     }
     if (input.action !== "send" || typeof input.token !== "string" ||
         !/^[A-Za-z0-9_-]{60,24000}$/.test(input.token)) return json({error:"invalid"},400);
@@ -109,7 +111,7 @@ export async function POST(req: NextRequest) {
     const sender = senders().find(x=>x.id===draft.sender);
     const audience = await recipients(ctx,draft);
     if (!audience) return json({error:"forbidden"},403);
-    if (!audience.emails.length || audience.tooMany || !sender || draft.senderFrom!==sender.label+" <"+sender.from+">" || draft.replyTo!==sender.replyTo || draft.audience!==signature(audience.emails))
+    if (!audience.emails.length || audience.tooMany || !sender || draft.senderFrom!==sender.label+" <"+sender.from+">" || draft.audience!==signature(audience.emails))
       return json({error:"stale"},409);
     if (await throttle(req,"admin-mail-send",7,ctx.hash)) return json({error:"limit"},429);
     const key = process.env.ARAB_RESEND_API_KEY;
@@ -117,7 +119,7 @@ export async function POST(req: NextRequest) {
     const rsp=await fetch("https://api.resend.com/emails/batch",{
       method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(17000),
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"arab-admin/"+draft.id},
-      body:JSON.stringify(audience.emails.map(to=>({from:draft.senderFrom,to:[to],subject:draft.subject,text:draft.message,...(draft.replyTo ? {reply_to:draft.replyTo} : {})}))),
+      body:JSON.stringify(audience.emails.map(to=>({from:draft.senderFrom,to:[to],subject:draft.subject,text:draft.message}))),
     });
     if (rsp.status===429) return json({error:"provider_limit"},429);
     const data=await rsp.json().catch(()=>null);

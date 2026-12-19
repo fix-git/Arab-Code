@@ -4,7 +4,7 @@ import { after, type NextRequest } from "next/server";
 import { index, passwordHash } from "./crypto";
 import { json, throttle } from "./session";
 import { store } from "./store";
-import { accountSender } from "./account-mail";
+import { accountSender, accountSupport } from "./account-mail";
 
 function readEmail(input:unknown){
   if(typeof input!=="string") return null;
@@ -18,12 +18,13 @@ async function sendCode(email:string,code:string,en:boolean) {
   const subject=en?"Arab Code password reset":"إعادة تعيين كلمة مرور Arab Code";
   const intro=en?"Use this code to reset your password:":"استخدم الكود ده عشان تعيّن كلمة مرور جديدة:";
   const info=en?"The code expires in 10 minutes. If you didn’t request a reset, ignore this email. Never share this code.":"الكود صالح لمدة ١٠ دقايق. لو ماطلبتش تغيير كلمة المرور، تجاهل الرسالة. ما تشاركش الكود مع أي حد.";
+  const support = accountSupport(en);
   const res=await fetch("https://api.resend.com/emails",{
     method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(7000),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
     body:JSON.stringify({
-      from:accountSender,to:[email],subject,text:`${intro}\n\n${code}\n\n${info}`,
-      html:`<!doctype html><html lang="${en?"en":"ar"}" dir="${en?"ltr":"rtl"}"><body style="background:#f4f4f5;color:#18181b;font-family:Arial,sans-serif;padding:24px"><main style="max-width:480px;margin:auto;background:#fff;border:1px solid #e4e4e7;border-radius:16px;padding:28px"><p dir="ltr" style="color:#52525b">Arab Code</p><h1 style="font-size:24px">${subject}</h1><p>${intro}</p><p dir="ltr" style="text-align:center;background:#f4f4f5;border-radius:8px;padding:14px;font-size:27px;font-weight:bold;letter-spacing:.2em">${code}</p><p style="font-size:14px;line-height:1.6">${info}</p></main></body></html>`,
+      from:accountSender,to:[email],subject,text:`${intro}\n\n${code}\n\n${info}\n\n${support.text}`,
+      html:`<!doctype html><html lang="${en?"en":"ar"}" dir="${en?"ltr":"rtl"}"><body style="background:#f4f4f5;color:#18181b;font-family:Arial,sans-serif;padding:24px"><main style="max-width:480px;margin:auto;background:#fff;border:1px solid #e4e4e7;border-radius:16px;padding:28px"><p dir="ltr" style="color:#52525b">Arab Code</p><h1 style="font-size:24px">${subject}</h1><p>${intro}</p><p dir="ltr" style="text-align:center;background:#f4f4f5;border-radius:8px;padding:14px;font-size:27px;font-weight:bold;letter-spacing:.2em">${code}</p><p style="font-size:14px;line-height:1.6">${info}</p>${support.html}</main></body></html>`,
     }),
   });
   await res.body?.cancel().catch(()=>{});

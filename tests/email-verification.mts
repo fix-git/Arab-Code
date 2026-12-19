@@ -21,7 +21,7 @@ assert.equal((await registration.json()).verifyEmail, true);
 assert.equal((await post("login", user)).status, 401);
 const mail = JSON.parse(readFileSync(process.env.ARAB_TEST_EMAIL_OUT!, "utf8"));
 assert.deepEqual(mail.to, [user.email]);
-const url = new URL(mail.template.variables.ACTIVATION_URL);
+const url = new URL(mail.text.match(/https?:\/\/[^\s]+\/activate#[A-Za-z0-9_-]+/)[0]);
 assert.equal(url.origin, base);
 assert.equal(url.pathname, "/ar/activate");
 assert.equal(url.search, "");

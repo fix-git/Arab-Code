@@ -14,7 +14,7 @@ async function delivery(email:string,kind:"link"|"code"){
   for(let i=0;i<90;i++){
     try{
       const msg=JSON.parse(readFileSync(mail,"utf8"));
-      if(msg.to[0]===email&&((kind==="link"&&msg.template)||(kind==="code"&&msg.text)))return msg;
+      if(msg.to[0]===email&&((kind==="link"&&/\/activate#/.test(msg.text))||(kind==="code"&&/^\d{8}$/m.test(msg.text))))return msg;
     }catch{}
     await pause(50);
   }
@@ -25,7 +25,7 @@ async function register(address:string,username:string){
   assert.equal(started.status,202);
   const proof=await delivery(address,"link");
   assert.equal(proof.from,"Arab Code <accounts@mail.arabcode.bmg-inc.web.id>");
-  const activated=await send("activate",{token:new URL(proof.template.variables.ACTIVATION_URL).hash.slice(1),password:oldPassword});
+  const activated=await send("activate",{token:new URL(proof.text.match(/https?:\/\/[^\s]+\/activate#[A-Za-z0-9_-]+/)[0]).hash.slice(1),password:oldPassword});
   assert.equal(activated.status,200);
   const cookie=session(activated);assert.ok(cookie);return cookie;
 }

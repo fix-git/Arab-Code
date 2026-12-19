@@ -140,14 +140,17 @@ globalThis.fetch = async (input, init) => {
     assert.equal(req.headers.get("authorization"), "Bearer test-only");
     assert.match(req.headers.get("idempotency-key") || "", /^arab-admin\/[a-f0-9-]{36}$/);
     const records = await req.json();
-    assert.deepEqual(records, [{from:"Arab Code Alerts <alerts@mail.arabcode.bmg-inc.web.id>",to:["qa@example.invalid"],subject:"Synthetic notice",text:"Testing verified delivery.",reply_to:"support@mail.arabcode.bmg-inc.web.id"}]);
+    assert.deepEqual(records, [{from:"Arab Code Alerts <alerts@mail.arabcode.bmg-inc.web.id>",to:["qa@example.invalid"],subject:"Synthetic notice",text:"Testing verified delivery.\n\nهذا العنوان لا يستقبل الردود. للمساعدة، أرسل رسالة جديدة إلى support@mail.arabcode.bmg-inc.web.id.\nThis address does not accept replies. For support, send a new email to support@mail.arabcode.bmg-inc.web.id."}]);
     return Response.json({data:[{id:"fixture-admin-notice"}]});
   }
   if (url === "https://api.resend.com/emails" && process.env.ARAB_TEST_EMAIL_OUT) {
     assert.equal(req.headers.get("authorization"), "Bearer test-only");
     const data = await req.json();
     assert.equal(data.from, "Arab Code <accounts@mail.arabcode.bmg-inc.web.id>");
-    if (data.template) assert.equal(data.template.id, "fc66513c-5d37-4f09-a60a-95408caafcb9");
+    assert.equal(data.reply_to, undefined);
+    assert.match(data.text, /support@mail\.arabcode\.bmg-inc\.web\.id/);
+    assert.match(data.html, /mailto:support@mail\.arabcode\.bmg-inc\.web\.id/);
+    if (/\/activate#/.test(data.text)) assert.match(data.html, /\/activate#/);
     else {
       assert.ok(process.env.ARAB_TEST_PASSWORD_RESET, "Unexpected inline mail");
       assert.match(data.text,/^\d{8}$/m);

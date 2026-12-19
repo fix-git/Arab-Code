@@ -5,13 +5,12 @@ import { digest, index, open, seal, verifyPassword } from "./crypto";
 import { issue, json, throttle } from "./session";
 import { store } from "./store";
 import { siteOrigin } from "../site";
-import { accountSender } from "./account-mail";
+import { accountSender, activationMail } from "./account-mail";
 import { recordHealth } from "../record-platform-health";
 
 const purpose = "signup-email-v1";
 const lifetime = 30 * 60 * 1000;
 
-const templateId = "fc66513c-5d37-4f09-a60a-95408caafcb9";
 type PendingSignup = { email: string; name: string; hash: string; expires: number };
 
 export function requiresEmailVerification() {
@@ -42,7 +41,7 @@ export async function sendSignupVerification(
       body: JSON.stringify({
         from: accountSender,
         to: [input.email],
-        template: { id: templateId, variables: { ACTIVATION_URL: url } },
+        ...activationMail(url, lang === "en"),
       }),
     });
     await response.body?.cancel().catch(() => {});

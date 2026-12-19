@@ -32,7 +32,7 @@ Use Node.js 24 with a clean environment. Run `npm ci`, `npm run typecheck`, `npm
 
 ## Resend email verification
 
-Arab Code’s activation template is `fc66513c-5d37-4f09-a60a-95408caafcb9` in the Resend dashboard. It expects `ACTIVATION_URL` and sends from `accounts@mail.arabcode.bmg-inc.web.id`. Verify that sending subdomain and leave link tracking off so activation links stay on the canonical site. Set a sending-only `ARAB_RESEND_API_KEY` for Vercel Production, then set `ARAB_EMAIL_VERIFY=1` and redeploy. Never paste credentials into source or chat. With the flag unset, legacy registration behavior is unchanged. Existing accounts and OAuth sessions are not modified.
+The app renders its branded activation email in `lib/auth/account-mail.ts` and sends it from `accounts@mail.arabcode.bmg-inc.web.id` via Resend. Verify that sending subdomain and leave link tracking off so activation links stay on the canonical site. Set a sending-only `ARAB_RESEND_API_KEY` for Vercel Production, then set `ARAB_EMAIL_VERIFY=1` and redeploy. Never paste credentials into source or chat. With the flag unset, legacy registration behavior is unchanged. Existing accounts and OAuth sessions are not modified.
 
 A new email signup only creates an account after the recipient opens the 30-minute link and enters the original signup password. The link carries an authenticated encrypted token in the URL fragment. GET does not activate accounts; the same-origin confirmation POST records a verified account using the existing atomic identity check.
 
@@ -49,7 +49,7 @@ Use the Storage API to delete file objects, not SQL against storage metadata. Ke
 
 Apply `db/safety-moderation.sql` on existing D1 databases before deploying the Worker and web app. Review-before-publication is off by default. Enabling it holds requested publications and new public comments; disabling it does not release the existing review queue. Bans revoke active sessions and expire automatically if temporary. Staff notes are private and separate from email.
 
-Only the owner can preview and confirm service email from the admin interface. Preview returns no recipient addresses and expires after 15 minutes; a changed audience requires a fresh preview. Urgent service notices use `alerts@mail.arabcode.bmg-inc.web.id` on the existing verified Resend subdomain. Replies go to the Support Team inbox via `support@mail.arabcode.bmg-inc.web.id`; account activation and password reset keep their separate sender. Additional verified senders can be configured server-side with `ARAB_ADMIN_MAIL_SENDERS` (JSON array with id, label and from); never put an unverified domain here. Bulk is for essential service messages, to verified addresses only, with 100 unique recipients per batch. This is not a marketing or mailing-list feature. Delivery quotas still apply, and accepted sends are not proof of delivery.
+Only the owner can preview and confirm service email from the admin interface. Preview returns no recipient addresses and expires after 15 minutes; a changed audience requires a fresh preview. Urgent service notices use `alerts@mail.arabcode.bmg-inc.web.id` on the existing verified Resend subdomain. The alerts and account senders do not receive replies and do not set Reply-To; their emails direct people to send a new message to `support@mail.arabcode.bmg-inc.web.id`. Additional verified senders can be configured server-side with `ARAB_ADMIN_MAIL_SENDERS` (JSON array with id, label and from); never put an unverified domain here. Bulk is for essential service messages, to verified addresses only, with 100 unique recipients per batch. This is not a marketing or mailing-list feature. Delivery quotas still apply, and accepted sends are not proof of delivery.
 
 Set `ARAB_AGENT_MODERATION=1` to enable bounded agent triage of new public posts and comments using the existing models. Agents emit fixed report categories only; they cannot ban, hide or delete. Private drafts, code files, account emails and private messages are not sent to models for screening.
 
@@ -82,7 +82,7 @@ that is currently public, not a publication-event log.
 
 
 ### Password recovery
-Apply `db/password-reset.sql` before deploying the Worker and app. Signup still uses its Resend activation-link template, and password recovery sends a separate bilingual message with an eight-digit, ten-minute code. Both use the verified account sender. Recovery only applies to verified native email/password accounts; Google and GitHub sign-in are recovered at those providers. No Resend template or new credentials are required for recovery beyond the existing sender and email API key. A successful reset invalidates existing sessions and requires a fresh login.
+Apply `db/password-reset.sql` before deploying the Worker and app. Signup still uses a 30-minute activation link, and password recovery sends a separate bilingual message with an eight-digit, ten-minute code. Both use the verified account sender. Recovery only applies to verified native email/password accounts; Google and GitHub sign-in are recovered at those providers. No Resend template or new credentials are required for recovery beyond the existing sender and email API key. A successful reset invalidates existing sessions and requires a fresh login.
 
 ### Support mail
 
