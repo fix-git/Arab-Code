@@ -579,3 +579,11 @@
 .ac-comment-focus-body article { border:1px solid var(--border);border-radius:12px;padding:10px;min-width:0; }
 .ac-comment-focus-body article[data-selected] { border-color:var(--accent);background:var(--tint); }
 .ac-comment-focus-body article p { white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px; }
+
+/* Align to the page, independent of the direction of the comment's text. */
+html[dir="rtl"] :is(.ac .cm-body .ac-reply-text, .cm-target > div > div, .ac-comment-focus-body article p) {
+  text-align: right;
+}
+html[dir="ltr"] :is(.ac .cm-body .ac-reply-text, .cm-target > div > div, .ac-comment-focus-body article p) {
+  text-align: left;
+}
