@@ -1,3 +1,4 @@
+import {oauthStore,type OAuthProviderCommand} from "./oauth-provider.ts";
 import { addGuardianReport, guardianId, mergedReports, reportColumns, type GuardianReportCommand } from "./guardian-reports.ts";
 import {supportMail,type SupportCommand} from "./support-mail.ts";
 import { analyticsDays, secondsPerDay, type PlatformAnalytics } from "../lib/platform-analytics.ts";
@@ -408,6 +409,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | OAuthProviderCommand
   | GuardianReportCommand
   | {op:"resetPrepare";subject:string;proof:string}
   | {op:"resetConsume";subject:string;proof:string;password:string}
@@ -487,6 +489,10 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "oauthApps": case "oauthCreate": case "oauthDelete": case "oauthRevokeGrant":
+    case "oauthClient": case "oauthSaveCode": case "oauthCode": case "oauthConsumeCode":
+    case "oauthSaveToken": case "oauthIdentity":
+      return oauthStore(sql, statements => db.batch(statements), cmd);
     case "supportIngest":
     case "supportInbox":
       return supportMail(sql,cmd,actorSql);

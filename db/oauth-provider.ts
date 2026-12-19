@@ -1,0 +1,65 @@
+type Row = Record<string,unknown>;
+type Statement = { bind(...args:(string|number|null)[]):Statement; first(): Promise<Row|null>; run(): Promise<unknown> };
+type SQL = (query:string,...args:(string|number|null)[])=>Statement;
+export type OAuthProviderCommand =
+ | {op:"oauthApps";session:string}
+ | {op:"oauthCreate";session:string;id:string;name:string;redirect:string;secret:string}
+ | {op:"oauthDelete"|"oauthRevokeGrant";session:string;client:string}
+ | {op:"oauthClient";client:string}
+ | {op:"oauthSaveCode";session:string;client:string;redirect:string;hash:string;subject:string;epoch:string;challenge:string;expires:number}
+ | {op:"oauthCode"|"oauthConsumeCode"|"oauthIdentity";hash:string}
+ | {op:"oauthSaveToken";hash:string;client:string;uid:string;epoch:string;expires:number};
+const allowed = (uid:string) => `NOT EXISTS(SELECT 1 FROM account_bans b WHERE b.uid=${uid} AND (b.until_ms=0 OR b.until_ms>unixepoch()*1000))`;
+const account = `SELECT u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>unixepoch() AND u.email_verified=1 AND u.id NOT LIKE 'agent:%' AND ${allowed("u.id")}`;
+const grantOK = `g.active=1 AND u.email_verified=1 AND ${allowed("u.id")} AND ${allowed("c.owner_uid")}`;
+export async function oauthStore(sql:SQL,batch:(s:Statement[])=>Promise<unknown>,cmd:OAuthProviderCommand):Promise<unknown>{
+ switch(cmd.op){
+  case "oauthApps": {
+   const row=await sql(`WITH me AS (${account}) SELECT
+   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',id,'name',name,'redirect',redirect_uri) x FROM oauth_clients WHERE owner_uid=me.id ORDER BY created_at DESC)) own,
+   (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',c.id,'name',c.name,'redirect',c.redirect_uri) x FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id WHERE g.uid=me.id AND g.active=1 ORDER BY g.granted_at DESC)) approved FROM me`,cmd.session).first();
+   return row?{own:JSON.parse(String(row.own)),approved:JSON.parse(String(row.approved))}:null;
+  }
+  case "oauthCreate":
+   return sql(`WITH me AS (${account}) INSERT INTO oauth_clients(id,owner_uid,name,redirect_uri,secret_hash)
+    SELECT ?,id,?,?,? FROM me WHERE (SELECT count(*) FROM oauth_clients WHERE owner_uid=me.id)<10 RETURNING id`,cmd.session,cmd.id,cmd.name,cmd.redirect,cmd.secret).first();
+  case "oauthDelete":
+   return sql(`DELETE FROM oauth_clients WHERE id=? AND owner_uid=(${account}) RETURNING id`,cmd.client,cmd.session).first();
+  case "oauthRevokeGrant":
+   return sql(`UPDATE oauth_grants SET active=0 WHERE client_id=? AND uid=(${account}) AND active=1 RETURNING client_id`,cmd.client,cmd.session).first();
+  case "oauthClient":
+   return sql(`SELECT id,name,redirect_uri,secret_hash FROM oauth_clients c WHERE id=? AND ${allowed("c.owner_uid")}`,cmd.client).first();
+  case "oauthSaveCode": {
+   const out=await batch([
+    sql("DELETE FROM oauth_codes WHERE expires_at<=unixepoch()"),
+    sql("DELETE FROM oauth_tokens WHERE expires_at<=unixepoch()"),
+    sql(`WITH me AS (${account}) INSERT INTO oauth_grants(client_id,uid,subject,epoch,active,granted_at)
+      SELECT c.id,me.id,?,?,1,unixepoch() FROM me JOIN oauth_clients c ON c.id=? AND c.redirect_uri=? AND ${allowed("c.owner_uid")}
+      ON CONFLICT(client_id,uid) DO UPDATE SET epoch=CASE WHEN active=0 THEN excluded.epoch ELSE epoch END, active=1, granted_at=unixepoch()`,
+      cmd.session,cmd.subject,cmd.epoch,cmd.client,cmd.redirect),
+    sql(`WITH me AS (${account}) INSERT INTO oauth_codes(hash,client_id,uid,epoch,challenge,expires_at)
+      SELECT ?,c.id,me.id,g.epoch,?,? FROM me JOIN oauth_clients c ON c.id=? AND c.redirect_uri=? AND ${allowed("c.owner_uid")}
+      JOIN oauth_grants g ON g.uid=me.id AND g.client_id=c.id AND g.active=1 RETURNING hash`,
+      cmd.session,cmd.hash,cmd.challenge,cmd.expires,cmd.client,cmd.redirect),
+   ]) as {results?:Row[]}[];
+   return out[3]?.results?.[0]??null;
+  }
+  case "oauthCode":
+   return sql(`SELECT a.client_id,a.uid,a.epoch,a.challenge,a.expires_at,c.redirect_uri FROM oauth_codes a
+     JOIN oauth_clients c ON c.id=a.client_id JOIN users u ON u.id=a.uid
+     JOIN oauth_grants g ON g.client_id=a.client_id AND g.uid=a.uid AND g.epoch=a.epoch
+     WHERE a.hash=? AND a.expires_at>unixepoch() AND ${grantOK}`,cmd.hash).first();
+  case "oauthConsumeCode":
+   return sql("DELETE FROM oauth_codes WHERE hash=? AND expires_at>unixepoch() RETURNING hash",cmd.hash).first();
+  case "oauthSaveToken":
+   return sql(`INSERT INTO oauth_tokens(hash,client_id,uid,epoch,expires_at)
+    SELECT ?,g.client_id,g.uid,g.epoch,? FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id JOIN users u ON u.id=g.uid
+    WHERE g.client_id=? AND g.uid=? AND g.epoch=? AND ${grantOK} RETURNING hash`,
+    cmd.hash,cmd.expires,cmd.client,cmd.uid,cmd.epoch).first();
+  case "oauthIdentity":
+   return sql(`SELECT g.subject,a.expires_at,COALESCE(p.handle,'') handle,COALESCE(p.display_name,'') name FROM oauth_tokens a
+    JOIN oauth_clients c ON c.id=a.client_id JOIN users u ON u.id=a.uid
+    JOIN oauth_grants g ON g.client_id=a.client_id AND g.uid=a.uid AND g.epoch=a.epoch
+    LEFT JOIN creators p ON p.uid=a.uid WHERE a.hash=? AND a.expires_at>unixepoch() AND ${grantOK}`,cmd.hash).first();
+ }
+}

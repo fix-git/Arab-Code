@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { createHash,randomBytes } from "node:crypto";
+const base=process.env.ARAB_TEST_BASE??"http://localhost:3376";
+assert.match(base,/^http:\/\/localhost:\d+$/);
+const cookie=(r:Response,name="session")=>r.headers.getSetCookie().find(v=>v.startsWith("__Host-arab-"+name+"="))?.split(";")[0]??"";
+const http=(path:string,init:RequestInit={})=>fetch(base+path,{redirect:"manual",...init});
+const jsonPost=(path:string,c:string,data:object)=>http(path,{method:"POST",headers:{Origin:base,Cookie:c,"Content-Type":"application/json"},body:JSON.stringify(data)});
+async function expect(r:Response,status:number){const data=await r.json();assert.equal(r.status,status,JSON.stringify(data));return data;}
+async function account(provider:string){
+ const start=await jsonPost("/api/auth/start/"+provider,"",{lang:"en"});
+ const q=new URL((await expect(start,200)).url).searchParams;
+ const r=await http("/api/auth/callback/"+provider+"?"+new URLSearchParams({code:q.get("code_challenge")+"."+(q.get("nonce")??""),state:q.get("state")!}),{headers:{Cookie:cookie(start,"oauth")}});
+ assert.ok(cookie(r));return cookie(r);
+}
+const develop=await account("google"), member=await account("github");
+const apps="/api/oauth/apps", redirect="https://client.example.invalid/callback";
+await expect(await http(apps),403);
+await expect(await jsonPost(apps,develop,{action:"create",name:"Sample fixture",redirect:"http://client.example.invalid/callback"}),400);
+const first=await expect(await jsonPost(apps,develop,{action:"create",name:"Sample fixture",redirect}),201);
+const second=await expect(await jsonPost(apps,develop,{action:"create",name:"Second app",redirect}),201);
+const listed=await expect(await http(apps,{headers:{Cookie:develop}}),200);
+assert.equal(listed.own.length,2);assert.ok(!JSON.stringify(listed).includes(first.secret));
+await expect(await jsonPost(apps,member,{action:"delete",id:first.id}),404);
+function query(app:{id:string}) {
+ const verifier=randomBytes(32).toString("base64url"),state=randomBytes(32).toString("base64url");
+ const q=new URLSearchParams({client_id:app.id,redirect_uri:redirect,response_type:"code",scope:"profile",state,
+  code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256"});
+ return {q,verifier,state};
+}
+async function consent(q:URLSearchParams,decision="allow",from=base){
+ return http("/api/oauth/authorize",{method:"POST",headers:{Origin:from,Cookie:member,"Content-Type":"application/x-www-form-urlencoded"},
+ body:new URLSearchParams([...q,["decision",decision]])});
+}
+async function issue(app=first) {
+ const {q,verifier,state}=query(app);
+ const res=await consent(q);
+ assert.equal(res.status,303,await res.text());
+ const loc=new URL(res.headers.get("location")!);
+ assert.equal(loc.origin,new URL(redirect).origin);assert.equal(loc.searchParams.get("state"),state);
+ assert.ok(loc.searchParams.get("code"));return {verifier,code:loc.searchParams.get("code")!};
+}
+function redeem(app:{id:string;secret:string},ticket:{code:string;verifier:string},basic=false){
+ const payload=new URLSearchParams({grant_type:"authorization_code",redirect_uri:redirect,code:ticket.code,code_verifier:ticket.verifier});
+ const h:Record<string,string>={"Content-Type":"application/x-www-form-urlencoded"};
+ if(basic)h.Authorization="Basic "+Buffer.from(app.id+":"+app.secret).toString("base64");
+ else{payload.set("client_id",app.id);payload.set("client_secret",app.secret);}
+ return http("/api/oauth/token",{method:"POST",headers:h,body:payload});
+}
+const draft=query(first);
+const page=await http("/en/oauth/authorize?"+draft.q,{headers:{Cookie:member}});
+assert.equal(page.status,200);assert.match(await page.text(),/client\.example\.invalid/);
+await expect(await consent(draft.q,"allow","https://unrelated.example.invalid"),403);
+const wrong=new URLSearchParams(draft.q);wrong.set("redirect_uri",redirect+"/different");
+await expect(await consent(wrong),400);
+const denied=await consent(draft.q,"deny");assert.equal(denied.status,303);
+assert.equal(new URL(denied.headers.get("location")!).searchParams.get("error"),"access_denied");
+const ticket=await issue();
+await expect(await http("/api/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",redirect_uri:redirect,code:ticket.code,code_verifier:ticket.verifier,client_id:first.id})}),401);
+await expect(await redeem({...first,secret:randomBytes(32).toString("base64url")},ticket),401);
+const creds=await expect(await redeem(first,ticket,true),200);
+assert.equal(creds.scope,"profile");assert.equal(creds.refresh_token,undefined);
+const raceTicket=await issue();
+const raced=await Promise.all([redeem(first,raceTicket),redeem(first,raceTicket)]);
+assert.deepEqual(raced.map(x=>x.status).sort(),[200,400]);
+await expect(await redeem(first,ticket),400);
+const info=(token:string)=>http("/api/oauth/userinfo",{headers:{Authorization:`Bearer ${token}`}});
+const who=await expect(await info(creds.access_token),200);assert.match(who.id,/^[\w-]{43}$/);
+assert.deepEqual(Object.keys(who).sort(),["id","name","username"]);
+const other=await expect(await redeem(second,await issue(second)),200);
+const whoElse=await expect(await info(other.access_token),200);assert.notEqual(who.id,whoElse.id);
+const pending=await issue();
+await expect(await jsonPost(apps,member,{action:"revoke",id:first.id}),200);
+await expect(await info(creds.access_token),401);
+await expect(await redeem(first,pending),400);
+const revised=await expect(await redeem(first,await issue(first)),200);
+assert.equal((await expect(await info(revised.access_token),200)).id,who.id);
+await expect(await info(creds.access_token),401);
+await expect(await jsonPost(apps,develop,{action:"delete",id:first.id}),200);
+await expect(await info(revised.access_token),401);
+await expect(await info(other.access_token),200);
+console.log("Verified client registration, approval, callback checks, S256 exchange, one-time codes, per-app IDs, scope, revocation and deletion.");

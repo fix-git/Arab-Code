@@ -13,7 +13,7 @@ import { useText } from "./Components";
 import "./settings.css";
 
 type Section = "editor" | "notifications" | "privacy" | "security";
-type Account = { email: string; provider: string; verified: boolean };
+type Account = { email: string; provider: string; verified: boolean; oauthApps?: boolean };
 type Localizer = (ar: string, en: string) => string;
 const groups = (t: Localizer) => [
   { id: "editor", icon: CodeXml, name: t("المحرّر والمعاينة", "Editor & preview"), sub: t("عرض الكود وطريقة فتح المشاريع", "Code display and how projects open") },
@@ -181,6 +181,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
           {" · "}{account.verified ? t("موثّق", "Verified") : t("غير موثّق", "Not verified")}</small>
       </div>
       <AccountSecuritySettings provider={account.provider} />
+      {account.oauthApps && <Link className="ac-soft" href={path("account/oauth-apps")}><LockKeyhole size={18}/> {t("تطبيقات OAuth","OAuth Apps")}</Link>}
       <div className="ac-pref-footer"><button type="button" className="ac-soft" onClick={logout}><LogOut size={18} /> {t("تسجيل الخروج من الجهاز ده", "Sign out on this device")}</button>
       {status === "logout" && <small role="alert">{t("تعذّر تسجيل الخروج.", "Sign out failed.")}</small>}</div>
     </>;

@@ -81,7 +81,7 @@ type Props = {
   sources: string[];
   name: string;
   adminRole?: AdminRole;
-  account?: { email: string; provider: string; verified: boolean };
+  account?: { email: string; provider: string; verified: boolean; oauthApps?: boolean };
 };
 export default function Portal({
   slug,

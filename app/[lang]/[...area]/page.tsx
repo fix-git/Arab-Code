@@ -1,3 +1,4 @@
+import { oauthEnabled } from "../../../lib/auth/oauth-provider";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { notFound, redirect } from "next/navigation";
@@ -138,6 +139,7 @@ async function Content({ lang, area, slug, id, pending, adminRole }: {
               email: user.email,
               provider: user.provider,
               verified: user.verified,
+              oauthApps: oauthEnabled(),
             }
           : undefined
       }

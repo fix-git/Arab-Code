@@ -1,0 +1,97 @@
+import "server-only";
+import OAuth from "@node-oauth/oauth2-server";
+import { timingSafeEqual } from "node:crypto";
+import type { NextRequest } from "next/server";
+import { digest, random } from "./crypto";
+import { origin } from "./session";
+import { store } from "./store";
+export const oauthEnabled = () => process.env.ARAB_OAUTH_PROVIDER === "1";
+export const key = /^[A-Za-z0-9_-]{43}$/;
+const statePattern = /^[\x21-\x7e]{16,240}$/;
+const scope = "profile";
+export const callbackURL = (value: string) => {
+  if (!value || value.length > 512 || !/^[\x21-\x7e]+$/.test(value) || value.includes("#") || value.includes("\\")) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.origin===origin ||
+        !url.hostname.includes(".") || /^\d+(\.\d+){3}$/.test(url.hostname) ||
+        url.hostname.endsWith(".localhost") || url.hostname.endsWith(".local") ||
+        ["code","state","error","error_description"].some(k=>url.searchParams.has(k))) return null;
+    return url.href===value ? url : null;
+  } catch {return null;}
+};
+export function appName(value:string) {
+  const name=value.trim().normalize("NFKC");
+  return name.length>=2 && name.length<=64 && /^[\p{L}\p{M}\p{N} ._+-]+$/u.test(name) &&
+    !/(arab[\s_.+-]*code|عرب[\s_.+-]*كود)/iu.test(name) ? name : null;
+}
+type Row = {id:string; name:string; redirect_uri:string; secret_hash:string};
+export const getOAuthClient = (client:string) => key.test(client)
+  ? store<Row|null>({op:"oauthClient",client}) : Promise.resolve(null);
+type Inputs = { client_id:string;redirect_uri:string;response_type:"code";scope:"profile";state:string;code_challenge:string;code_challenge_method:"S256" };
+export function authorizeInputs(p:URLSearchParams):Inputs|null {
+  const names=["client_id","redirect_uri","response_type","scope","state","code_challenge","code_challenge_method"] as const;
+  if(names.some(n=>p.getAll(n).length!==1))return null;
+  const v=Object.fromEntries(names.map(n=>[n,p.get(n)!])) as Inputs;
+  return key.test(v.client_id) && !!callbackURL(v.redirect_uri) && v.response_type==="code" &&
+    v.scope===scope && statePattern.test(v.state) && key.test(v.code_challenge) && v.code_challenge_method==="S256" ? v : null;
+}
+export async function validatedOAuthRequest(p:URLSearchParams) {
+  const params=authorizeInputs(p);
+  if(!params)return null;
+  const client=await getOAuthClient(params.client_id);
+  return client?.redirect_uri===params.redirect_uri ? {params,client}:null;
+}
+export function localOAuthPost(req:NextRequest) {
+  return req.headers.get("origin") === (process.env.VERCEL ? origin : req.nextUrl.origin) &&
+    (!req.headers.has("sec-fetch-site") || req.headers.get("sec-fetch-site")==="same-origin");
+}
+export async function readOAuthBody(req:NextRequest,mime:string,max=4096) {
+  if(req.headers.get("content-type")?.split(";")[0]!==mime || !req.body || Number(req.headers.get("content-length"))>max)return null;
+  const reader=req.body.getReader(); const data:Uint8Array[]=[]; let size=0;
+  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
+    if(size>max){await reader.cancel();return null;}data.push(value);}
+  return Buffer.concat(data).toString("utf8");
+}
+type CodeRow={client_id:string;uid:string;epoch:string;challenge:string;redirect_uri:string;expires_at:number};
+const clientInfo=(row:Row):OAuth.Client=>({id:row.id,grants:["authorization_code"],redirectUris:[row.redirect_uri]});
+const seconds=(d:Date)=>Math.floor(d.getTime()/1000);
+export function oauthServer(session?:string) {
+ const model: OAuth.AuthorizationCodeModel={
+  async getClient(id,secret) {
+    if(!session && (typeof secret!=="string" || !key.test(secret)))return false;
+    const row=await getOAuthClient(id);
+    if(!row)return null;
+    if(secret!=null && (!key.test(secret) || !key.test(row.secret_hash) ||
+      !timingSafeEqual(Buffer.from(digest(secret)),Buffer.from(row.secret_hash))))return null;
+    return clientInfo(row);
+  },
+  async validateScope(_user,_client,wanted){return wanted?.length===1 && wanted[0]===scope ? [scope] : false;},
+  async generateAuthorizationCode(){return random();},
+  async generateAccessToken(){return random();},
+  async saveAuthorizationCode(code,client,user) {
+    if(!session || !code.codeChallenge || code.codeChallengeMethod!=="S256")return false;
+    const ok=await store({op:"oauthSaveCode",session,client:client.id,redirect:code.redirectUri,hash:digest(code.authorizationCode),
+      subject:random(),epoch:random(),challenge:code.codeChallenge,expires:seconds(code.expiresAt)});
+    return ok ? {...code,client,user}:false;
+  },
+  async getAuthorizationCode(code){
+    if(!key.test(code))return false;
+    const row=await store<CodeRow|null>({op:"oauthCode",hash:digest(code)});
+    return row?{authorizationCode:code,expiresAt:new Date(row.expires_at*1000),redirectUri:row.redirect_uri,scope:[scope],
+      client:{id:row.client_id,grants:["authorization_code"],redirectUris:[row.redirect_uri]},
+      user:{id:row.uid,epoch:row.epoch},codeChallenge:row.challenge,codeChallengeMethod:"S256"}:false;
+  },
+  async revokeAuthorizationCode(code){return !!(await store({op:"oauthConsumeCode",hash:digest(code.authorizationCode)}));},
+  async saveToken(token,client,user){
+    if(!token.accessTokenExpiresAt)return false; // Intentionally do not persist or return the library-generated refresh token.
+    const ok=await store({op:"oauthSaveToken",client:client.id,uid:user.id,epoch:user.epoch,hash:digest(token.accessToken),expires:seconds(token.accessTokenExpiresAt)});
+    return ok?{accessToken:token.accessToken,accessTokenExpiresAt:token.accessTokenExpiresAt,scope:[scope],client,user}:false;
+  },
+  async getAccessToken(){return false;}, // userinfo uses the revocable, scoped D1 lookup below.
+ };
+ return new OAuth({model,allowEmptyState:false,authorizationCodeLifetime:180,accessTokenLifetime:900,requirePKCE:true});
+}
+export async function oauthIdentity(token:string){
+  return key.test(token)?store<{subject:string;name:string;handle:string}|null>({op:"oauthIdentity",hash:digest(token)}):null;
+}
