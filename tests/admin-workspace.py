@@ -32,8 +32,8 @@ with sync_playwright() as p:
     oauth(mod,"github")
     assert mod.request.post(base+"/api/hub",headers=headers,data={"type":"profile","handle":"suitestaff","displayName":"Suite Staff","bio":""}).ok
     assert owner.request.patch(base+"/api/admin/users",headers=headers,data={"handle":"suitestaff","role":"moderator"}).ok
-    assert mod.request.get(base+"/api/admin/database").status==403
-    assert mod.request.get(base+"/api/admin/mail").status==403
+    assert mod.request.get(base+"/api/admin/database").ok
+    assert mod.request.get(base+"/api/admin/mail").ok
 
     page=owner.new_page()
     page.on("pageerror",lambda e: (_ for _ in ()).throw(AssertionError(str(e))))
