@@ -804,13 +804,21 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
             FROM actor CROSS JOIN works w LEFT JOIN work_reviews r ON r.item=w.id LEFT JOIN creators c ON c.uid=w.uid
             WHERE (w.live=1 OR r.state IN ('pending','hidden','deleted')) AND (?='' OR instr(lower(w.title),?) OR instr(c.handle,?))
             ORDER BY (r.state='pending') DESC,w.updated DESC LIMIT 60`,
-          reports:`, merged AS (${mergedReports}) SELECT ${reportColumns}
+          reports:`, merged AS (${mergedReports}) SELECT ${reportColumns},
+            CASE WHEN comment IS NOT NULL AND EXISTS(SELECT 1 FROM users u CROSS JOIN actor
+              WHERE u.id=merged.subjectUid AND u.id<>actor.id AND NOT ${ownerSql("u")}) THEN 1 ELSE 0 END canWarn
             FROM merged WHERE EXISTS(SELECT 1 FROM actor)
             AND (?='' OR instr(lower(reason),?) OR instr(item||' '||handle,?))
             ORDER BY (state='open') DESC,created DESC LIMIT 60`,
-          comments:`SELECT p.id,p.item,c.handle,p.message,p.created
-            FROM actor CROSS JOIN comment_reviews p JOIN creators c ON c.uid=p.uid WHERE p.state='pending'
+          comments:`SELECT p.id,p.item,c.handle,p.message,p.created,
+              CASE WHEN u.id<>actor.id AND NOT ${ownerSql("u")} THEN 1 ELSE 0 END canWarn
+            FROM actor CROSS JOIN comment_reviews p JOIN creators c ON c.uid=p.uid JOIN users u ON u.id=p.uid WHERE p.state='pending'
             AND (?='' OR instr(lower(p.message),?) OR instr(c.handle,?)) ORDER BY p.created DESC LIMIT 60`,
+          "live-comments":`SELECT i.id,i.target item,c.handle,substr(i.message,1,800) message,i.stamp created,
+              CASE WHEN u.id<>actor.id AND NOT ${ownerSql("u")} THEN 1 ELSE 0 END canWarn
+            FROM actor CROSS JOIN interactions i JOIN works w ON w.id=i.target JOIN creators c ON c.uid=i.uid JOIN users u ON u.id=i.uid
+            WHERE i.kind='comment' AND w.live=1
+              AND (?='' OR instr(lower(i.message),?) OR instr(c.handle,?)) ORDER BY i.stamp DESC LIMIT 60`,
         };
         const {results}=await sql(`${cte}${cmd.view==="reports"?"":" "}${projections[cmd.view]}`,...context,cmd.term,cmd.term,cmd.term).run() as {results:unknown[]};
         return {role:viewer.role,[cmd.view]:results};
@@ -844,13 +852,27 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           WHERE id=? AND EXISTS(SELECT 1 FROM actor) RETURNING 1 ok`,...context,state,p.id));
       }
       if(p.type==="comment") {
+        if(p.action==="delete-live") return log(sql(`${cte} DELETE FROM interactions
+          WHERE id=? AND target=? AND kind='comment' AND EXISTS(SELECT 1 FROM actor)
+          AND EXISTS(SELECT 1 FROM works w WHERE w.id=interactions.target AND w.live=1)
+          RETURNING 1 ok`,...context,p.id,p.item));
+        if(p.action==="warn") return log(sql(`${cte} INSERT INTO private_warnings(uid,message,created)
+          SELECT u.id,?,? FROM actor CROSS JOIN users u
+          WHERE u.id=COALESCE(
+            (SELECT i.uid FROM interactions i JOIN works w ON w.id=i.target AND w.live=1
+              WHERE i.id=? AND i.target=? AND i.kind='comment'),
+            (SELECT p.uid FROM comment_reviews p JOIN works w ON w.id=p.item
+              WHERE p.id=? AND p.item=? AND p.state='pending' AND
+                (w.live=1 OR EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=w.id AND r.state='pending'))))
+          AND u.id<>actor.id AND ${protectedTarget} RETURNING 1 ok`,...context,p.message,Date.now(),p.id,p.item,p.id,p.item));
         if(p.action==="delete") return log(sql(`${cte} DELETE FROM comment_reviews WHERE id=? AND EXISTS(SELECT 1 FROM actor)
           RETURNING 1 ok`,...context,p.id));
-        return log(sql(`${cte} UPDATE comment_reviews SET state='approved' WHERE id=? AND state='pending'
+        return log(sql(`${cte} UPDATE comment_reviews SET state='approved',parent=CASE WHEN EXISTS(
+          SELECT 1 FROM interactions i WHERE i.id=comment_reviews.parent AND i.target=comment_reviews.item AND i.kind='comment'
+          ) THEN parent ELSE '' END WHERE id=? AND state='pending'
           AND ${notBanned("comment_reviews.uid")} AND EXISTS(SELECT 1 FROM actor)
           AND EXISTS(SELECT 1 FROM works w WHERE w.id=comment_reviews.item AND w.live=1
             AND ${commentAllowedSql.replaceAll("?", "comment_reviews.uid")})
-          AND (parent='' OR EXISTS(SELECT 1 FROM interactions WHERE id=comment_reviews.parent AND target=comment_reviews.item AND kind='comment'))
           RETURNING 1 ok`,...context,p.id));
       }
       if(p.action==="approve"||p.action==="restore") return log(sql(`${cte} UPDATE work_reviews SET state='approved',notice=''

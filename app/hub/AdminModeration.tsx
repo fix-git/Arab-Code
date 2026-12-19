@@ -16,17 +16,19 @@ const endpoint = "/api/admin/moderation";
 export type ModerationAccount = { handle: string; displayName: string; role: string; banUntil: number | null };
 type Overview = { users: number; works: number; live: number; pending: number; reports: number; banned: number; premoderation: boolean };
 type Work = { id: string; title: string; summary?: string; handle: string; kind: string; state: "live" | "hidden" | "pending" | "deleted"; updated: number };
-type Report = { id: string; item: string; source?: "guardian" | "agent"; kind?: "work" | "comment" | "chat"; category?: string; targetState?: "live" | "pending" | null; handle?: string; displayName?: string; comment?: string; commentText?: string | null; reason: string; state: "open" | "closed"; created: number };
-type PendingComment = { id: string; item: string; handle: string; message: string; created: number };
+type Report = { id: string; item: string; source?: "guardian" | "agent"; kind?: "work" | "comment" | "chat"; category?: string; targetState?: "live" | "pending" | null; handle?: string; displayName?: string; comment?: string; commentText?: string | null; canWarn?: number; reason: string; state: "open" | "closed"; created: number };
+type ModeratedComment = { id: string; item: string; handle: string; message: string; created: number; canWarn?: number };
 type Action =
   | { type: "ban"; handle: string; until: number | null }
   | { type: "warn"; handle: string; message: string }
   | { type: "work"; id: string; action: "hide" | "restore" | "delete" | "approve"; message?: string }
   | { type: "comment"; id: string; action: "approve" | "delete" }
+  | { type: "comment"; id: string; item: string; action: "delete-live" }
+  | { type: "comment"; id: string; item: string; action: "warn"; message: string }
   | { type: "report"; id: string; action: "close" | "reopen" }
   | { type: "premoderation"; enabled: boolean };
-type View = "overview" | "analytics" | "works" | "reports" | "accounts" | "comments";
-type Data = { role: AdminRole; overview?: Overview; analytics?: PlatformAnalytics; works?: Work[]; reports?: Report[]; guardianConfigured?: boolean; accounts?: ModerationAccount[]; comments?: PendingComment[] };
+type View = "overview" | "analytics" | "works" | "reports" | "accounts" | "comments" | "live-comments";
+type Data = { role: AdminRole; overview?: Overview; analytics?: PlatformAnalytics; works?: Work[]; reports?: Report[]; guardianConfigured?: boolean; accounts?: ModerationAccount[]; comments?: ModeratedComment[]; "live-comments"?: ModeratedComment[] };
 
 export async function readModeration(view: View, q = "", signal?: AbortSignal): Promise<Data> {
   const response = await fetch(endpoint + "?" + new URLSearchParams({ view, ...(q && { q }) }), { signal, cache: "no-store" });
@@ -286,28 +288,77 @@ export function AdminContent() {
   </>;
 }
 
-function AdminCommentsQueue() {
-  const { t, path } = useText();
-  const { data, failure, refresh } = useView("comments");
-  const actions = useAction(refresh);
-  if (!data?.comments || failure) return <ViewState {...{ failure, refresh }} variant="works"/>;
+function CommentAdminActions({ comment, live, actions }: {
+  comment: ModeratedComment; live: boolean; actions: ReturnType<typeof useAction>;
+}) {
+  const { t } = useText();
+  const [editing, setEditing] = useState(false);
+  const [warning, setWarning] = useState("");
+  const length = warning.trim().length;
+  async function warn() {
+    if (!length) return;
+    if (await actions.apply({ type: "comment", id: comment.id, item: comment.item, action: "warn", message: warning.trim() }, {
+      kind: "publish",
+      title: t("إرسال تحذير خاص؟", "Send a private warning?"),
+      description: t("الرسالة هتظهر لصاحب التعليق بس، داخل المنصة. التعليق مش هيتحذف بالإجراء ده.", "Only the commenter will receive this in the app. This does not remove the comment."),
+      action: t("أرسل التحذير", "Send warning"), preview: "@" + comment.handle + "\n\n" + warning.trim(),
+    })) { setWarning(""); setEditing(false); }
+  }
   return <>
+    <div className="ac-admin-actions">
+      <button className="ac-soft" type="button" disabled={actions.pending} onClick={() => void actions.apply(
+        live ? { type: "comment", id: comment.id, item: comment.item, action: "delete-live" } :
+          { type: "comment", id: comment.id, action: "delete" }, {
+          kind: "remove", title: t("حذف التعليق؟", "Delete this comment?"), action: t("احذف التعليق", "Delete comment"),
+          description: live ? t("التعليق ده هيتحذف من المنصة. الردود عليه هتفضل موجودة.", "This removes this comment only. Replies will remain.") :
+            t("التعليق ده هيتشال من قائمة المراجعة ومش هيتنشر.", "This removes the queued comment without publishing it."),
+          preview: "@" + comment.handle + "\n\n" + comment.message,
+        })}>{t("حذف التعليق", "Delete comment")}</button>
+      {!!comment.canWarn && comment.handle && <button className="ac-soft" type="button" disabled={actions.pending}
+        aria-expanded={editing} onClick={() => setEditing(v => !v)}>{t("إرسال تحذير", "Write warning")}</button>}
+    </div>
+    {editing && <div className="ac-admin-results">
+      <label className="ac-admin-field">{t("رسالة خاصة إلى", "Private message to")} <bdi>@{comment.handle}</bdi>
+        <textarea value={warning} onChange={e => setWarning(e.target.value)} rows={3} maxLength={720} dir="auto"/>
+      </label>
+      <button className="ac-soft" type="button" disabled={actions.pending || !length} onClick={() => void warn()}>{t("راجع التحذير", "Review warning")}</button>
+    </div>}
+  </>;
+}
+
+export function AdminCommentsQueue({ live = false }: { live?: boolean }) {
+  const { t, path } = useText();
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const view = live ? "live-comments" : "comments";
+  const { data, failure, refresh } = useView(view, query);
+  const actions = useAction(refresh);
+  const comments = data?.[view];
+  return <>
+    {live && <form role="search" className="ac-box ac-admin-search" onSubmit={e => {
+      e.preventDefault(); setQuery(search.trim());
+    }}>
+      <label htmlFor="admin-comment-search">{t("ابحث في التعليقات المنشورة بالنص أو باسم المستخدم", "Search published comments by text or username")}</label>
+      <div className="ac-admin-search-controls"><input id="admin-comment-search" maxLength={80} dir="auto" type="search" value={search}
+        onChange={e => setSearch(e.target.value)} /><button className="ac-btn" type="submit">{t("بحث","Search")}</button></div>
+    </form>}
     {actions.feedback}
-    {data.comments.length === 0 ? <AdminEmpty icon={MessageCircle} title={t("مفيش تعليقات مستنية مراجعة.", "No comments are awaiting review.")}/> :
-      <ul className="ac-admin-list">{data.comments.map(comment => <li className="ac-box ac-admin-results" key={comment.id}>
+    {!comments || failure ? <ViewState {...{ failure, refresh }} variant="works"/> :
+    comments.length === 0 ? <AdminEmpty icon={MessageCircle} title={live ? t("مفيش تعليقات منشورة في العرض ده.", "No published comments in this view.") :
+      t("مفيش تعليقات مستنية مراجعة.", "No comments are awaiting review.")}/> :
+      <ul className="ac-admin-list">{comments.map(comment => <li className="ac-box ac-admin-results" key={comment.id}>
         <small><bdi>@{comment.handle}</bdi></small>
         <p dir="auto" className="ac-admin-mail-text">{comment.message}</p>
         <div className="ac-admin-actions">
-          <Link className="ac-soft" href={path("work/" + comment.item)}>{t("افتح العمل", "Open work")}</Link>
-          {(["approve", "delete"] as const).map(action => {
-            const label = action === "approve" ? t("اعتماد التعليق", "Approve comment") : t("حذف التعليق", "Delete comment");
-            return <button key={action} className="ac-soft" type="button" disabled={actions.pending}
-              onClick={() => void actions.apply({ type: "comment", id: comment.id, action }, {
-                kind: action === "approve" ? "publish" : "remove", title: label, action: label,
-                description: t("راجع نص التعليق قبل تأكيد الإجراء.", "Review the comment before confirming."), preview: comment.message,
-              })}>{label}</button>;
-          })}
+          <Link className="ac-soft" href={path("work/" + comment.item) + (live ? "#comment-" + comment.id : "")}>
+            {live ? t("افتح التعليق", "Open comment") : t("افتح العمل", "Open work")}</Link>
+          {!live && <button className="ac-soft" type="button" disabled={actions.pending}
+            onClick={() => void actions.apply({ type: "comment", id: comment.id, action: "approve" }, {
+              kind: "publish", title: t("اعتماد التعليق", "Approve comment"), action: t("اعتماد التعليق", "Approve comment"),
+              description: t("راجع نص التعليق قبل تأكيد الإجراء.", "Review the comment before confirming."), preview: comment.message,
+            })}>{t("اعتماد التعليق", "Approve comment")}</button>}
         </div>
+        <CommentAdminActions {...{ comment, live, actions }}/>
       </li>)}</ul>}
   </>;
 }
@@ -366,6 +417,11 @@ export function AdminReports() {
             {report.commentText ? <blockquote dir="auto">{report.commentText}</blockquote> :
               <p>{t("التعليق مش متاح للعرض.", "The comment is no longer available.")}</p>}
           </div>}
+          {comment && report.comment && report.commentText && (report.targetState === "live" || report.targetState === "pending") &&
+            <CommentAdminActions live={report.targetState === "live"} actions={actions} comment={{
+              id: report.comment, item: report.item, handle: report.handle || "", message: report.commentText,
+              created: report.created, canWarn: report.canWarn,
+            }}/>}
           <small>{new Date(report.created).toLocaleString(en ? "en" : "ar-EG")}</small>
           <div className="ac-admin-actions">
             {linkToWork && <Link className="ac-soft" href={path("work/" + report.item) + (comment && report.comment && report.commentText ? "#comment-" + report.comment : "")}>{comment && report.comment && report.commentText ? t("افتح التعليق", "Open comment") : t("افتح العمل", "Open work")}</Link>}
