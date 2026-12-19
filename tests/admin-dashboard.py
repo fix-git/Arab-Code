@@ -32,7 +32,8 @@ with sync_playwright() as p:
     assert moderator.request.get(BASE+"/api/admin/database").status==403
     assert moderator.request.get(BASE+"/api/admin/support").status==403
     assert moderator.request.get(BASE+"/api/admin/support?team=1").status==403
-    assert browser.new_context().request.get(BASE+"/ar/admin").status==404
+    guest=browser.new_context().request.get(BASE+"/ar/admin",max_redirects=0)
+    assert guest.status==307 and guest.headers["location"].endswith("/ar/login")
 
     page=moderator.new_page()
     issues=[]
@@ -58,14 +59,14 @@ with sync_playwright() as p:
     assert not protected_requests,protected_requests
     support=page.get_by_role("tab",name="فريق الدعم")
     support.click()
-    expect(page.get_by_role("alert")).to_contain_text("اطلب من المالك")
+    expect(page.get_by_role("tabpanel",name="فريق الدعم").get_by_role("alert")).to_contain_text("اطلب من المالك")
     grant=owner.request.patch(BASE+"/api/admin/support",headers=H,data={"staffHandle":"dashmod","enabled":True})
     assert grant.ok,grant.text()
     page.get_by_role("tab",name="نظرة عامة").click()
     with page.expect_response(lambda r:r.url==BASE+"/api/admin/support" and r.status==200):
         support.click()
     expect(page.get_by_role("heading",name="صندوق الدعم")).to_be_visible()
-    expect(page.get_by_role("alert")).to_have_count(0)
+    expect(page.get_by_role("tabpanel",name="فريق الدعم").get_by_role("alert")).to_have_count(0)
     page.get_by_role("tab",name="نظرة عامة").click()
     expect(page.locator(".ac-overview-totals")).to_be_visible()
     assert page.locator("html").evaluate("(el)=>el.scrollWidth===el.clientWidth")
