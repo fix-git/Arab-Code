@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ArrowUpRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, CodeXml, FileText, Headphones, ShieldCheck } from "lucide-react";
-import { helpGroups, helpGuides, helpIndex, helpPath, type HelpLang } from "../../lib/help-content";
+import { ArrowUpRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, CodeXml, FileText, Headphones, ShieldCheck, UserRound, ShieldAlert, MessagesSquare } from "lucide-react";
+import { helpGroups, helpGuides, helpIndex, helpPath, sectionLink, type HelpLang } from "../../lib/help-content";
 import { articleShare } from "../../lib/help-sharing";
 import { supportAddress } from "../../lib/support-mail";
 import { PlatformBrand } from "../hub/PlatformBrand";
@@ -11,7 +11,7 @@ import "../hub/portal.css";
 import "./help.css";
 
 const companyLogo: string | null = null;
-const icons = {account: ShieldCheck, works:CodeXml, support:Headphones} as const;
+const icons = {account: ShieldCheck, works:CodeXml, profiles:UserRound, safety:ShieldAlert, community:MessagesSquare, support:Headphones} as const;
 type Guide = (typeof helpGuides)[number];
 const supportMail = "mailto:" + supportAddress;
 const firstPublished = "2026-12-19";
@@ -57,14 +57,14 @@ export function HelpCenter({lang, guide}: {lang:HelpLang; guide?:Guide}) {
       <PlatformBrand href={root} label={t("عرب كود، مركز المساعدة","Arab Code Help Center")}/>
       <span className="hc-top-label">{t("مركز المساعدة","Help center")}</span>
       <HelpSearch lang={lang} entries={entries}/>
-      <Link className="ac-btn hc-platform" href={"/"+lang}>{t("المنصة","Platform")}<ArrowUpRight aria-hidden/></Link>
+      <Link className="ac-btn hc-platform" aria-label={t("افتح المنصة","Open the platform")} href={"/"+lang}><span>{t("المنصة","Platform")}</span><ArrowUpRight aria-hidden/></Link>
       <HelpPreferences/>
     </header>
     {!guide ? <main id="help-content" tabIndex={-1} className="ac-main hc-index">
       <section className="ac-box hc-intro">
         <div className="hc-kicker"><BookOpen aria-hidden/>{t("دليل عرب كود","The Arab Code guide")}</div>
         <h1>{t("إزاي نقدر نساعدك؟","How can we help?")}</h1>
-        <p>{t("ابحث عن إجابة أو تصفّح مقالات الحساب والنشر والمشاريع.","Search for an answer or browse guides on accounts, publishing, and projects.")}</p>
+        <p>{t("ابحث عن إجابة، من إنشاء حساب ونشر مشروع لحد الخصوصية والتحذيرات والاستئناف.","Search for an answer, from creating an account and publishing to privacy, warnings, and appeals.")}</p>
         <HelpSearch lang={lang} entries={entries} prominent/>
       </section>
       <div className="ac-between hc-sections-head"><h2>{t("المقالات حسب القسم","Browse by topic")}</h2><small>{new Intl.NumberFormat(lang).format(helpGuides.length)} {t("مقالات","articles")}</small></div>
@@ -95,10 +95,13 @@ export function HelpCenter({lang, guide}: {lang:HelpLang; guide?:Guide}) {
               {share && <ArticleShare key={share.slug} lang={lang} article={share}/>}
             </div>
           </header>
-          {guide.sections.map(s=><section key={s.id} id={s.id} className="hc-article-section">
-            <h2>{s.title[lang]}</h2><p>{s.body[lang]}</p>
-            {s.signIn && <div className="ac-row" style={{marginTop:10}}><Link className="ac-soft" href={"/"+lang+"/login"}>{s.signIn[lang]}</Link></div>}
-          </section>)}
+          {guide.sections.map(s=>{
+            const link=sectionLink(s,lang);
+            return <section key={s.id} id={s.id} className="hc-article-section">
+              <h2>{s.title[lang]}</h2><p>{s.body[lang]}</p>
+              {link && <div className="ac-row hc-section-link"><Link className="ac-soft" href={link.href}>{link.label}</Link></div>}
+            </section>;
+          })}
           <SupportCallout lang={lang}/>
         </article>
         <section className="hc-related" aria-label={t("مقالات مرتبطة","Related articles")}>

@@ -1,4 +1,4 @@
-import { helpGuides, helpPath, type HelpLang } from "./help-content";
+import { helpGuides, helpPath, sectionLink, type HelpLang } from "./help-content";
 import { models } from "./models";
 import { siteOrigin } from "./site";
 
@@ -8,10 +8,11 @@ export function articleShare(lang:HelpLang, slug:unknown) {
   const url=siteOrigin+helpPath(lang,guide.slug);
   const title=guide.title[lang];
   const markdown=["# "+title,guide.summary[lang],
-    ...guide.sections.flatMap(section=>[
-      "## "+section.title[lang],section.body[lang],
-      ...(section.signIn?["["+section.signIn[lang]+"]("+siteOrigin+"/"+lang+"/login)"]:[]),
-    ]),
+    ...guide.sections.flatMap(section=>{
+      const link=sectionLink(section,lang);
+      return ["## "+section.title[lang], section.body[lang],
+        ...(link?["["+link.label+"]("+siteOrigin+link.href+")"]:[])];
+    }),
     (lang==="en"?"Source: ":"المصدر: ")+url].join("\n\n");
   const prompt=lang==="en"
     ? `Explain the Arab Code article “${title}” in simple terms and summarize the key steps. If you can’t open the link, ask me for the article text.\n\n${url}`

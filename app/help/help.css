@@ -10,7 +10,8 @@
 .hc nav {display:block;gap:0;color:inherit}
 .hc :is(ul,ol) {margin:0;padding:0;list-style:none}
 .hc .hc-top {gap:clamp(7px,1.3vw,17px)}
-.hc-top .ac-brand {flex:none}
+.hc-top .ac-brand {flex:none;white-space:nowrap}
+.hc-section-link {margin-block-start:10px}
 .hc-top-label {color:var(--sub);font-size:13px;border-inline-start:1px solid var(--border);padding-inline-start:12px;white-space:nowrap}
 .hc .hc-top .ac-search kbd {background:var(--paper);border:1px solid var(--border);border-radius:4px;padding-inline:4px;white-space:nowrap}
 .hc .hc-top .hc-platform svg {width:15px;height:15px}
@@ -119,9 +120,19 @@
   .hc-search-keys {display:none}
 }
 @media(max-width:415px) {
-  .hc .hc-top .ac-brand span {display:none}
-  .hc .hc-top .ac-brand svg {width:28px;height:28px}
+  .hc .hc-top .ac-brand svg {width:26px;height:26px}
+  .hc .hc-top .hc-platform {flex:0 0 auto;padding-inline:8px;white-space:nowrap}
   .hc .hc-top .ac-icon {min-height:39px;min-width:35px}
+}
+
+@media(max-width:365px) {
+  .hc .hc-top .hc-platform {min-width:35px;padding-inline:6px}
+  .hc-platform span {display:none}
+}
+
+@media(max-width:400px) {
+  .hc:lang(en) .hc-top .hc-platform {min-width:35px;padding-inline:6px}
+  .hc:lang(en) .hc-platform span {display:none}
 }
 
 .hc-share {position:relative;min-width:0}

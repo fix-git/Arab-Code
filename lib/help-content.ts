@@ -1,15 +1,20 @@
+import { additionalGuides } from "./help-more";
 import { supportAddress } from "./support-mail";
 
 export type HelpLang = "ar" | "en";
 type Local = Record<HelpLang, string>;
-type Section = { id: string; title: Local; body: Local; signIn?: Local };
-type Guide = { slug: string; group: GroupId; title: Local; summary: Local; terms: string; sections: Section[] };
-type GroupId = "account" | "works" | "support";
+type Destination = "login" | "settings" | "edit-profile" | "workspace" | "explore" | "saved" | "notifications" | "appeals" | "ai";
+type Section = { id: string; title: Local; body: Local; signIn?: Local; link?: { to: Destination; label: Local } };
+export type Guide = { slug: string; group: GroupId; title: Local; summary: Local; terms: string; sections: Section[] };
+type GroupId = "account" | "works" | "profiles" | "safety" | "community" | "support";
 const l = (ar: string, en: string): Local => ({ar,en});
 export const helpGroups = [
   { id: "account", title: l("الحساب وتسجيل الدخول","Accounts and sign-in"), summary: l("التفعيل، كلمة المرور، والوصول لحسابك.","Activation, passwords, and accessing your account.") },
   { id: "works", title: l("النشر والمشاريع","Publishing and projects"), summary: l("من أول مسودة لحد ما الناس تشوف شغلك.","From your first draft to sharing your work.") },
-  { id: "support", title: l("الملف الشخصي والدعم","Profiles and support"), summary: l("صورة حسابك وطريقة التواصل مع فريق الدعم.","Your profile picture and contacting support.") },
+  { id: "profiles", title: l("الملف الشخصي والخصوصية","Profiles and privacy"), summary: l("الصور والروابط والتوثيق وقوائم المتابعة.","Photos, links, badges, and following lists.") },
+  { id: "safety", title: l("الأمان وقرارات الإشراف","Safety and moderation"), summary: l("التحذيرات، الاستئناف، والإبلاغ عن مشكلة.","Warnings, appeals, and reporting a problem.") },
+  { id: "community", title: l("المجتمع والمساعد الذكي","Community and AI"), summary: l("اكتشف أعمالًا، احفظها، واضبط التفاعل معها.","Find and save work, and manage interactions.") },
+  { id: "support", title: l("التواصل مع الدعم","Contact support"), summary: l("إزاي توصف مشكلة لفريق عرب كود.","How to describe a problem to the Arab Code team.") },
 ] as const;
 export const helpGuides: Guide[] = [
   { slug:"activate-account", group:"account", title:l("تفعيل حسابك بالبريد الإلكتروني","Activate your account by email"),
@@ -46,7 +51,7 @@ export const helpGuides: Guide[] = [
       {id:"preview-or-cover",title:l("المعاينة والغلاف مش نفس الحاجة","A cover is not a running preview"),body:l("المعاينة بتعرض شكل العمل لو نوعه يدعم العرض داخل المتصفح. بعض المقتطفات وأنواع الكود ما لهاش معاينة تشغيل في استكشف، فهتشوف غلاف بدلها. الغلاف لوحده مش معناه إن الكود اشتغل.","A preview shows how a work looks when its type supports display in the browser. Some snippets and code types don’t show a running preview in Explore and get a cover instead. A cover alone doesn’t mean the code ran.")},
       {id:"find-preview",title:l("فين تلاقي التشغيل؟","Where to find the preview"),body:l("افتح صفحة العمل. لو زر «تشغيل» متاح، اضغط عليه لمعاينة النتيجة. لو مش موجود، تقدر تقرأ الكود أو الوصف بدل المعاينة.","Open the work page. If there’s a Run button, use it to preview the result. Otherwise, you can read the code or description.")},
     ]},
-  { slug:"profile-photo", group:"support", title:l("تغيير صورة الحساب أو الغلاف","Change your profile photo or cover"),
+  { slug:"profile-photo", group:"profiles", title:l("تغيير صورة الحساب أو الغلاف","Change your profile photo or cover"),
     summary:l("عدّل صورتك من الملف الشخصي، واعرف تعمل إيه لو الرفع ماكملش.","Update your photo from your profile and know what to do if the upload fails."),
     terms:"صوره بروفايل افاتار رفع صورة شخصية غلاف cover avatar upload profile",
     sections:[
@@ -60,7 +65,12 @@ export const helpGuides: Guide[] = [
       {id:"write",title:l("ابعت رسالة جديدة للدعم","Send a new support email"),body:l("بريد التفعيل والتنبيهات للإرسال فقط. افتح رسالة جديدة لبريد الدعم من الرابط أسفل المقال. ابعت وصف المشكلة كنص من غير مرفقات عشان ما تترفضش رسالة كبيرة.","Account and alerts emails only send messages. Use the link below to start a new support email. Describe the issue in text without attachments so an oversized message isn’t rejected.")},
       {id:"include", title:l("إيه اللي تكتبه في الرسالة؟","What to include"),body:l("حط عنوان قصير وواضح، ومعاه رابط الصفحة لو متاح، والخطوات اللي عملتها، ونص الخطأ. ما تبعتش كلمات مرور أو أكواد تفعيل أو استعادة.","Include a short subject, the page URL if available, the steps you took, and the error text. Don’t include passwords, activation links, or reset codes.")},
     ]},
+  ...additionalGuides,
 ];
+export function sectionLink(section: Section, lang: HelpLang) {
+  if (section.link) return { href: "/"+lang+"/"+section.link.to, label: section.link.label[lang] };
+  if (section.signIn) return { href: "/"+lang+"/login", label: section.signIn[lang] };
+}
 export const helpPath = (lang: HelpLang, slug?: string) => "/" + lang + "/help" + (slug ? "/articles/" + slug : "");
 export const helpIndex = (lang: HelpLang) => helpGuides.map(g => ({
   slug:g.slug, title:g.title[lang], summary:g.summary[lang],
