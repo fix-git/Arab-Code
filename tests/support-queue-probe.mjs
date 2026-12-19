@@ -13,7 +13,7 @@ let calls=0, answer={error:"invalid"};
 globalThis.fetch=async(url,r)=>{
   ++calls;
   assert.equal(url,"https://arabcode.bmg-inc.web.id/api/internal/support-ingress");
-  assert.equal(r.redirect,"error");
+  assert.equal(r.redirect,"manual");
   assert.equal(r.body,"{}");
   assert.equal(r.headers["x-support-signature"],createHmac("sha256",key).update(r.headers["x-support-time"]+"."+r.body).digest("base64url"));
   return Response.json(answer,{status:400});

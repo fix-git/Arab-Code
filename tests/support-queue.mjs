@@ -30,7 +30,7 @@ const calls=[];
 let mode="normal";
 globalThis.fetch=async(url,req)=>{
   assert.ok([canonical,alternate].includes(url));
-  assert.equal(req.redirect,"error");
+  assert.equal(req.redirect,"manual");
   assert.equal(req.headers["x-support-signature"],
     createHmac("sha256",key).update(req.headers["x-support-time"]+"."+req.body).digest("base64url"));
   calls.push(url);

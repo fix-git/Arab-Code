@@ -18,7 +18,7 @@ type Inbound = {
 };
 const ingress="https://arabcode.bmg-inc.web.id/api/internal/support-ingress";
 // This public production app alias is fixed and serves the same signed route.
-// Do not use a preview hostname or follow redirects with a signed payload.
+// Handle 3xx as delivery failure; the runtime must not follow redirects.
 const alternateIngress="https://arab-code-beta.vercel.app/api/internal/support-ingress";
 const limit=1_048_576;
 const encoder=new TextEncoder();
@@ -101,7 +101,7 @@ async function deliver(body:string, secret:string, probe=false) {
     try {
       const controller=new AbortController();
       timer=setTimeout(()=>{timedOut=true;controller.abort();},attempt===0?4500:6500);
-      response=await fetch(target,{method:"POST",redirect:"error",signal:controller.signal,
+      response=await fetch(target,{method:"POST",redirect:"manual",signal:controller.signal,
         headers:{"content-type":"application/json","x-support-time":time,"x-support-signature":signature},body});
     } catch(error) {
       transport.push({target:target===ingress?"canonical":"alternate",kind:failureKind(error,timedOut),

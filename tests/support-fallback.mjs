@@ -10,13 +10,13 @@ const to="support@mail.arabcode.bmg-inc.web.id", from="fixture@example.invalid";
 const key=randomBytes(32).toString("base64url");
 const raw=new TextEncoder().encode("From: "+from+"\r\nTo: "+to+"\r\nSubject: synthetic\r\n\r\nLocal test");
 const sender=()=>worker.email({to,from,rawSize:raw.length,raw:new Response(raw).body,setReject(){throw Error("reject");}},
-  {SUPPORT_INGRESS_KEY:key});
+  {SUPPORT_INGRESS_KEY:key,SUPPORT_LOCAL_DIRECT_FIXTURE:"1"});
 async function test(events,expected,shouldFail=false){
   const lib=globalThis.fetch;const warning=console.warn;const tries=[];const bodies=[];
   console.warn=()=>{};
   globalThis.fetch=async(url,o)=>{
     tries.push(url);bodies.push(o.body);
-    assert.equal(o.redirect,"error");
+    assert.equal(o.redirect,"manual");
     assert.equal(createHmac("sha256",key).update(o.headers["x-support-time"]+"."+o.body).digest("base64url"),o.headers["x-support-signature"]);
     const next=events.shift();
     assert.ok(next);
@@ -32,6 +32,7 @@ async function test(events,expected,shouldFail=false){
 await test([new TypeError("transport failure"),202],[canonical,alternate]);
 await test([503,202],[canonical,canonical]);
 await test([403],[canonical],true);
+await test([307],[canonical],true);
 await test([new TypeError("transport failure"),401],[canonical,alternate],true);
 await test([new TypeError("transport failure"),new TypeError("transport failure")],[canonical,alternate],true);
 console.log("PASS local MIME Worker: fixed beta fallback only on transport failure, no redirects, unchanged body/id, authenticated attempts, HTTP refusals fail closed");
