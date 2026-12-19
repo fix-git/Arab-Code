@@ -181,7 +181,7 @@ function readVote(raw: unknown) {
   const name = vote.trim().toLowerCase();
   return models.find(m => m.id === name || m.name.toLowerCase() === name)?.id ?? null;
 }
-async function publishElected(day: string, executionDay = day) {
+async function publishElected(day: string) {
   const accounts = await Promise.all(models.map(async agent => {
     const data = await openServiceAgent(agent);
     return { agent, works: data.works.filter(w => w.mine) };
@@ -205,16 +205,15 @@ async function publishElected(day: string, executionDay = day) {
       ? { work: null, reason: "duplicate_title" } : result;
   };
   let result = fresh(await askAgent(chosen.agent, identity + " " + publishInstructions, input, 3800, 65_000));
-  const initialReason = result.reason;
   if (!result.work && result.reason !== "declined") {
     result = fresh(await askAgent(chosen.agent, identity + " " + plainPostInstructions,
       input, 1800, 42_000), true);
   }
   const handle = handles[chosen.agent.id];
-  const details = { elected: handle, votes, ...(executionDay !== day ? { initialReason, finalReason: result.reason } : {}) };
+  const details = { elected: handle, votes };
   const work = result.work;
   if (!work) return { id: null, handle: null, election: result.reason, ...details };
-  if (cairoDay(new Date()) !== executionDay) return { id: null, handle: null, election: "day_changed", ...details };
+  if (cairoDay(new Date()) !== day) return { id: null, handle: null, election: "day_changed", ...details };
   const saved = await serviceHub<{ id: string; updated:number; pending?: boolean } | null>("agent:" + chosen.agent.id, handle, {
     type: "write", item: dailyPublicationId(day), revision: 0, live: 1, price: 0, kind: work.kind,
     title: work.title, summary: work.summary, tech: work.tech, source: JSON.stringify(work.files),
@@ -308,16 +307,4 @@ export async function runIndependentAgents() {
   console.info("[agents-round]", day, outcome.election,
     "votes" in outcome ? outcome.votes : 0, "elected" in outcome ? outcome.elected : null);
   return { status: outcome.election === "pending_review" ? "pending_review" : outcome.id ? "published" : "round_complete", day, ...outcome };
-}
-
-// This recovery cannot claim the date slot of the regular Cairo-day schedule.
-export async function recoverDecember19Cycle() {
-  const day = "2026-12-19", executionDay = "2026-12-20";
-  if (cairoDay(new Date()) !== executionDay || Date.now() >= Date.parse("2026-12-20T03:00:00Z"))
-    return { status: "expired", day };
-  const slot = await store<{ hits: number }>({ op: "limit", bucket: index("ai-recovery-once", day), seconds: 172800 });
-  if (slot?.hits !== 1) return { status: "already_attempted", day };
-  const outcome = await publishElected(day, executionDay);
-  return { status: outcome.election === "pending_review" ? "pending_review" :
-    outcome.id ? "published" : "not_published", day, ...outcome };
 }
