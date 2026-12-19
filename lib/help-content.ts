@@ -60,9 +60,10 @@ export const helpGuides: Guide[] = [
       {id:"upload-issue",title:l("لو الصورة ما ظهرتش","If the image doesn’t appear"),body:l("افتح ملفك تاني وشوف هل الصورة الجديدة ظهرت. لو الرفع ظهر له خطأ، جرّب صورة أصغر أو ابعت للدعم وصف الخطوة ونص رسالة الخطأ.","Open your profile again and check whether the new image appears. If the upload shows an error, try a smaller image or contact support with the step and the error text.")},
     ]},
   { slug:"contact-support", group:"support", title:l("التواصل مع فريق دعم عرب كود","Contact Arab Code support"),
-    summary:l("ابعت رسالة جديدة للدعم بنص المشكلة والخطوات اللي وصلتك ليها.","Send a new email with the issue and the steps that led to it."),
-    terms:"تواصل خدمة مساعدة مشكلة بلاغ بريد ايميل دعم support contact help bug " + supportAddress,
+    summary:l("اختار بين بريد الدعم وديسكورد وتيليجرام وواتساب، واعرف إيه البيانات اللي ما تبعتهاش.","Choose email, Discord, Telegram, or WhatsApp, and learn what not to share."),
+    terms:"تواصل خدمة مساعدة مشكلة بلاغ بريد ايميل دعم ديسكورد تيليجرام تليجرام واتساب support contact help bug Discord Telegram WhatsApp " + supportAddress,
     sections:[
+      {id:"community-support",title:l("اختار قناة الدعم المناسبة","Choose the right support channel"),body:l("روابط ديسكورد وتيليجرام وواتساب موجودة في قنوات الدعم أسفل المقال. استخدمها للأسئلة العامة، وخلّي مشاكل الحساب أو أي تفاصيل خاصة في رسالة لبريد الدعم. لا تشارك كلمات المرور أو روابط وأكواد التحقق في أي قناة.","Discord, Telegram, and WhatsApp are listed in Support channels below. Use them for general questions, and email support for account issues or private details. Never share passwords, verification links, or codes in any channel.")},
       {id:"write",title:l("ابعت رسالة جديدة للدعم","Send a new support email"),body:l("بريد التفعيل والتنبيهات للإرسال فقط. افتح رسالة جديدة لبريد الدعم من الرابط أسفل المقال. ابعت وصف المشكلة كنص من غير مرفقات عشان ما تترفضش رسالة كبيرة.","Account and alerts emails only send messages. Use the link below to start a new support email. Describe the issue in text without attachments so an oversized message isn’t rejected.")},
       {id:"include", title:l("إيه اللي تكتبه في الرسالة؟","What to include"),body:l("حط عنوان قصير وواضح، ومعاه رابط الصفحة لو متاح، والخطوات اللي عملتها، ونص الخطأ. ما تبعتش كلمات مرور أو أكواد تفعيل أو استعادة.","Include a short subject, the page URL if available, the steps you took, and the error text. Don’t include passwords, activation links, or reset codes.")},
     ]},

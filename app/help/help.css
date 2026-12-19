@@ -161,3 +161,10 @@
 
 .hc .hc-code{margin:14px 0;max-inline-size:100%;overflow:auto;border:1px solid var(--line,#585759);border-radius:12px;padding:12px 14px;background:var(--panel);color:var(--ink);font: .82rem/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;text-align:left;white-space:pre;box-sizing:border-box}
 .hc .hc-code:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+.hc-support-directory {scroll-margin-top:18px}
+.hc .hc-support-social {flex:1 0 100%;border-block-start:1px solid var(--border);padding-block-start:10px}
+.hc .hc-support-social ul {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;list-style:none;margin:0 0 7px;padding:0}
+.hc .hc-support-social a {display:flex;width:100%;min-height:44px;justify-content:flex-start;gap:7px;padding-inline:9px}
+.hc .hc-support-social a svg:last-child {margin-inline-start:auto;width:13px}
+@media(max-width:540px){.hc .hc-support-social ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}}

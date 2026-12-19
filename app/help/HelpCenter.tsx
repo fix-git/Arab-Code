@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, CodeXml, FileText, Headphones, ShieldCheck, UserRound, ShieldAlert, MessagesSquare } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, CodeXml, FileText, Headphones, Mail, MessageCircle, Send, ShieldCheck, UserRound, ShieldAlert, MessagesSquare } from "lucide-react";
 import { helpGroups, helpGuides, helpIndex, helpPath, sectionLink, type HelpLang } from "../../lib/help-content";
 import { articleShare } from "../../lib/help-sharing";
 import { supportAddress } from "../../lib/support-mail";
@@ -14,6 +14,12 @@ const companyLogo: string | null = null;
 const icons = {account: ShieldCheck, works:CodeXml, profiles:UserRound, safety:ShieldAlert, community:MessagesSquare, support:Headphones} as const;
 type Guide = (typeof helpGuides)[number];
 const supportMail = "mailto:" + supportAddress;
+const supportChannels = [
+  {href:"https://discord.gg/aBxqTvYp2",name:{ar:"سيرفر ديسكورد",en:"Discord server"},icon:MessagesSquare},
+  {href:"https://t.me/arab_code1",name:{ar:"جروب تيليجرام",en:"Telegram group"},icon:Send},
+  {href:"https://chat.whatsapp.com/JvIsngFNWwIEvacsMqKUzX?s=cl&p=a&iam=2",name:{ar:"جروب واتساب",en:"WhatsApp group"},icon:MessageCircle},
+] as const;
+const supportPath = (lang:HelpLang) => helpPath(lang,"contact-support")+"#support-channels";
 const firstPublished = "2026-12-19";
 
 function HelpFooter({lang}: {lang:HelpLang}) {
@@ -27,6 +33,7 @@ function HelpFooter({lang}: {lang:HelpLang}) {
       <Link href={helpPath(lang)}>{en?"Help center":"مركز المساعدة"}</Link>
       <Link href={"/"+lang}>{en?"Arab Code":"المنصة"}</Link>
       <Link href={"/"+lang+"/privacy"}>{en?"Privacy":"الخصوصية"}</Link>
+      <Link href={supportPath(lang)}>{en?"Support channels":"قنوات الدعم"}</Link>
       <a href={supportMail}>{en?"Email support":"راسل الدعم"}</a>
     </nav>
   </div></footer>;
@@ -77,7 +84,7 @@ export function HelpCenter({lang, guide}: {lang:HelpLang; guide?:Guide}) {
           </section>;
         })}
       </div>
-      <SupportCallout lang={lang}/>
+      <SupportCallout lang={lang} showChannels/>
     </main> : <main id="help-content" tabIndex={-1} className="hc-article-shell">
       <aside className="hc-rail"><CollectionNav lang={lang} current={guide}/></aside>
       <div className="hc-article-main">
@@ -103,7 +110,7 @@ export function HelpCenter({lang, guide}: {lang:HelpLang; guide?:Guide}) {
               {link && <div className="ac-row hc-section-link"><Link className="ac-soft" href={link.href}>{link.label}</Link></div>}
             </section>;
           })}
-          <SupportCallout lang={lang}/>
+          <SupportCallout lang={lang} showChannels={guide.slug==="contact-support"}/>
         </article>
         <section className="hc-related" aria-label={t("مقالات مرتبطة","Related articles")}>
           <h2>{t("مقالات مرتبطة","Related articles")}</h2>
@@ -114,10 +121,21 @@ export function HelpCenter({lang, guide}: {lang:HelpLang; guide?:Guide}) {
     <HelpFooter lang={lang}/>
   </div>;
 }
-function SupportCallout({lang}: {lang:HelpLang}) {
+function SupportCallout({lang,showChannels=false}: {lang:HelpLang; showChannels?:boolean}) {
   const en=lang==="en";
-  return <aside className="hc-support"><CircleHelp aria-hidden/><div>
-    <h2>{en?"Need a hand?":"لسه محتاج مساعدة؟"}</h2>
-    <p>{en?"Send a new email with a description of the issue. Please leave out attachments.":"ابعت رسالة جديدة فيها وصف المشكلة من غير مرفقات."}</p>
-  </div><a className="ac-soft" href={supportMail}>{en?"Email support":"راسل الدعم"}<ArrowUpRight aria-hidden/></a></aside>;
+  return <aside className={showChannels?"hc-support hc-support-directory":"hc-support"} id={showChannels?"support-channels":undefined} aria-labelledby="hc-support-title">
+    <CircleHelp aria-hidden/><div className="hc-support-copy">
+      <h2 id="hc-support-title">{showChannels?(en?"Talk to Arab Code support":"قنوات دعم عرب كود"):(en?"Need a hand?":"لسه محتاج مساعدة؟")}</h2>
+      <p>{en?"For account issues or anything private, send a new email without attachments.":"لو المشكلة تخص حسابك أو فيها بيانات خاصة، ابعت رسالة جديدة للدعم من غير مرفقات."}</p>
+    </div>
+    <a className="ac-soft" href={supportMail}><Mail aria-hidden/>{en?"Email support":"بريد الدعم"}<ArrowUpRight aria-hidden/></a>
+    {showChannels?<div className="hc-support-social">
+      <ul aria-label={en?"Community support":"قنوات التواصل"}>
+        {supportChannels.map(({href,name,icon:Icon})=><li key={href}>
+          <a className="ac-soft" href={href} target="_blank" rel="noopener noreferrer"><Icon aria-hidden/>{name[lang]}<ArrowUpRight aria-hidden/></a>
+        </li>)}
+      </ul>
+      <p>{en?"Don't share passwords, verification codes, or account details in group chats.":"ما تشاركش كلمة المرور، أكواد التحقق، أو بيانات حسابك في الجروبات."}</p>
+    </div>:<Link className="ac-soft" href={supportPath(lang)}>{en?"All support channels":"كل قنوات الدعم"}</Link>}
+  </aside>;
 }
