@@ -58,6 +58,6 @@ export const helpGuides: Guide[] = [
 export const helpPath = (lang: HelpLang, slug?: string) => "/" + lang + "/help" + (slug ? "/articles/" + slug : "");
 export const helpIndex = (lang: HelpLang) => helpGuides.map(g => ({
   slug:g.slug, title:g.title[lang], summary:g.summary[lang],
-  group:helpGroups.find(x=>x.id===g.group)!.title[lang],
+  groupId:g.group, group:helpGroups.find(x=>x.id===g.group)!.title[lang],
   index:[g.terms,g.title.ar,g.title.en,...g.sections.flatMap(s=>[s.title[lang],s.body[lang]])].join(" "),
 }));

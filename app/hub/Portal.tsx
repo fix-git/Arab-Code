@@ -40,7 +40,8 @@ import {
   Moon,
 
 } from "lucide-react";
-import { Mark, usePreferences } from "../Preferences";
+import { usePreferences } from "../Preferences";
+import { PlatformBrand } from "./PlatformBrand";
 import { pages, type Run } from "./pages";
 import {CommentHost} from "./Comments";
 import { CommentButton, Art, Grid, Empty, titleOf, MarkButton } from "./Components";
@@ -219,12 +220,7 @@ export default function Portal({
   const { works } = data;
   const unseen = events.filter((e) => e.stamp > me.seen).length;
   const avatar = <Avatar person={me} />;
-  const brand = (
-    <Link href={path(member ? "home" : "")} className="ac-brand" dir="ltr">
-      <Mark />
-      <span>Arab code</span>
-    </Link>
-  );
+  const brand = <PlatformBrand href={path(member ? "home" : "")} />;
   const tools = (
     <>
       <button
