@@ -11,7 +11,7 @@ export default async function Page({params}:{params:Promise<{lang:string}>}) {
  const user=await currentUser().catch(()=>undefined);
  if(user===null)redirect(`/${lang}/login`);
  return <main className={styles.wrap} lang={lang} dir={en?"ltr":"rtl"}>
-  <a className={styles.back} href={`/${lang}/settings#security`}>{en?"Back to account settings":"رجوع لإعدادات الحساب"}</a>
+  <a className={styles.back} href={`/${lang}/settings#oauth-apps`}>{en?"Back to account settings":"رجوع لإعدادات الحساب"}</a>
   <section className={styles.card}>
   <h1>{en?"OAuth Apps":"تطبيقات OAuth"}</h1>
   <p>{en?"Add Sign in with Arab Code to your server-side app, or review the apps you’ve authorized.":"ضيف «تسجيل الدخول بعرب كود» لتطبيقك، أو راجع التطبيقات اللي وافقت عليها."}</p>

@@ -10,3 +10,4 @@
 .actions,.confirm{display:flex;flex-wrap:wrap;gap:.45rem;margin-block:.8rem}.confirm p{flex-basis:100%;margin:0}
 .list{margin:0;padding:0;list-style:none}.list li{border-block-start:1px solid var(--line,#585759);padding:.7rem 0;display:flex;gap:.7rem;flex-wrap:wrap;justify-content:space-between;align-items:center}.list li>div:first-child{min-width:0}
 .card code{display:block;white-space:normal;overflow-wrap:anywhere;text-align:start;font-size:.82em}.details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.5rem;margin:1rem 0}.details dd{margin:0;overflow-wrap:anywhere}.details dt{font-weight:700}
+.card.embedded{border:0;padding:0;background:transparent}.embedded form:first-child{margin-block-start:0}

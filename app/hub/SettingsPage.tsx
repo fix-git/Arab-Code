@@ -1,18 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Bell, ChevronLeft, ChevronRight, CodeXml, Eye, Globe2, LockKeyhole, LogOut, Monitor, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, ChevronLeft, ChevronRight, CodeXml, Eye, Globe2, LockKeyhole, LogOut, Monitor, Plug, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { forgetChats, usePreferences } from "../Preferences";
 import { useEditorPreferences } from "./EditorPreferences";
 import { defaultMemberSettings, type CommentPolicy, type FollowingVisibility, type MemberSettings } from "../../lib/member-settings";
 import AccountSecuritySettings from "./AccountSecuritySettings";
+import OAuthApps from "./OAuthApps";
+import oauthStyles from "../oauth-provider.module.css";
 import { Avatar } from "./Profile";
 import type { Identity } from "../../lib/hub";
 import { useText } from "./Components";
 import "./settings.css";
 
-type Section = "editor" | "notifications" | "privacy" | "security";
+type Section = "editor" | "notifications" | "privacy" | "security" | "oauth-apps";
 type Account = { email: string; provider: string; verified: boolean; oauthApps?: boolean };
 type Localizer = (ar: string, en: string) => string;
 const groups = (t: Localizer) => [
@@ -20,6 +22,7 @@ const groups = (t: Localizer) => [
   { id: "notifications", icon: Bell, name: t("الإشعارات", "Notifications"), sub: t("الردود والإعجابات والمتابعات", "Replies, likes and follows") },
   { id: "privacy", icon: Eye, name: t("الخصوصية", "Privacy"), sub: t("المتابعة والمسودات والتعليقات", "Following, drafts and comments") },
   { id: "security", icon: ShieldCheck, name: t("الحساب والأمان", "Account & security"), sub: t("كلمة السر والجلسات المسجّلة", "Password and active sessions") },
+  { id: "oauth-apps", icon: Plug, name: t("تطبيقات OAuth", "OAuth Apps"), sub: t("سجّل تطبيقاتك وراجع التطبيقات المصرّح لها", "Register your apps and manage authorized access") },
 ] as const;
 
 function ModePreview({ mode }: { mode: "system" | "light" | "dark" }) {
@@ -55,13 +58,14 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
   const [status, setStatus] = useState<"error" | "saved" | "logout" | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const overviewHeading = useRef<HTMLHeadingElement>(null);
-  const controls = groups(t);
+  const oauthAvailable = !!account.oauthApps;
+  const controls = groups(t).filter(group => oauthAvailable || group.id !== "oauth-apps");
   const current = controls.find(s => s.id === section);
   const Arrow = en ? ChevronRight : ChevronLeft;
   useEffect(() => {
     const sync = () => {
       const value = window.location.hash.slice(1);
-      select(["editor", "notifications", "privacy", "security"].includes(value) ? value as Section : null);
+      select((["editor", "notifications", "privacy", "security"].includes(value) || (oauthAvailable && value === "oauth-apps")) ? value as Section : null);
     };
     sync();
     window.addEventListener("hashchange", sync);
@@ -70,7 +74,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("popstate", sync);
     };
-  }, []);
+  }, [oauthAvailable]);
 
   function openSection(id: Section) {
     const location = new URL(window.location.href);
@@ -159,6 +163,9 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
   const member = { ...(saved ?? defaultMemberSettings), ...pending };
   const language = en ? "en" : "ar";
   const detail = (() => {
+    if (section === "oauth-apps") return account.verified
+      ? <div className={`${oauthStyles.card} ${oauthStyles.embedded}`}><OAuthApps en={en} /></div>
+      : <p className="ac-pref-note" role="status">{t("يلزم حساب ببريد موثّق لإدارة تطبيقات OAuth.", "Verify your email to manage OAuth apps.")}</p>;
     if (section === "editor") return <div className="ac-pref-list">
       <Row title={t("حجم خط الكود", "Code font size")}>
         <select value={editor.fontSize} onChange={e => editor.setPreference("fontSize", Number(e.currentTarget.value) as typeof editor.fontSize)}>
@@ -181,7 +188,6 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
           {" · "}{account.verified ? t("موثّق", "Verified") : t("غير موثّق", "Not verified")}</small>
       </div>
       <AccountSecuritySettings provider={account.provider} />
-      {account.oauthApps && <Link className="ac-soft" href={path("account/oauth-apps")}><LockKeyhole size={18}/> {t("تطبيقات OAuth","OAuth Apps")}</Link>}
       <div className="ac-pref-footer"><button type="button" className="ac-soft" onClick={logout}><LogOut size={18} /> {t("تسجيل الخروج من الجهاز ده", "Sign out on this device")}</button>
       {status === "logout" && <small role="alert">{t("تعذّر تسجيل الخروج.", "Sign out failed.")}</small>}</div>
     </>;
@@ -237,7 +243,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
   const privacyLabel = member.commentPolicy === "followers" ? t("المتابعون فقط", "Followers only") :
     member.commentPolicy === "only_me" ? t("أنا فقط", "Only me") : t("كل الأعضاء", "All members");
   const currentSetting: Record<Section, string | null> = {
-    security: null, editor: `${editor.fontSize} px`,
+    security: null, "oauth-apps": null, editor: `${editor.fontSize} px`,
     notifications: saved && member.muteAgents ? t("الوكلاء مكتومون", "Agents muted") : null,
     privacy: saved ? privacyLabel : null,
   };
@@ -283,6 +289,11 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
           {listItem("security")}
         </div>
       </section>
+
+      {oauthAvailable && <section aria-labelledby="ac-pref-developers-group">
+        <h2 id="ac-pref-developers-group">{t("للمطورين", "For developers")}</h2>
+        <div className="ac-prefs-group">{listItem("oauth-apps")}</div>
+      </section>}
 
       <section aria-labelledby="ac-pref-appearance-group">
         <h2 id="ac-pref-appearance-group">{t("المظهر واللغة", "Appearance & language")}</h2>
