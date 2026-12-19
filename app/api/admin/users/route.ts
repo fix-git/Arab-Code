@@ -47,8 +47,8 @@ export async function PATCH(req: NextRequest) {
     if ("role" in input && (input.role === "moderator" || input.role === "member")) patch = { role: input.role };
     else if ("verification" in input && (input.verification === "none" || input.verification === "standard" || input.verification === "pro")) patch = { verification: input.verification };
     else return json({ error: "invalid" }, 400);
-    const result = await store<{ ok: true } | { error: "forbidden" | "missing" }>({ op: "adminUpdate", ...ctx, handle: input.handle, patch });
-    return "ok" in result ? json(result) : json(result, result.error === "missing" ? 404 : 403);
+    const result = await store<{ ok: true } | { error: "forbidden" | "missing" | "target_email_unverified" }>({ op: "adminUpdate", ...ctx, handle: input.handle, patch });
+    return "ok" in result ? json(result) : json(result, result.error === "missing" ? 404 : result.error === "target_email_unverified" ? 409 : 403);
   } catch (error) {
     return error instanceof SyntaxError ? json({ error: "invalid" }, 400) : json({ error: "service" }, 503);
   }

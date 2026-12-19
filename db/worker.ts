@@ -626,12 +626,20 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         cmd.ownerKey, cmd.hash, role, badge, cmd.handle, role, role, role, role, badge,
       ),cte,[cmd.ownerKey,cmd.hash],role ? "role" : "badge",cmd.handle,role ?? badge ?? "");
       if (saved) return { ok: true };
-      const missing = await sql(`${cte} SELECT 1 yes FROM actor
-        WHERE (? IS NULL OR actor.role='owner')
-          AND NOT EXISTS(SELECT 1 FROM creators c JOIN users u ON u.id=c.uid WHERE c.handle=?)`,
-        cmd.ownerKey, cmd.hash, role, cmd.handle,
-      ).first();
-      return { error: missing ? "missing" : "forbidden" };
+      // Explain a denied write only to the same live actor who would be
+      // allowed to perform it. The guarded write above remains authoritative.
+      const reason = await sql(`${cte}
+        SELECT CASE
+          WHEN u.id IS NULL THEN 'missing'
+          WHEN actor.role='owner' AND ?='moderator' AND NOT ${ownerSql("u")}
+            AND u.email_verified<>1 THEN 'target_email_unverified'
+          ELSE 'forbidden' END error
+        FROM actor LEFT JOIN creators c ON c.handle=?
+        LEFT JOIN users u ON u.id=c.uid
+        WHERE (? IS NULL OR actor.role='owner')`,
+        cmd.ownerKey, cmd.hash, role, cmd.handle, role,
+      ).first() as {error?:string}|null;
+      return { error: reason?.error ?? "forbidden" };
     }
     case "moderationNotices": {
       const {results}=await sql(`SELECT n.id,n.message,n.created FROM sessions s JOIN private_warnings n ON n.uid=s.user_id

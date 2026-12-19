@@ -54,7 +54,15 @@ function AdminAccount({ person, actor, access, onChange, onModeration }: { perso
         body: JSON.stringify({ handle: person.handle, ...change }),
       });
       if (!response.ok) {
-        setFeedback({ text: errorMessage(response.status, en), error: true });
+        const {error} = await response.json().catch(() => ({} as {error?:string}));
+        const text = error === "target_email_unverified"
+          ? t("بريد الحساب ده لسه مش مفعّل. اطلب منه يسجّل الدخول ويكمّل تفعيل البريد، وبعدها جرّب الترقية تاني.",
+            "This account’s email isn’t verified yet. Ask them to sign in and complete email verification, then try promoting them again.")
+          : error === "origin"
+            ? t("افتح صفحة الإدارة من رابط عرب كود الأساسي وحدّث الصفحة قبل ما تحاول تاني.",
+              "Open Admin on the main Arab Code domain and refresh before trying again.")
+            : errorMessage(response.status, en);
+        setFeedback({ text, error: true });
         return;
       }
       const data: { ok?: boolean } = await response.json();

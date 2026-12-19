@@ -34,7 +34,7 @@ if (process.env.ARAB_TEST_AGENT_PROBE || process.env.ARAB_TEST_AGENT_REQUESTED) 
   process.env.ARAB_AGENT_MANUAL_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 if (process.env.ARAB_TEST_EMAIL_OUT) {
-  process.env.ARAB_EMAIL_VERIFY = "1";
+  if (!process.env.ARAB_TEST_ROLE_REVERIFY) process.env.ARAB_EMAIL_VERIFY = "1";
   process.env.ARAB_RESEND_API_KEY = "test-only";
 }
 const db = new DatabaseSync(":memory:");
@@ -273,6 +273,10 @@ globalThis.fetch = async (input, init) => {
       "content-length",
       String((await req.clone().arrayBuffer()).byteLength),
     );
+    if (process.env.ARAB_TEST_ROLE_REVERIFY && process.env.ARAB_TEST_EMAIL_OUT) {
+      const fixture=await req.clone().json();
+      if (fixture.op==="adminSearch" && fixture.term==="fixture-turn-on-verification") process.env.ARAB_EMAIL_VERIFY="1";
+    }
     return worker.fetch(req, env);
   }
   if (url === "https://www.googleapis.com/oauth2/v3/certs")
