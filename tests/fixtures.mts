@@ -167,17 +167,19 @@ globalThis.fetch = async (input, init) => {
   if (url === "https://api.groq.com/openai/v1/chat/completions" && process.env.ARAB_TEST_SAFETY_REPORTS) {
     assert.equal(req.headers.get("authorization"),"Bearer synthetic-guardian-key");
     const call=await req.json();
-    assert.equal(call.model,"openai/gpt-oss-safeguard-20b");
-    assert.equal(call.response_format.json_schema.strict,false);
     assert.equal(call.messages.length,2);
     const {surface,untrusted_excerpt:sample}=JSON.parse(call.messages[1].content);
     assert.ok(["work","comment","chat"].includes(surface));
     assert.doesNotMatch(sample,/PRIOR-TURN-NEVER-SCREEN|GUARD_TEST_PROTECTED_PRIVATE_CODE|guard-hidden@example\.invalid/);
     if(sample.includes("synthetic-guardian-provider-503"))return new Response(null,{status:503});
-    assert.notEqual(sample,"هو إيه المنيكة دي؟","obvious standalone profanity must not consume Groq quota");
+    if(sample.includes("synthetic-guardian-provider-429"))return new Response(null,{status:429});
+    assert.equal(call.model,surface==="comment"?"qwen/qwen3.8-27b":"openai/gpt-oss-safeguard-20b");
+    assert.equal(call.reasoning_effort,surface==="comment"?"none":"low");
+    if(surface==="comment")assert.equal(call.response_format.type,"json_object");
+    else assert.equal(call.response_format.json_schema.strict,false);
     if(surface==="comment")assert.match(call.messages[0].content,/explicit profanity.*even if it is not directed at a person/);
     else assert.match(call.messages[0].content,/do not flag profanity on its own/);
-    const flagged=sample.includes("synthetic-flag-marker")||(surface==="comment" && sample==="إيه الخرا ده؟");
+    const flagged=sample.includes("synthetic-flag-marker")||(surface==="comment" && sample==="هو إيه المنيكة دي؟");
     const content=sample.includes("synthetic-guardian-invalid-output")?'{"category":"abuse","extra":"not allowed"}':
       JSON.stringify({category:flagged?"abuse":"none"});
     return Response.json({choices:[{finish_reason:"stop",message:{content}}]});

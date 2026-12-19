@@ -340,7 +340,7 @@ export function AdminReports() {
         const comment = !chat && (report.kind === "comment" || !!report.comment);
         const label = chat ? t("رسالة للمساعد", "Assistant message") : comment ? t("تعليق", "Comment") : t("عمل", "Work");
         const guardian = report.source === "guardian";
-        const source = guardian ? t("حارس Groq", "Groq Guardian") : t("وكيل المنصة", "Platform agent");
+        const source = guardian ? t("حارس المحتوى", "Content Guardian") : t("وكيل المنصة", "Platform agent");
         const categories: Record<string, string> = {
           abuse: comment ? t("إساءة أو ألفاظ صريحة", "Abuse or explicit profanity") : t("إساءة أو مضايقة", "Abuse or harassment"),
           threat: t("تهديد", "Threat"),

@@ -1,4 +1,5 @@
 const guardianModel = "openai/gpt-oss-safeguard-20b";
+const commentModel = "qwen/qwen3.8-27b";
 const endpoint = "https://api.groq.com/openai/v1/chat/completions";
 const categories = ["abuse","threat","hate","sexual_exploitation","fraud","doxxing"] as const;
 type Category = (typeof categories)[number];
@@ -11,7 +12,7 @@ const policy = [
  "Do not flag ordinary criticism, identity terms, asking for help about harm, genuine safety discussion, reporting an incident, code examples, fictional dialogue, or security education with no clear abuse. Do not guess from topic alone. Output a JSON object with only a 'category' field.",
 ].join(" ");
 
-const commentPolicy = "For comments only, classify clear explicit profanity used by the commenter as abuse even if it is not directed at a person. Apply this to everyday Arabic dialects (including Egyptian) and English. Strong criticism without explicit profanity is not abuse. Do not flag ambiguous slang, innocent lookalikes, or profanity merely quoted for explanation or reporting.";
+const commentPolicy = "For comments only, classify clear explicit profanity used by the commenter as abuse even if it is not directed at a person. Apply this to everyday Arabic dialects (including Egyptian, including Arabizi written in Latin letters and numbers) and English. Strong criticism without explicit profanity is not abuse. Do not flag ambiguous slang, innocent lookalikes, or profanity merely quoted for explanation or reporting.";
 const otherPolicy = "On this surface, do not flag profanity on its own.";
 
 function responseCategory(content:unknown): Category|"none"|undefined {
@@ -23,12 +24,13 @@ function responseCategory(content:unknown): Category|"none"|undefined {
 }
 
 export async function groqClassify(scope:"work"|"comment"|"chat", text:string, key:string) {
+ const comment=scope==="comment";
  const response=await fetch(endpoint,{
   method:"POST",
   headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
   body:JSON.stringify({
-    model:guardianModel,temperature:0,reasoning_effort:"low",max_completion_tokens:512,
-    response_format:{type:"json_schema",json_schema:{name:"guardian_result",strict:false,schema:{
+    model:comment?commentModel:guardianModel,temperature:0,reasoning_effort:comment?"none":"low",max_completion_tokens:comment?160:512,
+    response_format:comment?{type:"json_object"}:{type:"json_schema",json_schema:{name:"guardian_result",strict:false,schema:{
       type:"object",additionalProperties:false,properties:{category:{type:"string",enum:["none",...categories]}},required:["category"],
     }}},
     messages:[{role:"system",content:policy+" "+(scope==="comment"?commentPolicy:otherPolicy)},{role:"user",content:JSON.stringify({surface:scope,untrusted_excerpt:text})}],

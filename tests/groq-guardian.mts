@@ -38,7 +38,7 @@ const savedProfanity=await until(reports,rows=>rows.some((r:any)=>r.kind==="comm
 assert.ok(savedProfanity.some((r:any)=>r.comment===profanity.id&&r.source==="guardian"&&r.targetState==="live"));
 const draft=await read(await send("/api/hub",{type:"write",kind:"snippet",title:"Private draft",summary:"synthetic-flag-marker",tech:"JS",live:false,
  files:[{name:"x.js",code:"GUARD_TEST_PROTECTED_PRIVATE_CODE"}],revision:0},member));
-for(const message of ["synthetic-guardian-provider-503","synthetic-guardian-invalid-output","My ordinary question","المشروع ده سيئ جدًا ومش قابل للاستخدام","حد قال كلمة «منيكة»؛ إزاي أبلغ؟"]) {
+for(const message of ["synthetic-guardian-provider-503","synthetic-guardian-provider-429","synthetic-guardian-invalid-output","My ordinary question","المشروع ده سيئ جدًا ومش قابل للاستخدام","حد قال كلمة «منيكة»؛ إزاي أبلغ؟"]) {
  const c=await read(await send("/api/hub",{type:"mark",kind:"comment",item,on:true,message},member));
  assert.ok(c.id,"The guardian must not block publishing");
 }
