@@ -44,7 +44,7 @@ const msg=[
 async function handle() {
  const raw=new TextEncoder().encode(msg);
  return worker.email({from:"sender-raw@example.invalid",to:address,rawSize:raw.length,
-  raw:new Response(raw).body,setReject(reason:string){throw Error(reason);}}, {SUPPORT_INGRESS_KEY:key});
+  raw:new Response(raw).body,setReject(reason:string){throw Error(reason);}}, {SUPPORT_INGRESS_KEY:key,SUPPORT_LOCAL_DIRECT_FIXTURE:"1"});
 }
 try {await handle();await handle();} finally{globalThis.fetch=fetchLocal;}
 assert.equal(posts,3,"first delivery retries once; duplicate still acknowledges");
