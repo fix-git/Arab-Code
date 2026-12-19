@@ -3,7 +3,7 @@ import { supportAddress } from "../../lib/support-mail";
 import LoadingMark from "../LoadingMark";
 import { useEffect, useState, type FormEvent } from "react";
 import { PasswordField } from "./PasswordField";
-import Turnstile from "./Turnstile";
+import Turnstile,{turnstileEnabled} from "./Turnstile";
 import { Mark, usePreferences } from "../Preferences";
 import { GitHub, Google } from "./Providers";
 import styles from "./login.module.css";
@@ -18,7 +18,8 @@ type Notice =
   | "unavailable"
   | "username_taken"
   | "service"
-  | "emailSent";
+  | "emailSent"
+  | "captcha";
 
 export default function LoginForm({
   error,
@@ -39,6 +40,7 @@ export default function LoginForm({
   const [notice, setNotice] = useState<Notice | null>(error ? "oauth" : null);
   const [busy, setBusy] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [challengeRound,nextChallenge]=useState(0);
   const heading = register
     ? t("إنشاء حساب في Arab code", "Create your Arab code account")
     : t("تسجيل الدخول إلى Arab code", "Log in to Arab code");
@@ -46,6 +48,7 @@ export default function LoginForm({
     document.title = heading;
   }, [heading]);
   const messages: Record<Notice, string> = {
+    captcha: t("أعد التحقق قبل تسجيل الحساب.","Complete the verification again to register."),
     mismatch: t("كلمتا المرور غير متطابقتين.", "The passwords do not match."),
     invalid: t(
       "راجع البريد واسم المستخدم وكلمة المرور. الاسم من ٣ إلى ٣٢ حرفًا أو رقمًا أو شرطة، وكلمة المرور ١٥ حرفًا على الأقل.",
@@ -121,10 +124,13 @@ export default function LoginForm({
     } catch {
       setBusy(false);
       setNotice("service");
+    }finally{
+      if(action==="register"&&turnstileEnabled){setTurnstileToken("");nextChallenge(n=>n+1);}
     }
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(register&&turnstileEnabled&&!turnstileToken){setNotice("captcha");return;}
     const field = (id: string) =>
       (event.currentTarget.elements.namedItem(id) as HTMLInputElement).value;
     const password = field(register ? "reg-password" : "login-password");
@@ -260,8 +266,8 @@ export default function LoginForm({
               register
             />
           )}
-          {register && <Turnstile onToken={setTurnstileToken} />}
-          <button type="submit" disabled={busy} className={styles.primary}>
+          {register && <Turnstile key={challengeRound} action="signup" en={en} onToken={setTurnstileToken} />}
+          <button type="submit" disabled={busy||(register&&turnstileEnabled&&!turnstileToken)} className={styles.primary}>
             {busy
               ? t("جارٍ المتابعة…", "Please wait…")
               : register

@@ -12,6 +12,7 @@ try {
   globalThis.fetch = async (resource, init) => {
     const target = new URL(String(resource));
     assert.equal(target.origin, "https://arab-code-beta.vercel.app");
+    assert.equal(target.pathname, "/login");
     const headers = new Headers(init?.headers);
     assert.equal(headers.get("x-arab-client"), ip);
     assert.equal(headers.get("cookie"), "arab-lang=en; bmg-theme=dark");
@@ -20,6 +21,7 @@ try {
       init?.method,
       headers.get("x-arab-time"),
       ip,
+      "/login",
     ].join("\n");
     assert.equal(
       headers.get("x-arab-proof"),

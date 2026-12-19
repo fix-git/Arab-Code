@@ -40,8 +40,8 @@ export async function emailAuth(
       isWeakPassword(password, email)
     )
       return json({ error: "invalid" }, 400);
-    if (!(await captchaOk(req, data.turnstileToken)))
-      return json({ error: "invalid" }, 400);
+    if (!(await captchaOk(req, data.turnstileToken,"signup")))
+      return json({ error: "captcha" }, 400);
     const hash = await passwordHash(password);
     if (requiresEmailVerification()) {
       const [emailTaken, nameTaken] = await Promise.all([

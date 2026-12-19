@@ -1,3 +1,5 @@
+import {guardianRetry,readGuardianCoverage,type GuardianRetryCommand} from "./guardian-retry.ts";
+import { publicExplorePage, type ExploreCommand } from "./explore.ts";
 import {oauthStore,type OAuthProviderCommand} from "./oauth-provider.ts";
 import { addGuardianReport, guardianId, mergedReports, reportColumns, type GuardianReportCommand } from "./guardian-reports.ts";
 import {supportMail,type SupportCommand} from "./support-mail.ts";
@@ -409,6 +411,8 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | GuardianRetryCommand
+  | ExploreCommand
   | OAuthProviderCommand
   | GuardianReportCommand
   | {op:"resetPrepare";subject:string;proof:string}
@@ -506,6 +510,8 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     case "appealStaff":
       return runAppeals(sql,cmd,{actorSql,ownerSql,notBanned,
         log:(stmt:AppealStatement,ctx,keys,action,target)=>audited(db,stmt,ctx,keys,action,target)});
+    case "publicExplorePage":
+      return publicExplorePage(sql, cmd, badgeSql("c.uid"), teamBadgeSql);
     case "featuredFeed":
     case "featuredAdmin":
     case "featuredWrite":
@@ -537,7 +543,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       if (!await sql(`${owner} SELECT 1 ok FROM actor`, ...context).first()) return null;
       const observedAt = Date.now();
       const hour = Math.floor(observedAt / 3_600_000);
-      const [counts, latestAgentWork] = await Promise.all([
+      const [counts, latestAgentWork, guardian] = await Promise.all([
         sql(`${owner} SELECT h.signal, SUM(h.attempts) attempts, SUM(h.failures) failures,
           MAX(h.last_at) lastAt, MAX(h.last_failure_at) lastFailureAt
           FROM actor CROSS JOIN platform_health_hourly h
@@ -548,11 +554,12 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           AND w.uid IN ('agent:glm','agent:laguna','agent:qwen','agent:minimax')
           AND w.id GLOB 'agents-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
           ORDER BY w.id DESC LIMIT 1`, ...context).first(),
+        readGuardianCoverage(sql,owner,context,hour),
       ]);
       const empty: HealthActivity = { attempts: 0, failures: 0, lastAt: null, lastFailureAt: null };
       const recent: Record<HealthSignal, HealthActivity> = { activation_email: empty, profile_media: empty };
       for (const { signal, ...activity } of counts.results) if (healthSignals.includes(signal)) recent[signal] = activity;
-      return { observedAt, windowHours: healthWindowHours, recent, latestAgentWork };
+      return { observedAt, windowHours: healthWindowHours, recent, latestAgentWork, guardian };
     }
     case "adminMailRecipients": {
       const {hash,ownerKey,scope,handles}=cmd;
@@ -703,6 +710,10 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     // stub; historical reports remain visible and reviewable.
     case "safetyReport": return null;
     case "guardianReport": return addGuardianReport(sql, cmd);
+    case "guardianRetryPut":
+    case "guardianRetryClaim":
+    case "guardianRetryFinish":
+    case "guardianCoverage": return guardianRetry(sql,cmd);
     case "moderationRead":
     case "moderationWrite": {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.ownerKey)||!/^[a-zA-Z0-9_-]{43}$/.test(cmd.hash)) return null;

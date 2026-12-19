@@ -23,6 +23,7 @@ export async function GET(req: NextRequest) {
     const configured: HealthResponse["configured"] = {
       activation: !requiresEmailVerification() ? "disabled" : process.env.ARAB_RESEND_API_KEY?.trim() ? "configured" : "incomplete",
       media,
+      guardianConfigured: !!process.env.GROQ_API_KEY?.trim(),
       agentPublishingEnabled: process.env.ARAB_AGENT_PUBLISH === "1",
     };
     return json({ ...health, configured } satisfies HealthResponse);

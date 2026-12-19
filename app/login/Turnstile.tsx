@@ -1,64 +1,62 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect,useRef,useState } from "react";
 
 type TurnstileApi = {
-  render: (el: HTMLElement, opts: Record<string, unknown>) => string;
-  remove: (id: string) => void;
+  render(el: HTMLElement, opts: Record<string, unknown>): string;
+  remove(id: string): void;
 };
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-  }
-}
+declare global { interface Window { turnstile?: TurnstileApi } }
 
-// Renders nothing until NEXT_PUBLIC_TURNSTILE_SITE_KEY is configured at
-// build time. The server completes validation only when
-// TURNSTILE_SECRET_KEY is set (see lib/auth/captcha.ts); deploy both together.
-export default function Turnstile({ onToken }: { onToken: (token: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const callbackRef = useRef(onToken);
-  callbackRef.current = onToken;
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const siteKey=process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+export const turnstileEnabled=!!siteKey;
 
-  useEffect(() => {
-    if (!siteKey || !ref.current) return;
-    let widgetId = "";
-    const render = () => {
-      if (!window.turnstile || !ref.current || widgetId) return;
-      try {
-        widgetId = window.turnstile.render(ref.current, {
-          sitekey: siteKey,
-          callback: (t: string) => callbackRef.current(t),
-          "error-callback": () => callbackRef.current(""),
-          "expired-callback": () => callbackRef.current(""),
+export default function Turnstile({ action,onToken,en }: {
+  action:"signup"|"reset_password"; onToken:(token:string)=>void; en:boolean;
+}) {
+  const ref=useRef<HTMLDivElement>(null),callbackRef=useRef(onToken);
+  const [failed,setFailed]=useState(false),[attempt,retry]=useState(0);
+  useEffect(()=>{callbackRef.current=onToken;},[onToken]);
+  useEffect(()=>{
+    if(!siteKey||!ref.current)return;
+    let active=true,id:string|undefined;
+    setFailed(false);callbackRef.current("");
+    const fail=()=>{if(active){callbackRef.current("");setFailed(true);}};
+    const render=()=>{
+      if(!active||!window.turnstile||!ref.current||id)return;
+      try{
+        id=window.turnstile.render(ref.current,{
+          sitekey:siteKey,action,"refresh-expired":"auto",
+          size:"flexible",theme:"auto",
+          callback:(token:string)=>{if(active){setFailed(false);callbackRef.current(token);}},
+          "error-callback":fail,
+          "expired-callback":()=>{if(active)callbackRef.current("");},
+          "timeout-callback":fail,
         });
-      } catch {}
+      }catch{fail();}
     };
-    if (window.turnstile) {
-      render();
-    } else if (!document.getElementById("cf-turnstile-script")) {
-      const script = document.createElement("script");
-      script.id = "cf-turnstile-script";
-      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-      script.async = true;
-      script.onload = render;
-      document.head.appendChild(script);
-    } else {
-      const timer = setInterval(() => {
-        if (window.turnstile) {
-          clearInterval(timer);
-          render();
-        }
-      }, 200);
-      return () => clearInterval(timer);
+    let script=document.getElementById("cf-turnstile-script") as HTMLScriptElement|null;
+    if(!window.turnstile&&!script){
+      script=document.createElement("script");script.id="cf-turnstile-script";
+      script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async=true;document.head.appendChild(script);
     }
-    return () => {
-      try {
-        if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
-      } catch {}
+    script?.addEventListener("load",render);
+    script?.addEventListener("error",fail);
+    const timer=window.setTimeout(()=>{if(!window.turnstile)fail();},8000);
+    render();
+    return()=>{
+      active=false;window.clearTimeout(timer);
+      script?.removeEventListener("load",render);script?.removeEventListener("error",fail);
+      if(id)try{window.turnstile?.remove(id);}catch{}
     };
-  }, [siteKey]);
+  },[action,attempt]);
 
-  if (!siteKey) return null;
-  return <div ref={ref} />;
+  if(!siteKey)return null;
+  return <div><div ref={ref}/>{failed&&<p role="status">
+    {en?"Verification could not load. ":"التحقق ما اشتغلش. "}
+    <button type="button" onClick={()=>{
+      if(!window.turnstile)document.getElementById("cf-turnstile-script")?.remove();
+      retry(n=>n+1);
+    }}>{en?"Try again":"حاول تاني"}</button>
+  </p>}</div>;
 }

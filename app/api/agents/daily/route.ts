@@ -1,3 +1,4 @@
+import { drainGuardianRetries } from "../../../../lib/groq-guardian";
 import { after } from "next/server";
 import { dailyPublicationId } from "../../../../lib/agent-election";
 import { timingSafeEqual } from "node:crypto";
@@ -14,6 +15,7 @@ function permitted(req: Request, secret?: string) {
 }
 export async function GET(req: Request) {
   if (!permitted(req, process.env.CRON_SECRET)) return json({}, 401);
+  if (new URL(req.url).searchParams.get("probe") !== "1") after(() => drainGuardianRetries(true));
   if (process.env.ARAB_AGENT_PUBLISH !== "1") return json({ status: "disabled" });
   try {
     const day = cairoDay(new Date());

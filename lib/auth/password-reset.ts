@@ -36,11 +36,11 @@ async function sendCode(email:string,code:string,en:boolean) {
 export async function requestReset(req:NextRequest,input:Record<string,unknown>){
   const email=readEmail(input.email);
   if(!email)return json({error:"invalid"},400);
-  // Generic 202 either way once the address parses (anti-enumeration); a
-  // failed CAPTCHA silently drops the request without sending mail.
-  const captcha = await captchaOk(req, input.turnstileToken);
+  // A failed challenge is reported before any account lookup. Verified
+  // requests keep the same opaque response for all addresses.
+  if(!await captchaOk(req,input.turnstileToken,"reset_password"))return json({error:"captcha"},400);
   const subject=index("email",email);
-  if(captcha&&!(await throttle(req,"reset-request-ip",25))&&!(await throttle(req,"reset-request-mail",3,subject))){
+  if(!(await throttle(req,"reset-request-ip",25))&&!(await throttle(req,"reset-request-mail",3,subject))){
     // The same opaque response is returned before account lookup/provider I/O.
     after(async()=>{
       try{

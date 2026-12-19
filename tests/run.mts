@@ -5,6 +5,24 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 const verify = process.argv.includes("--verify-email");
+const name = process.argv.find(arg => arg.startsWith("--suite="))?.slice(8);
+const suites = {
+  appeals: () => import("./appeals.mts"),
+  moderation: () => import("./safety-moderation.mts"),
+  oauth: () => import("./oauth-provider.mts"),
+  guardian: () => import("./groq-guardian.mts"),
+  turnstile: () => import("./turnstile.mts"),
+  "comment-actions": () => import("./admin-comment-actions.mts"),
+};
+if (name && (!Object.hasOwn(suites,name) || verify || process.env.ARAB_TEST_AGENT_PROBE))
+  throw Error("Unknown or incompatible test suite");
+if (name) {
+  process.env.ARAB_TEST_BASE = "http://localhost:3281";
+  process.env.ARAB_ADMIN_OWNER_EMAIL = "qa@example.invalid";
+}
+if (name === "guardian" || name === "comment-actions") process.env.ARAB_TEST_SAFETY_REPORTS = "1";
+if(name==="oauth")process.env.ARAB_OAUTH_PROVIDER="1";
+if(name==="turnstile")process.env.ARAB_TEST_TURNSTILE="1";
 const out = verify ? mkdtempSync(join(tmpdir(), "arab-email-test-")) : "";
 if (verify) process.env.ARAB_TEST_EMAIL_OUT = join(out, "message.json");
 const server = spawn(
@@ -23,8 +41,10 @@ const server = spawn(
 );
 try {
   let ready = false;
-  server.stdout.on("data", (chunk) => {
-    if (chunk.toString().includes("Ready in")) ready = true;
+  let startup = "";
+  server.stdout.on("data", chunk => {
+    startup = (startup + chunk.toString()).slice(-2048);
+    if (startup.includes("Ready in")) ready = true;
   });
   for (let i = 0; i < 150 && !ready && server.exitCode === null; i++)
     await wait(100);
@@ -34,6 +54,7 @@ try {
     );
   if (verify) await import("./email-verification.mts");
   else if (process.env.ARAB_TEST_AGENT_PROBE) await import("./agent-output-probe.mts");
+  else if (name) await suites[name as keyof typeof suites]();
   else await import("./auth.mts");
 } finally {
   if (server.exitCode === null) {

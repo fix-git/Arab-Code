@@ -1,0 +1,47 @@
+name: Arab Code verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.24.0
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - name: Offline Worker and auth fixtures
+        shell: bash
+        run: |
+          worker="$RUNNER_TEMP/arab-store"
+          node scripts/worker-release.mjs bundle "$GITHUB_SHA" "$worker"
+          node scripts/worker-release.mjs verify "$GITHUB_SHA" "$worker"
+          node tests/worker-release.mts
+          node scripts/recovery-drill.mts
+          node tests/guardian-retry.mts
+          node tests/explore.mts
+          node tests/domain.mts
+          node tests/profile-links.mts
+          node tests/security-hardening.mts
+          export ARAB_TEST_WORKER_BUNDLE="$worker/worker.js"
+          node tests/hub.mts
+          npm run test:auth
+          npm run test:auth -- --verify-email
+          for suite in appeals moderation oauth guardian comment-actions turnstile; do
+            npm run test:auth -- "--suite=$suite"
+          done

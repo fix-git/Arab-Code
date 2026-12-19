@@ -14,6 +14,11 @@ export type HealthRead = {
   observedAt: number;
   windowHours: number;
   recent: Record<HealthSignal, HealthActivity>;
+  guardian?: {
+    rows: {kind:"work"|"comment"|"chat";checked:number;retrying:number;missed:number;limited:number}[];
+    backlog:number;
+    due:number;
+  };
   latestAgentWork: { id: string; updated: number } | null;
 };
 
@@ -22,5 +27,6 @@ export type HealthResponse = HealthRead & {
     activation: "disabled" | "incomplete" | "configured";
     media: "incomplete" | "configured";
     agentPublishingEnabled: boolean;
+    guardianConfigured?:boolean;
   };
 };

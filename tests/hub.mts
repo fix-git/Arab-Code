@@ -152,7 +152,7 @@ assert.equal(alex.bio, "**Developer**");
 assert.equal(alex.displayName, "Alex Dev");
 assert.equal(JSON.stringify(guest).includes("encrypted"), false);
 assert.deepEqual(await store({ op: "directory", term: "dev" }), [
-  { handle: "alex", displayName: "Alex Dev", avatar: "url1" },
+  { handle: "alex", displayName: "Alex Dev", avatar: "url1", verification: "none" },
 ]);
 assert.ok(
   await store({ ...media, previous: "url1", box: "encrypted2", url: "url2" }),

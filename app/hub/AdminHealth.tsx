@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Activity, Bot, Image, MailCheck, RefreshCw } from "lucide-react";
+import { Activity, Bot, Image, MailCheck, RefreshCw, ShieldCheck } from "lucide-react";
 import { useText } from "./Components";
 import type { HealthActivity, HealthResponse } from "../../lib/platform-health";
 import "./admin-health.css";
@@ -86,6 +86,21 @@ export function AdminHealth() {
             {activity(data.recent.activation_email)}
             <small>{t("قبول المزوّد للرسالة مش ضمان وصولها لصندوق الوارد.", "Provider acceptance does not prove inbox delivery.")}</small>
           </article>
+          {data.guardian && <article className="ac-box ac-health-card">
+            <div className="ac-health-card-head"><ShieldCheck aria-hidden/><h3>{t("حارس المحتوى", "Content Guardian")}</h3></div>
+            {data.configured.guardianConfigured===false && <p className="ac-health-error" role="status">{t("مفتاح Groq مش متاح. راجع الإعدادات.", "Groq is not configured. Check the deployment settings.")}</p>}
+            {(data.guardian.due>0 || data.guardian.rows.some(row=>row.missed>0 || row.limited>0)) && <p className="ac-health-error" role="status">{t(
+              "في فحوص ناقصة أو متأخرة. راجع حالة Groq وحدود الخطة وقائمة مراجعة المحتوى.",
+              "Some checks were missed or delayed. Check Groq availability, plan limits and the content review queue."
+            )}</p>}
+            {(["work","comment","chat"] as const).map(kind=>{
+              const row=data.guardian!.rows.find(r=>r.kind===kind);
+              const label=kind==="work"?t("الأعمال","Works"):kind==="comment"?t("التعليقات","Comments"):t("الشات الخاص","Private chat");
+              return <p key={kind}><strong>{label}</strong>{" · "}{t("اتراجع","Checked")}: {num.format(row?.checked??0)} · {t("فات الفحص","Missed")}: {num.format(row?.missed??0)} · {t("حد الاستخدام","Rate-limited")}: {num.format(row?.limited??0)}</p>;
+            })}
+            <p>{t("محتوى عام في انتظار إعادة الفحص","Public items waiting for retry")}: {num.format(data.guardian.backlog)} · {t("متأخر","Due")}: {num.format(data.guardian.due)}</p>
+            <small>{t("دي عدادات تشغيل، مش نسبة تغطية. الشات الخاص مش بيتخزّن لإعادة الفحص. البلاغات للمراجعة البشرية.","These are operational counts, not a coverage percentage. Private chat is never retained for retry. Reports require human review.")}</small>
+          </article>}
           <article className="ac-box ac-health-card">
             <div className="ac-health-card-head"><Image aria-hidden /><h3>{t("صور الملفات الشخصية", "Profile media")}</h3></div>
             {data.configured.media === "incomplete" && <p className="ac-health-error">{t("إعداد تخزين الصور ناقص.", "Media storage configuration is incomplete.")}</p>}

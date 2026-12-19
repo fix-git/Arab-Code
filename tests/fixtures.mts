@@ -104,9 +104,18 @@ if (process.env.ARAB_TEST_ADMIN_MAIL) {
   ]);
 }
 if (process.env.ARAB_TEST_SAFETY_REPORTS) process.env.GROQ_API_KEY = "synthetic-guardian-key";
+if (process.env.ARAB_TEST_TURNSTILE) process.env.TURNSTILE_SECRET_KEY="fixture-turnstile-only";
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
   const url = req.url;
+  if (process.env.ARAB_TEST_TURNSTILE && url==="https://challenges.cloudflare.com/turnstile/v0/siteverify") {
+    const payload=await req.json() as {secret:string;response:string};
+    assert.equal(payload.secret,"fixture-turnstile-only");
+    const action=payload.response==="fixture-registration-proof"?"signup":"reset_password";
+    return Response.json({success:["fixture-registration-proof","fixture-recovery-proof"].includes(payload.response),
+      hostname:"localhost",action});
+  }
+
   if (process.env.ARAB_TEST_SUPABASE && url.startsWith("https://fixture.supabase.co/")) {
     const id = /^https:\/\/fixture\.supabase\.co\/functions\/v1\/profile-media\/([A-Za-z0-9_-]{32})$/.exec(url)?.[1];
     assert.ok(id);

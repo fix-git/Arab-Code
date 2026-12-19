@@ -4,6 +4,7 @@ import OAuthApps from "./OAuthApps";
 import { supportAddress } from "../../lib/support-mail";
 import { agentBrand, isAgentHandle } from "../../lib/agent-identity";
 import {FeaturedWorks} from "./FeaturedWorks";
+import { Explore } from "./Explore";
 import {
   useOptimistic,
   useEffect,
@@ -101,9 +102,7 @@ export default function Portal({
   const [busy, transition] = useTransition();
   const [fold, Fold] = useState(false),
     [filter, F] = useState("all"),
-    [order, O] = useState("new"),
-    [message, notify] = useState(""),
-    [search, Q] = useState("");
+    [message, notify] = useState("");
   useEffect(() => {
     try {
       Fold(localStorage.getItem("ac-sidebar") === "compact");
@@ -314,12 +313,9 @@ export default function Portal({
         .toLowerCase()
         .includes(text.toLowerCase().trim()),
     );
-  const explorePeople = slug === "explore" ? new Map(people.map(person => [person.handle, person])) : undefined;
   const grid = (items: Work[]) =>
     items.length ? (
-      <Grid {...{ items, sources, run }} renderAuthor={explorePeople
-        ? w => <Byline person={w.displayName !== undefined ? w : explorePeople.get(w.handle) ?? w} />
-        : undefined} />
+      <Grid {...{ items, sources, run }} />
     ) : (
       <Empty
         href={path("explore")}
@@ -575,38 +571,11 @@ export default function Portal({
           </>
         );
       }
-      case "explore": {
-        const list = filtered(library.filter(byType), search);
-        if (order === "top")
-          list.sort((a, b) => b.likes + b.saves - a.likes - a.saves);
-        return (
-          <>
-            <FeaturedWorks />
-            <div className="ac-row ac-filters">
-              <input
-                type="search"
-                aria-label={title}
-                value={search}
-                onChange={(e) => Q(e.target.value)}
-                placeholder={t(
-                  "اسم العمل، اللغة، المطور…",
-                  "Title, language, creator…",
-                )}
-              />
-              <select
-                aria-label={t("الترتيب", "Sort")}
-                value={order}
-                onChange={(e) => O(e.target.value)}
-              >
-                <option value="new">{t("الأحدث", "Latest")}</option>
-                <option value="top">{t("الأكثر تفاعلاً", "Popular")}</option>
-              </select>
-            </div>
-            {category}
-            {grid(list)}
-          </>
-        );
-      }
+      case "explore":
+        return <>
+          <FeaturedWorks />
+          <Explore base={base} sources={sources} send={send} />
+        </>;
       case "community":
         return (
           <section className="ac-community-feed">

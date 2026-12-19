@@ -184,3 +184,5 @@ Articles are public and have stable URLs, linked headings and a local search ind
 The header uses the Arab Code brand mark. Once the company supplies a separate
 logo, put the asset in `public/` and set `companyLogo` in
 `app/help/HelpCenter.tsx` to its site-relative path.
+
+Maintainers: see the [release checklist](RELEASE.md) for CI, Worker verification, migrations, and production promotion.

@@ -41,12 +41,14 @@ export async function groqClassify(scope:"work"|"comment"|"chat", text:string, k
   const raw=response.headers.get(header);
   return raw && /^[0-9]{1,9}$/.test(raw)?Number(raw):null;
  };
+ const rawRetry=response.headers.get("retry-after");
+ const retryAfter=rawRetry && /^\d{1,8}$/.test(rawRetry)?Math.min(21600,Number(rawRetry)):undefined;
  const rate={requestsPerDay:limit("x-ratelimit-limit-requests"),tokensPerMinute:limit("x-ratelimit-limit-tokens")};
  if(!response.ok) {
   await response.body?.cancel();
-  return {status:response.status,category:undefined,rate};
+  return {status:response.status,category:undefined,rate,retryAfter};
  }
  const result=await response.json();
  const choice=result.choices?.[0];
- return {status:response.status,category:choice?.finish_reason==="stop"?responseCategory(choice.message?.content):undefined,rate};
+ return {status:response.status,category:choice?.finish_reason==="stop"?responseCategory(choice.message?.content):undefined,rate,retryAfter};
 }

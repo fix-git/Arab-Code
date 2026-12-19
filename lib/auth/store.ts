@@ -1,7 +1,7 @@
 import "server-only";
 import { createPrivateKey, sign } from "node:crypto";
 import type { Command } from "../../db/worker";
-import { securityEvent } from "../security-log";
+import { securityEvent } from "../security-log.ts";
 
 const storeUrl = "https://arab-code-store.arab-code-bmg.workers.dev/v1";
 
