@@ -11,6 +11,7 @@ export function articleShare(lang:HelpLang, slug:unknown) {
     ...guide.sections.flatMap(section=>{
       const link=sectionLink(section,lang);
       return ["## "+section.title[lang], section.body[lang],
+        ...(section.code?["```"+section.code.language+"\n"+section.code.source+"\n```"]:[]),
         ...(link?["["+link.label+"]("+siteOrigin+link.href+")"]:[])];
     }),
     (lang==="en"?"Source: ":"المصدر: ")+url].join("\n\n");

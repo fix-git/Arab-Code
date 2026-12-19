@@ -99,6 +99,7 @@ export function HelpCenter({lang, guide}: {lang:HelpLang; guide?:Guide}) {
             const link=sectionLink(s,lang);
             return <section key={s.id} id={s.id} className="hc-article-section">
               <h2>{s.title[lang]}</h2><p>{s.body[lang]}</p>
+              {s.code && <pre tabIndex={0} aria-label={t("مثال كود","Code example")} className="hc-code" dir="ltr"><code>{s.code.source}</code></pre>}
               {link && <div className="ac-row hc-section-link"><Link className="ac-soft" href={link.href}>{link.label}</Link></div>}
             </section>;
           })}

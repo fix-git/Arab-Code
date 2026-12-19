@@ -1,10 +1,11 @@
+import { oauthServerExample } from "./help-oauth-code";
 import { additionalGuides } from "./help-more";
 import { supportAddress } from "./support-mail";
 
 export type HelpLang = "ar" | "en";
 type Local = Record<HelpLang, string>;
-type Destination = "login" | "settings" | "settings#oauth-apps" | "edit-profile" | "workspace" | "explore" | "saved" | "notifications" | "appeals" | "ai";
-type Section = { id: string; title: Local; body: Local; signIn?: Local; link?: { to: Destination; label: Local } };
+type Destination = "login" | "settings" | "settings#oauth-apps" | "help/articles/oauth-apps" | "help/articles/oauth-backend" | "edit-profile" | "workspace" | "explore" | "saved" | "notifications" | "appeals" | "ai";
+type Section = { code?: { language: "js"|"sh"; source: string }; id: string; title: Local; body: Local; signIn?: Local; link?: { to: Destination; label: Local } };
 export type Guide = { slug: string; group: GroupId; title: Local; summary: Local; terms: string; sections: Section[] };
 type GroupId = "account" | "works" | "profiles" | "safety" | "community" | "support";
 const l = (ar: string, en: string): Local => ({ar,en});
@@ -84,13 +85,37 @@ export const helpGuides: Guide[] = [
         "Point your sign-in button to /ar/oauth/authorize or /en/oauth/authorize on arabcode.bmg-inc.web.id. Use Authorization Code with PKCE S256. Send client_id, redirect_uri, response_type=code, scope=profile, state, code_challenge, and code_challenge_method=S256. Generate a fresh state and PKCE verifier for each attempt and bind both to the session on your own website.")},
       {id:"exchange",title:l("٤. استبدل الكود واقرأ هوية المستخدم","4. Exchange the code and look up the user"),
        body:l("لما المستخدم يرجع لموقعك، طابق state مع القيمة اللي حفظتها قبل ما تكمل. من الخادم، ابعت POST إلى /api/oauth/token بصيغة application/x-www-form-urlencoded، مع بيانات العميل وgrant_type=authorization_code وcode وcode_verifier ورابط الرجوع نفسه. بعدها اطلب GET /api/oauth/userinfo باستخدام Authorization: Bearer مع رمز الوصول. اربط الحساب المحلي بالحقل id، مش باسم المستخدم. الكود صالح ٣ دقايق ولمرة واحدة، ورمز الوصول صالح ١٥ دقيقة.",
-        "When the user returns, compare state with the value you saved before continuing. From your server, POST to /api/oauth/token as application/x-www-form-urlencoded with your client credentials, grant_type=authorization_code, code, code_verifier, and the same callback URL. Then call GET /api/oauth/userinfo with the access token as Authorization: Bearer. Link the local account to id, not the username. The code expires in three minutes and is single-use; the access token lasts 15 minutes.")},
+        "When the user returns, compare state with the value you saved before continuing. From your server, POST to /api/oauth/token as application/x-www-form-urlencoded with your client credentials, grant_type=authorization_code, code, code_verifier, and the same callback URL. Then call GET /api/oauth/userinfo with the access token as Authorization: Bearer. Link the local account to id, not the username. The code expires in three minutes and is single-use; the access token lasts 15 minutes."),
+       link:{to:"help/articles/oauth-backend",label:l("دليل عملي لربط الباك إند","Read the backend integration guide")}},
       {id:"permissions",title:l("إيه اللي التطبيق بيشوفه؟","What does the app receive?"),
        body:l("بعد الموافقة، التطبيق بياخد معرّفًا ثابتًا خاصًا به، واسم العرض واسم المستخدم العامّين لو موجودين. مش بياخد البريد أو كلمة المرور، ومش مسموح له ينشر أو يعدّل باسم المستخدم. الخدمة OAuth 2.0 وليست OpenID Connect؛ مفيش ID token أو refresh token.",
         "After approval, the app receives an identifier stable for that app, plus the public display name and username when available. It doesn’t receive the email address or password, and it can’t publish or edit as the user. This is OAuth 2.0, not OpenID Connect. There is no ID token or refresh token.")},
       {id:"troubleshooting",title:l("لو الربط وقف أو عايز تلغي الوصول","Troubleshoot or revoke access"),
        body:l("لو ظهر «طلب تطبيق غير صالح»، راجع رابط الرجوع المسجّل وحقول الطلب. لو المستخدم رفض، خلّيه يرجع لموقعك من غير ما تنشئ جلسة. لو الكود انتهى أو اتستخدم، ابدأ محاولة جديدة. المستخدم يقدر يلغي الإذن من «تطبيقات سمحت لها بالدخول»؛ حذفك للتطبيق يلغي وصوله لكل المستخدمين.",
         "If you see an invalid application request, check the registered callback URL and request parameters. If a user declines, return them to your website without creating a session. If a code expired or was already used, start a new attempt. Users can revoke access under Authorized apps; deleting the app revokes access for everyone.")},
+    ]},
+  { slug:"oauth-backend", group:"account", title:l("ربط الباك إند بتطبيقات OAuth عرب كود","Connect your backend to Arab Code OAuth"),
+    summary:l("صمّم مسار بدء الدخول، ومسار الرجوع، وجلسة موقعك. مع مثال كامل بـ Node.js وExpress وRedis.","Build the sign-in start route, callback, and local session. Includes a complete Node.js, Express, and Redis example."),
+    terms:"ربط باك إند باك اند تطبيقات OAuth Express Node.js Redis backend server callback state PKCE S256 OAuth connect integration",
+    sections:[
+      {id:"architecture",title:l("قبل كتابة الكود: مساران وجلسة","Before you code: two routes and a session"),
+       body:l("زر «الدخول بعرب كود» عندك يفتح /auth/arabcode/start. المسار ده يحفظ state ومُحقّق PKCE في جلسة الخادم، ثم يوجّه المتصفح لشاشة موافقة عرب كود. بعد الموافقة يرجع المتصفح إلى /auth/arabcode/callback عندك. الباك إند وحده يبدّل الكود ويقرأ الهوية ثم ينشئ جلسة لموقعك. تقدر تطبّق نفس التصميم بـ Next.js أو Laravel أو Django؛ المثال هنا بـ Express.",
+        "Your Sign in with Arab Code button opens /auth/arabcode/start. That route stores state and a PKCE verifier in a server-side session, then sends the browser to Arab Code’s consent page. After consent, the browser returns to /auth/arabcode/callback on your site. Only the backend exchanges the code, looks up the user, and creates a local session. The structure also works in Next.js, Laravel, or Django; the sample uses Express."),
+       link:{to:"help/articles/oauth-apps",label:l("إنشاء تطبيق والحصول على بيانات الربط","Register an app and get credentials")}},
+      {id:"setup",title:l("١. اضبط الإعدادات على خادمك","1. Configure your server"),
+       body:l("سجّل رابط الرجوع الكامل في عرب كود؛ لازم يطابق ARAB_REDIRECT_URI حرفيًا. المثال يستخدم Node.js 22 أو أحدث وRedis خاص بجلسات موقعك. شغّله خلف خادم HTTPS عكسي على نفس الجهاز يضبط X-Forwarded-Proto، وخلي منفذ Node داخليًا. حط القيم الحقيقية في أسرار الاستضافة، واستخدم SESSION_SECRET عشوائي منفصل لا يقل عن ٣٢ حرفًا.",
+        "Register the full callback URL in Arab Code; it must exactly match ARAB_REDIRECT_URI. The example uses Node.js 22 or later and a private Redis service for your sessions. Run it behind a same-host HTTPS reverse proxy that sets X-Forwarded-Proto and keep the Node port private. Put real values in your host’s secret manager, and generate a separate random SESSION_SECRET at least 32 characters long."),
+       code:{language:"sh",source:"npm install express express-session redis connect-redis\n\n# Put the next five lines in your private .env file, then replace the placeholders:\nARAB_CLIENT_ID=replace-with-client-id\nARAB_CLIENT_SECRET=replace-with-client-secret\nARAB_REDIRECT_URI=https://example.com/auth/arabcode/callback\nSESSION_SECRET=replace-with-a-separate-random-secret\nREDIS_URL=redis://127.0.0.1:6379\n\n# Save the JavaScript below as server.mjs, then run:\nnode --env-file=.env server.mjs"}},
+      {id:"routes",title:l("٢. نفّذ بدء الدخول ومسار الرجوع","2. Implement the sign-in start and callback"),
+       body:l("المثال يولّد state مختلفًا لكل محاولة، ويستخدم PKCE S256. عند الرجوع، يتحقق من state قبل أي طلب إلى عرب كود، ثم يرسل الكود مع code_verifier وبيانات العميل إلى POST /api/oauth/token. يستخدم رمز الوصول من الخادم مع GET /api/oauth/userinfo، ويجدّد جلسة موقعك بعد النجاح. لا تضع Client Secret أو رمز الوصول في المتصفح.",
+        "The example generates fresh state for every attempt and uses PKCE S256. On return it checks state before making any Arab Code request, then sends the code with code_verifier and client credentials to POST /api/oauth/token. The server calls GET /api/oauth/userinfo with the access token and regenerates the local session after success. Never put the client secret or access token in the browser."),
+       code:{language:"js",source:oauthServerExample.trimEnd()}},
+      {id:"local-account",title:l("٣. اربط الهوية بحساب موقعك","3. Map the identity to a local account"),
+       body:l("المثال يعرض جلسة المستخدم في /me. في تطبيق حقيقي، اعمل جدول ربط بين معرّف المستخدم عندك وبين (المزوّد، Client ID، id اللي رجع من عرب كود)، وخلي الثلاثي فريدًا. لما نفس الهوية ترجع، افتح نفس الحساب المحلي. ما تربطش حسابًا موجودًا تلقائيًا بمجرد تطابق الاسم أو اسم المستخدم. لو هتتيح ربط حساب موجود، اطلب من صاحبه إنه يكون مسجّل الدخول عندك ويؤكد الربط.",
+        "The sample shows the session in /me. For a real app, store a unique mapping from (provider, Client ID, Arab Code id) to your local user ID. Returning identities should sign in to the same local account. Never auto-link an existing account by matching a display name or username. Offer explicit linking to someone who is already signed in locally.")},
+      {id:"test-flow",title:l("٤. اختبر الموافقة والرفض","4. Test approval and denial"),
+       body:l("افتح /auth/arabcode/start من نطاق موقعك. بعد الموافقة لازم /me يعرض الجلسة. جرّب الرفض كمان: مفيش جلسة جديدة. جرّب تغيير state في بيئة الاختبار: الطلب لازم يُرفض قبل طلب توكن. لو تبادل الكود فشل، راجع تطابق رابط الرجوع، وبيانات العميل، ومُحقّق PKCE؛ الكود صالح ٣ دقايق ولمرة واحدة. ما تسجّلش الكود أو الأسرار في سجلات التطبيق أو الخادم العكسي.",
+        "Open /auth/arabcode/start on your domain. After approval, /me should show the session. Also test denial: there should be no new session. In your test environment, change state: the callback should fail before requesting a token. If the exchange fails, check the exact callback URL, credentials, and PKCE verifier. The code lasts three minutes and is single-use. Don’t log the code or secrets in app or reverse-proxy logs.")},
     ]},
   ...additionalGuides,
 ];
