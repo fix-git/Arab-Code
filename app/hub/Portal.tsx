@@ -294,6 +294,7 @@ export default function Portal({
       <div className="ac-sidefoot">
         {tools}
         <Link href={path("privacy")}>{t("الخصوصية", "Privacy")}</Link>
+        <Link href={path("help")}>{t("مركز المساعدة", "Help center")}</Link>
         <a href={"mailto:"+supportAddress}>{t("الدعم", "Support")}</a>
       </div>
     </>

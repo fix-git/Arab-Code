@@ -282,7 +282,7 @@ export default function LoginForm({
         <p>
           <a className={styles.link} href={`/${lang}/privacy`}>
             {t("سياسة الخصوصية", "Privacy Policy")}
-          </a> · <a className={styles.link} href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
+          </a> · <a className={styles.link} href={`/${lang}/help`}>{t("مركز المساعدة","Help center")}</a> · <a className={styles.link} href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
         </p>
         <p dir="ltr">© 2026 Bmg, Inc.</p>
       </footer>

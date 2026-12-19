@@ -175,3 +175,12 @@ node tests/domain.mts
 ---
 
 © 2026 Bmg, Inc. — مشروع خاص، غير مرخّص كمصدر مفتوح حاليًا.
+
+### Public help center
+
+The Arabic and English help centers live at `/ar/help` and `/en/help`. Update
+`lib/help-content.ts` to maintain the article listings, locale copy and search terms.
+Articles are public and have stable URLs, linked headings and a local search index.
+The header uses the Arab Code brand mark. Once the company supplies a separate
+logo, put the asset in `public/` and set `companyLogo` in
+`app/help/HelpCenter.tsx` to its site-relative path.

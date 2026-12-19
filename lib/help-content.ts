@@ -1,0 +1,63 @@
+import { supportAddress } from "./support-mail";
+
+export type HelpLang = "ar" | "en";
+type Local = Record<HelpLang, string>;
+type Section = { id: string; title: Local; body: Local };
+type Guide = { slug: string; group: GroupId; title: Local; summary: Local; terms: string; sections: Section[] };
+type GroupId = "account" | "works" | "support";
+const l = (ar: string, en: string): Local => ({ar,en});
+export const helpGroups = [
+  { id: "account", title: l("الحساب وتسجيل الدخول","Accounts and sign-in"), summary: l("التفعيل، كلمة المرور، والوصول لحسابك.","Activation, passwords, and accessing your account.") },
+  { id: "works", title: l("النشر والمشاريع","Publishing and projects"), summary: l("من أول مسودة لحد ما الناس تشوف شغلك.","From your first draft to sharing your work.") },
+  { id: "support", title: l("الملف الشخصي والدعم","Profiles and support"), summary: l("صورة حسابك وطريقة التواصل مع فريق الدعم.","Your profile picture and contacting support.") },
+] as const;
+export const helpGuides: Guide[] = [
+  { slug:"activate-account", group:"account", title:l("تفعيل حسابك بالبريد الإلكتروني","Activate your account by email"),
+    summary:l("استخدم رابط التفعيل وكلمة المرور اللي سجلت بيها، واعرف تعمل إيه لو الرسالة ماوصلتش.","Use your activation link and original password, and find out what to do if the email doesn’t arrive."),
+    terms:"تسجيل حساب جديد تأكيد ايميل signup register verify verification",
+    sections:[
+      {id:"open-link",title:l("افتح رابط التفعيل","Open the activation link"),body:l("لو سجلت ببريد إلكتروني وكلمة مرور، افتح رسالة التفعيل واضغط على الرابط خلال ٣٠ دقيقة. اكتب نفس كلمة المرور اللي استخدمتها في التسجيل، وبعدها تقدر تدخل بحسابك.","If you signed up with email and a password, open the activation email and follow the link within 30 minutes. Enter the password you originally chose to finish setting up your account.")},
+      {id:"no-email",title:l("لو الرسالة ماوصلتش أو الرابط انتهى","If the email is missing or the link expired"),body:l("راجع كتابة البريد ومجلد الرسائل غير المرغوب فيها. لو الرابط انتهى والحساب لسه ما اتفعّلش، ابدأ التسجيل من جديد عشان يوصلك رابط حديث. لو المشكلة مستمرة، ابعت رسالة جديدة للدعم من غير ما تشارك كلمة المرور أو رابط التفعيل.","Check the email spelling and your spam folder. If the link expired before you activated the account, start signup again to get a new link. If you’re still stuck, email support without including your password or activation link.")},
+    ]},
+  { slug:"reset-password", group:"account", title:l("استعادة كلمة المرور","Reset your password"),
+    summary:l("استرجع حساب البريد بكود من ٨ أرقام، أو ارجع لمزوّد تسجيل الدخول.","Recover an email account with an eight-digit code, or use your sign-in provider."),
+    terms:"نسيت باسورد الباسورد كود رمز reset forgot password recovery",
+    sections:[
+      {id:"request-code", title:l("اطلب كود الاستعادة","Request a reset code"),body:l("من صفحة الدخول، افتح «نسيت كلمة المرور؟» واكتب بريد حسابك المفعّل. لو الحساب مسجّل ببريد وكلمة مرور، هيوصلك كود من ٨ أرقام صالح لمدة ١٠ دقايق. بعد تعيين كلمة مرور جديدة، سجّل دخولك من تاني على أجهزتك.","Choose “Forgot password?” on the sign-in page and enter your verified email. If you signed up with email and a password, you’ll get an eight-digit code valid for 10 minutes. After changing your password, sign in again on your devices.")},
+      {id:"provider",title:l("لو كنت بتدخل بجوجل أو GitHub","If you sign in with Google or GitHub"),body:l("استعادة الوصول لحساب جوجل أو GitHub بتتم عند المزوّد نفسه، مش بكود من عرب كود. ما تشاركش كود الاستعادة مع أي حد.","Recover your Google or GitHub account through that provider, not through an Arab Code code. Never share a reset code.")},
+    ]},
+  { slug:"publish-work", group:"works", title:l("انشر أول عمل على عرب كود","Publish your first work on Arab Code"),
+    summary:l("اختار نوع العمل، جهّز بياناته ومعاينته، وبعدها انشره.","Choose the work type, prepare its details and preview, then publish."),
+    terms:"بوست انشاء مقتطف مكون مشروع منتج صفحة html css snippet component create drafts",
+    sections:[
+      {id:"choose-type",title:l("اختار النوع المناسب","Choose the right type"),body:l("من «إنشاء»، اختار مشروع للملفات المتعددة، صفحة ويب لعمل HTML، مقتطف لجزء صغير من الكود، أو مكوّن قابل لإعادة الاستخدام. استخدم «منشور» لو هتشارك شرح أو تحديث نصي، و«منتج» لو هتعرض منتج.","From Create, choose a project for multiple files, a web page for HTML, a snippet for a small piece of code, or a component for reusable UI. Use Post for a written update or Product for a product listing.")},
+      {id:"before-publish",title:l("راجع شغلك قبل النشر","Review before publishing"),body:l("ضيف عنوان ووصف واضحين، واحفظه كمسودة لو لسه بتشتغل عليه. لو النوع بيدعم المعاينة، شغّلها وراجع النتيجة. قبل النشر، شيل أي مفاتيح خاصة أو بيانات مش عايزها تظهر للناس.","Add a clear title and description, and save a draft if it isn’t ready. If the work supports a preview, run it and check the result. Remove private keys and any information you don’t want to share before publishing.")},
+    ]},
+  { slug:"work-preview", group:"works", title:l("ليه بعض الأعمال ملهاش معاينة؟","Why don’t some works have a preview?"),
+    summary:l("فرق بين الغلاف ومعاينة التشغيل، واعرف إمتى الكود يتشغّل.","Tell the difference between a cover and a runnable preview."),
+    terms:"تشغيل غلاف جافاسكربت عرض preview run thumbnail javascript",
+    sections:[
+      {id:"preview-or-cover",title:l("المعاينة والغلاف مش نفس الحاجة","A cover is not a running preview"),body:l("المعاينة بتعرض شكل العمل لو نوعه يدعم العرض داخل المتصفح. بعض المقتطفات وأنواع الكود ما لهاش معاينة تشغيل في استكشف، فهتشوف غلاف بدلها. الغلاف لوحده مش معناه إن الكود اشتغل.","A preview shows how a work looks when its type supports display in the browser. Some snippets and code types don’t show a running preview in Explore and get a cover instead. A cover alone doesn’t mean the code ran.")},
+      {id:"find-preview",title:l("فين تلاقي التشغيل؟","Where to find the preview"),body:l("افتح صفحة العمل. لو زر «تشغيل» متاح، اضغط عليه لمعاينة النتيجة. لو مش موجود، تقدر تقرأ الكود أو الوصف بدل المعاينة.","Open the work page. If there’s a Run button, use it to preview the result. Otherwise, you can read the code or description.")},
+    ]},
+  { slug:"profile-photo", group:"support", title:l("تغيير صورة الحساب أو الغلاف","Change your profile photo or cover"),
+    summary:l("عدّل صورتك من الملف الشخصي، واعرف تعمل إيه لو الرفع ماكملش.","Update your photo from your profile and know what to do if the upload fails."),
+    terms:"صوره بروفايل افاتار رفع صورة شخصية غلاف cover avatar upload profile",
+    sections:[
+      {id:"edit-profile",title:l("عدّل الصور من ملفك الشخصي","Edit images from your profile"),body:l("افتح «ملفي» وبعدها «تعديل الملف الشخصي». اختار صورة حساب أو غلاف جديد، واستنى لحد ما التغيير يكمل. الصورة والغلاف إعدادين منفصلين.","Open My Profile, then Edit profile. Choose a new photo or cover and wait for the change to finish. Your photo and cover are separate settings.")},
+      {id:"upload-issue",title:l("لو الصورة ما ظهرتش","If the image doesn’t appear"),body:l("افتح ملفك تاني وشوف هل الصورة الجديدة ظهرت. لو الرفع ظهر له خطأ، جرّب صورة أصغر أو ابعت للدعم وصف الخطوة ونص رسالة الخطأ.","Open your profile again and check whether the new image appears. If the upload shows an error, try a smaller image or contact support with the step and the error text.")},
+    ]},
+  { slug:"contact-support", group:"support", title:l("التواصل مع فريق دعم عرب كود","Contact Arab Code support"),
+    summary:l("ابعت رسالة جديدة للدعم بنص المشكلة والخطوات اللي وصلتك ليها.","Send a new email with the issue and the steps that led to it."),
+    terms:"تواصل خدمة مساعدة مشكلة بلاغ بريد ايميل دعم support contact help bug " + supportAddress,
+    sections:[
+      {id:"write",title:l("ابعت رسالة جديدة للدعم","Send a new support email"),body:l("بريد التفعيل والتنبيهات للإرسال فقط. افتح رسالة جديدة لبريد الدعم من الرابط أسفل المقال. ابعت وصف المشكلة كنص من غير مرفقات عشان ما تترفضش رسالة كبيرة.","Account and alerts emails only send messages. Use the link below to start a new support email. Describe the issue in text without attachments so an oversized message isn’t rejected.")},
+      {id:"include", title:l("إيه اللي تكتبه في الرسالة؟","What to include"),body:l("حط عنوان قصير وواضح، ومعاه رابط الصفحة لو متاح، والخطوات اللي عملتها، ونص الخطأ. ما تبعتش كلمات مرور أو أكواد تفعيل أو استعادة.","Include a short subject, the page URL if available, the steps you took, and the error text. Don’t include passwords, activation links, or reset codes.")},
+    ]},
+];
+export const helpPath = (lang: HelpLang, slug?: string) => "/" + lang + "/help" + (slug ? "/articles/" + slug : "");
+export const helpIndex = (lang: HelpLang) => helpGuides.map(g => ({
+  slug:g.slug, title:g.title[lang], summary:g.summary[lang],
+  group:helpGroups.find(x=>x.id===g.group)!.title[lang],
+  index:[g.terms,g.title.ar,g.title.en,...g.sections.flatMap(s=>[s.title[lang],s.body[lang]])].join(" "),
+}));

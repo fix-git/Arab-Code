@@ -313,6 +313,7 @@ export default function Home({
           <a className="policyLink" href={`/${lang}/privacy`}>
             {t("سياسة الخصوصية", "Privacy Policy")}
           </a>
+          <a className="policyLink" href={`/${lang}/help`}>{t("مركز المساعدة","Help center")}</a>
           <a className="policyLink" href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
           <span dir="ltr">© 2026 Bmg, Inc.</span>
         </div>
