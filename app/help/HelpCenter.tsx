@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, CodeXml, FileText, Headphones, ShieldCheck } from "lucide-react";
 import { helpGroups, helpGuides, helpIndex, helpPath, type HelpLang } from "../../lib/help-content";
-import { siteOrigin } from "../../lib/site";
+import { articleShare } from "../../lib/help-sharing";
 import { supportAddress } from "../../lib/support-mail";
 import { PlatformBrand } from "../hub/PlatformBrand";
 import { HelpSearch } from "./HelpSearch";
 import { HelpPreferences } from "./HelpPreferences";
-import { ArticleLink, ArticleMenu } from "./HelpArticleControls";
+import { ArticleShare, ArticleMenu } from "./HelpArticleControls";
 import "../hub/portal.css";
 import "./help.css";
 
@@ -48,6 +48,7 @@ export function HelpCenter({lang, guide}: {lang:HelpLang; guide?:Guide}) {
   const en=lang==="en", t=(ar:string,english:string)=>en?english:ar;
   const root=helpPath(lang), entries=helpIndex(lang), Chevron=en?ChevronRight:ChevronLeft;
   const group=guide && helpGroups.find(g=>g.id===guide.group);
+  const share=guide && articleShare(lang,guide.slug);
   const related=guide && helpGuides.filter(g=>g.slug!==guide.slug).sort((a,b)=>Number(b.group===guide.group)-Number(a.group===guide.group)).slice(0,3);
   return <div className="ac ac-guest hc">
     <a className="hc-skip" href="#help-content">{t("انتقل للمحتوى","Skip to content")}</a>
@@ -91,7 +92,7 @@ export function HelpCenter({lang, guide}: {lang:HelpLang; guide?:Guide}) {
             <p>{guide.summary[lang]}</p>
             <div className="hc-article-tools">
               <time dateTime={firstPublished}>{t("نُشر في","Published")} {new Intl.DateTimeFormat(en?"en-GB":"ar-EG",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(firstPublished))}</time>
-              <ArticleLink lang={lang} url={siteOrigin+helpPath(lang,guide.slug)}/>
+              {share && <ArticleShare key={share.slug} lang={lang} article={share}/>}
             </div>
           </header>
           {guide.sections.map(s=><section key={s.id} id={s.id} className="hc-article-section"><h2>{s.title[lang]}</h2><p>{s.body[lang]}</p></section>)}

@@ -104,7 +104,7 @@ function pack(thread: Thread | undefined, text: string) {
   }
   return rows;
 }
-export default function Chat({ storageKey }: { storageKey: string }) {
+export default function Chat({ storageKey, article }: { storageKey: string; article?: { draft:string; model:string } }) {
   const { ask, modal } = useDecision();
   const prefs = usePreferences(),
     { en, t, lang } = prefs;
@@ -118,7 +118,7 @@ export default function Chat({ storageKey }: { storageKey: string }) {
     [active, activate] = useState(""),
     [loaded, ready] = useState(false);
   const current = threads.find((t) => t.id === active);
-  const [draft, write] = useState(""),
+  const [draft, write] = useState(article?.draft ?? ""),
     [busy, working] = useState(false),
     [notice, note] = useState(""),
     [down, jump] = useState(false);
@@ -200,12 +200,17 @@ export default function Chat({ storageKey }: { storageKey: string }) {
         );
       }
     } catch {}
+    if (article) {
+      // Start a fresh draft, not a continuation of an existing thread. Nothing is sent here.
+      activate("");
+      choose(models.find(m=>m.id===article.model)??models[2]);
+    }
     ready(true);
     return () => {
       controller.current?.abort();
       cancelAnimationFrame(frame.current);
     };
-  }, [storageKey]);
+  }, [storageKey, article]);
   useEffect(() => {
     if (!loaded || busy) return;
     try {

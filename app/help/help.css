@@ -123,3 +123,27 @@
   .hc .hc-top .ac-brand svg {width:28px;height:28px}
   .hc .hc-top .ac-icon {min-height:39px;min-width:35px}
 }
+
+.hc-share {position:relative;min-width:0}
+.hc-share-buttons {display:flex;align-items:center;gap:3px}
+.hc .hc-share-menu {position:relative;border:0}
+.hc .hc-share-menu summary {display:flex;justify-content:center;min-height:36px;width:36px;padding:4px}
+.hc .hc-share-menu summary svg {width:15px;height:15px;transform:none}
+.hc .hc-share-menu[open] summary svg {transform:rotate(180deg)}
+.hc-share-pop {
+  position:absolute;z-index:3;inset-block-start:calc(100% + 6px);inset-inline-end:0;
+  width: min(230px, calc(100vw - 42px));max-height: min(76dvh, 408px);overflow:auto;
+  padding:6px;border:1px solid var(--border);border-radius:11px;background:var(--panel);
+  box-shadow:0 12px 30px var(--shade);
+}
+.hc-share-pop small {display:block;padding:5px 8px;font-size:12px}
+.hc-share-pop small:not(:first-child) {border-block-start:1px solid var(--border);margin-top:5px}
+.hc .hc-share-pop :is(a,button) {width:100%;padding:6px 8px;min-height:37px;border-radius:8px;font-size:13px;text-align:start}
+.hc .hc-share-pop :is(a,button):hover {background:var(--tint)}
+.hc .hc-share-pop img {object-fit:contain;flex-shrink:0}
+.hc .hc-copy-status {display:block;font-size:12px;color:var(--rust);margin-top:4px}
+.hc .hc-share textarea {max-width:100%;margin-top:5px}
+@media(max-width:540px) {
+  .hc-share {margin-inline-start:auto}
+  .hc-share-pop {max-height: min(48dvh, 378px)}
+}
