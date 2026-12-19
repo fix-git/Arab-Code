@@ -34,7 +34,7 @@ function AdminAccount({ person, actor, access, onChange, onModeration }: { perso
   const [badge, setBadge] = useState<Verification>(person.verification);
   const [role, setRole] = useState<"member" | "moderator">(person.role === "moderator" ? "moderator" : "member");
   const [pending, setPending] = useState(false);
-  const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
+  const [feedback, setFeedback] = useState<{ text: string; error?: boolean; activationGuide?: boolean }>();
   const requestPending = useRef(false);
   const allowBadge = actor === "owner" || person.role === "member";
   const official = person.role === "official";
@@ -62,7 +62,7 @@ function AdminAccount({ person, actor, access, onChange, onModeration }: { perso
             ? t("افتح صفحة الإدارة من رابط عرب كود الأساسي وحدّث الصفحة قبل ما تحاول تاني.",
               "Open Admin on the main Arab Code domain and refresh before trying again.")
             : errorMessage(response.status, en);
-        setFeedback({ text, error: true });
+        setFeedback({ text, error: true, activationGuide: error === "target_email_unverified" });
         return;
       }
       const data: { ok?: boolean } = await response.json();
@@ -119,7 +119,12 @@ function AdminAccount({ person, actor, access, onChange, onModeration }: { perso
       )}
       </div>}
       {access && person.role === "member" && <AccountModeration account={access} onChange={onModeration} />}
-      {feedback && <p className={feedback.error ? "ac-admin-error" : "ac-admin-note"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
+      {feedback && <>
+        <p className={feedback.error ? "ac-admin-error" : "ac-admin-note"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>
+        {feedback.activationGuide && <Link className="ac-soft" href={path("help/articles/activate-account#existing-account")} target="_blank" rel="noopener noreferrer">
+          {t("دليل تفعيل الحساب الحالي","Existing account activation guide")}
+        </Link>}
+      </>}
     </li>
   );
 }

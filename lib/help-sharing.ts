@@ -8,7 +8,10 @@ export function articleShare(lang:HelpLang, slug:unknown) {
   const url=siteOrigin+helpPath(lang,guide.slug);
   const title=guide.title[lang];
   const markdown=["# "+title,guide.summary[lang],
-    ...guide.sections.flatMap(section=>["## "+section.title[lang],section.body[lang]]),
+    ...guide.sections.flatMap(section=>[
+      "## "+section.title[lang],section.body[lang],
+      ...(section.signIn?["["+section.signIn[lang]+"]("+siteOrigin+"/"+lang+"/login)"]:[]),
+    ]),
     (lang==="en"?"Source: ":"المصدر: ")+url].join("\n\n");
   const prompt=lang==="en"
     ? `Explain the Arab Code article “${title}” in simple terms and summarize the key steps. If you can’t open the link, ask me for the article text.\n\n${url}`

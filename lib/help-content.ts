@@ -2,7 +2,7 @@ import { supportAddress } from "./support-mail";
 
 export type HelpLang = "ar" | "en";
 type Local = Record<HelpLang, string>;
-type Section = { id: string; title: Local; body: Local };
+type Section = { id: string; title: Local; body: Local; signIn?: Local };
 type Guide = { slug: string; group: GroupId; title: Local; summary: Local; terms: string; sections: Section[] };
 type GroupId = "account" | "works" | "support";
 const l = (ar: string, en: string): Local => ({ar,en});
@@ -14,10 +14,16 @@ export const helpGroups = [
 export const helpGuides: Guide[] = [
   { slug:"activate-account", group:"account", title:l("تفعيل حسابك بالبريد الإلكتروني","Activate your account by email"),
     summary:l("استخدم رابط التفعيل وكلمة المرور اللي سجلت بيها، واعرف تعمل إيه لو الرسالة ماوصلتش.","Use your activation link and original password, and find out what to do if the email doesn’t arrive."),
-    terms:"تسجيل حساب جديد تأكيد ايميل signup register verify verification",
+    terms:"تسجيل حساب جديد حساب قديم تفعيل حساب موجود تفعيل البريد تأكيد ايميل signup register verify verification existing account legacy reverify",
     sections:[
       {id:"open-link",title:l("افتح رابط التفعيل","Open the activation link"),body:l("لو سجلت ببريد إلكتروني وكلمة مرور، افتح رسالة التفعيل واضغط على الرابط خلال ٣٠ دقيقة. اكتب نفس كلمة المرور اللي استخدمتها في التسجيل، وبعدها تقدر تدخل بحسابك.","If you signed up with email and a password, open the activation email and follow the link within 30 minutes. Enter the password you originally chose to finish setting up your account.")},
-      {id:"no-email",title:l("لو الرسالة ماوصلتش أو الرابط انتهى","If the email is missing or the link expired"),body:l("راجع كتابة البريد ومجلد الرسائل غير المرغوب فيها. لو الرابط انتهى والحساب لسه ما اتفعّلش، ابدأ التسجيل من جديد عشان يوصلك رابط حديث. لو المشكلة مستمرة، ابعت رسالة جديدة للدعم من غير ما تشارك كلمة المرور أو رابط التفعيل.","Check the email spelling and your spam folder. If the link expired before you activated the account, start signup again to get a new link. If you’re still stuck, email support without including your password or activation link.")},
+      {id:"existing-account",title:l("تفعيل بريد حساب موجود","Verify the email on an existing account"),
+        body:l("لو عندك حساب قديم ببريد وكلمة مرور وبريدك لسه مش مفعّل، سجّل الدخول بنفس البريد وكلمة مرورك الحالية. افتح رسالة التفعيل اللي جاية من accounts@mail.arabcode.bmg-inc.web.id، واكتب كلمة مرورك على صفحة عرب كود نفسها فقط. لو الرابط انتهى، سجّل الدخول بنفس الطريقة عشان تطلب رابط جديد؛ مش محتاج تفتح حساب جديد أو تختار الدخول بجوجل. تفعيل البريد مش هو شارة التوثيق جنب الاسم.",
+          "If you already have an email-and-password account with an unverified email, sign in with the same email and your current password. Open the activation email from accounts@mail.arabcode.bmg-inc.web.id and enter your password only on the Arab Code page. If the link expires, sign in the same way to request a new one. Don’t create a new account or switch to Google sign-in. Email verification is separate from the public profile badge."),
+        signIn:l("افتح صفحة تسجيل الدخول","Open the sign-in page")},
+      {id:"no-email",title:l("لو الرسالة ماوصلتش أو الرابط انتهى","If the email is missing or the link expired"),
+        body:l("راجع كتابة البريد ومجلد الرسائل غير المرغوب فيها. لو كنت بتسجّل حساب جديد لأول مرة ولسه ما اتفعّلش، ممكن تبدأ التسجيل من جديد لطلب رابط حديث. أما لو الحساب موجود أصلًا، اطلب الرابط من تسجيل الدخول. لو المشكلة مستمرة، راسل الدعم من غير ما تشارك كلمة المرور أو رابط التفعيل.",
+          "Check the email spelling and your spam folder. If you were creating a brand-new account and never activated it, start signup again for a new link. If your account already exists, request the link by signing in instead. If you’re still stuck, email support without including your password or activation link.")},
     ]},
   { slug:"reset-password", group:"account", title:l("استعادة كلمة المرور","Reset your password"),
     summary:l("استرجع حساب البريد بكود من ٨ أرقام، أو ارجع لمزوّد تسجيل الدخول.","Recover an email account with an eight-digit code, or use your sign-in provider."),

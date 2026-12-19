@@ -95,7 +95,10 @@ export function HelpCenter({lang, guide}: {lang:HelpLang; guide?:Guide}) {
               {share && <ArticleShare key={share.slug} lang={lang} article={share}/>}
             </div>
           </header>
-          {guide.sections.map(s=><section key={s.id} id={s.id} className="hc-article-section"><h2>{s.title[lang]}</h2><p>{s.body[lang]}</p></section>)}
+          {guide.sections.map(s=><section key={s.id} id={s.id} className="hc-article-section">
+            <h2>{s.title[lang]}</h2><p>{s.body[lang]}</p>
+            {s.signIn && <div className="ac-row" style={{marginTop:10}}><Link className="ac-soft" href={"/"+lang+"/login"}>{s.signIn[lang]}</Link></div>}
+          </section>)}
           <SupportCallout lang={lang}/>
         </article>
         <section className="hc-related" aria-label={t("مقالات مرتبطة","Related articles")}>
