@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Search, X } from "lucide-react";
+import { AdminLoading } from "./AdminLoading";
 import { useText } from "./Components";
 import { adminError } from "./AdminModeration";
 
@@ -138,7 +139,7 @@ export function AdminMail() {
     {error && <div className="ac-box ac-admin-results"><p className="ac-admin-error" role="alert">{error}</p>
       {!senders && <button className="ac-soft" type="button" onClick={() => refresh(n => n + 1)}>{t("حاول تاني", "Try again")}</button>}
     </div>}
-    {!senders && !error && <p role="status">{t("جارٍ تحميل المرسلين…", "Loading senders…")}</p>}
+    {!senders && !error && <AdminLoading en={en} />}
     {senders?.length === 0 && <p className="ac-box" role="status">{t("مفيش عناوين مُرسلة موثّقة متاحة.", "No verified senders are available.")}</p>}
     {!!senders?.length && (
       <>
@@ -159,7 +160,7 @@ export function AdminMail() {
                 <button className="ac-soft" type="submit" disabled={lookupPending || pending || !search.trim()}><Search aria-hidden /> {t("بحث", "Search")}</button>
               </div>
             </form>
-            {lookupPending && <p role="status">{t("جارٍ البحث…", "Searching…")}</p>}
+            {lookupPending && <AdminLoading en={en} variant="accounts" />}
             {lookupError && <p className="ac-admin-error" role="alert">{lookupError}</p>}
             {people?.length === 0 && <p role="status">{t("مفيش نتائج.", "No results.")}</p>}
             <div className="ac-admin-actions">{people?.map(person => <button type="button" className="ac-soft" key={person.handle}

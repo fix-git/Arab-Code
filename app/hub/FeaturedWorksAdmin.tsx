@@ -4,6 +4,7 @@ import {Search,Star} from "lucide-react";
 import {useText} from "./Components";
 import {maxFeaturedRank,type FeaturedEntry,type FeaturedPatch} from "../../lib/featured-works";
 import "./featured-works.css";
+import { AdminLoading } from "./AdminLoading";
 
 export default function FeaturedWorksAdmin(){
   const {t,en}=useText();
@@ -13,16 +14,20 @@ export default function FeaturedWorksAdmin(){
   const [rank,setRank]=useState("1");
   const [days,setDays]=useState("7");
   const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState("");
   const [feedback,setFeedback]=useState("");
   const generation=useRef(0);
   async function load(term:string){
     const pending=++generation.current;
+    setLoading(true);setLoadError("");
     try{
       const r=await fetch("/api/admin/featured?"+new URLSearchParams({q:term}),{cache:"no-store"});
       if(!r.ok)throw Error();
       const out=await r.json();
       if(pending===generation.current)setRows(out.works);
-    }catch{if(pending===generation.current)setFeedback(t("تعذّر تحميل الأعمال.","Could not load works."));}
+    }catch{if(pending===generation.current)setLoadError(t("تعذّر تحميل الأعمال.","Could not load works."));}
+    finally{if(pending===generation.current)setLoading(false);}
   }
   useEffect(()=>{void load("");return()=>{++generation.current;};},[]);
   async function change(input:FeaturedPatch){
@@ -38,13 +43,14 @@ export default function FeaturedWorksAdmin(){
   }
   function schedule(e:FormEvent){e.preventDefault();if(selected)void change({id:selected,rank:Number(rank),expiresAt:Date.now()+Number(days)*86400000});}
   const active=rows.filter(r=>r.expiresAt!==null);
-  return <section className="ac-box ac-featured-admin">
+  return <section className="ac-box ac-featured-admin" aria-busy={loading}>
     <h2><Star size={16} aria-hidden/> {t("الأعمال المميّزة","Featured works")}</h2>
     <p>{t("اختار عمل منشور وحدّد ترتيبه ومدة ظهوره في صفحة الاستكشاف.","Choose a published work, its rank, and how long it appears in Explore.")}</p>
     <form onSubmit={(e)=>{e.preventDefault();void load(query);}} className="ac-featured-form">
       <input type="search" aria-label={t("ابحث عن عمل","Find a work")} value={query} maxLength={80} onChange={e=>setQuery(e.target.value)} />
       <button type="submit" className="ac-soft"><Search size={15} aria-hidden/> {t("ابحث","Search")}</button>
     </form>
+    {loading ? <AdminLoading en={en} /> : loadError ? <p role="alert">{loadError}</p> : <>
     <form onSubmit={schedule} className="ac-featured-form">
       <label>{t("العمل","Work")}<select value={selected} onChange={e=>setSelected(e.target.value)} required>
         <option value="">{t("اختار عمل","Select a work")}</option>
@@ -54,11 +60,12 @@ export default function FeaturedWorksAdmin(){
       <label>{t("المدة بالأيام","Duration in days")}<input type="number" value={days} onChange={e=>setDays(e.target.value)} min={1} max={365} required /></label>
       <button type="submit" className="ac-btn" disabled={busy||!selected}>{t("حفظ التمييز","Save feature")}</button>
     </form>
-    {feedback&&<p role="status">{feedback}</p>}
     {active.length>0?<ul>{active.map(r=><li key={r.id}>
       <span><strong dir="auto">{r.rank}. {r.eligible?r.title:t("عمل غير متاح للعامة","Work not publicly available")}</strong>
         <small>{t("ينتهي","Ends")} {new Date(r.expiresAt!).toLocaleString(en?"en":"ar-EG")}</small></span>
       <button className="ac-soft" type="button" disabled={busy} onClick={()=>void change({id:r.id,remove:true})}>{t("إلغاء التمييز","Remove feature")}</button>
     </li>)}</ul>:<p>{t("مفيش أعمال مميّزة حاليًا.","No featured works right now.")}</p>}
+    </>}
+    {feedback&&<p role="status">{feedback}</p>}
   </section>;
 }

@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpLeft, ArrowUpRight, CircleAlert, Clock3, Flag, Layers3, Radio, Search, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowUpLeft, ArrowUpRight, CircleAlert, Clock3, Flag, Search, ShieldCheck } from "lucide-react";
 import { useText } from "./Components";
 import { useDecision } from "../Decision";
+import { AdminLoading } from "./AdminLoading";
+import { AdminCharts } from "./AdminCharts";
 import type { AdminRole } from "../../lib/auth/admin";
 
 const endpoint = "/api/admin/moderation";
@@ -79,23 +81,21 @@ function useAction(after?: () => void) {
 }
 
 function useView(view: Exclude<View, "accounts">, q = "") {
-  const [data, setData] = useState<Data>();
-  const [failure, setFailure] = useState<unknown>();
   const [version, setVersion] = useState(0);
+  const [result,setResult] = useState<{request:string;data?:Data;failure?:unknown}>();
+  const request=JSON.stringify([view,q,version]);
   const refresh = () => setVersion(n => n + 1);
   useEffect(() => {
     const ctrl = new AbortController();
-    readModeration(view, q, ctrl.signal).then(value => {
-      if (!ctrl.signal.aborted) {
-        setData(value);
-        setFailure(undefined);
-      }
-    }).catch(error => {
-      if (!ctrl.signal.aborted) setFailure(error);
+    readModeration(view, q, ctrl.signal).then(data => {
+      if (!ctrl.signal.aborted) setResult({request,data});
+    }).catch(failure => {
+      if (!ctrl.signal.aborted) setResult({request,failure});
     });
     return () => ctrl.abort();
-  }, [view, q, version]);
-  return { data, failure, refresh };
+  }, [view,q,request]);
+  const value=result?.request===request?result:undefined;
+  return { data:value?.data, failure:value?.failure, refresh };
 }
 
 function ViewState({ failure, refresh }: { failure: unknown; refresh: () => void }) {
@@ -103,33 +103,31 @@ function ViewState({ failure, refresh }: { failure: unknown; refresh: () => void
   return failure ? <div className="ac-box ac-admin-results">
     <p className="ac-admin-error" role="alert">{adminError(failure, en)}</p>
     <button className="ac-soft" type="button" onClick={refresh}>{t("حاول تاني", "Try again")}</button>
-  </div> : <p className="ac-admin-note" role="status">{t("جارٍ التحميل…", "Loading…")}</p>;
+  </div> : <AdminLoading en={en} />;
 }
 
 export function AdminOverview({ open }: { open: (target: "accounts" | "content" | "reports") => void }) {
   const { data, failure, refresh } = useView("overview");
   const { t, en } = useText();
   const overview = data?.overview;
-  if (!overview || failure) return <ViewState {...{ failure, refresh }} />;
+  if (!overview || failure) return failure ? <ViewState {...{ failure, refresh }} /> : <AdminLoading en={en} variant="overview" />;
   const numbers = new Intl.NumberFormat(en ? "en" : "ar-EG");
-  const arrow = en ? ArrowUpRight : ArrowUpLeft;
-  const Arrow = arrow;
-  const metrics = [
-    [t("الحسابات", "Accounts"), overview.users, UsersRound, "accounts"],
-    [t("كل الأعمال", "All work"), overview.works, Layers3, "content"],
-    [t("الأعمال المنشورة", "Published work"), overview.live, Radio, "content"],
-    [t("في انتظار المراجعة", "Awaiting review"), overview.pending, Clock3, "content"],
-    [t("البلاغات المفتوحة", "Open reports"), overview.reports, Flag, "reports"],
-    [t("الحسابات الموقوفة", "Suspended accounts"), overview.banned, CircleAlert, "accounts"],
+  const Arrow = en ? ArrowUpRight : ArrowUpLeft;
+  const tasks = [
+    [t("بانتظار المراجعة", "Awaiting review"), t("أعمال وتعليقات محتاجة قرار","Work and comments needing a decision"), overview.pending, Clock3, "content", "review"],
+    [t("بلاغات مفتوحة", "Open reports"), t("بلاغات مستنية متابعة","Reports needing follow-up"), overview.reports, Flag, "reports", "reports"],
+    [t("حسابات موقوفة", "Suspended accounts"), t("إيقاف مؤقت أو دائم","Temporary or permanent"), overview.banned, CircleAlert, "accounts", "suspensions"],
   ] as const;
   return <>
-    <div className="ac-admin-metrics">
-      {metrics.map(([label, value, Icon, target]) => <button type="button" className="ac-box ac-admin-metric" key={label} onClick={() => open(target)}>
+    <section aria-label={t("طابور الإشراف","Moderation queue")} className="ac-admin-queue">
+      {tasks.map(([label, note, value, Icon, target, kind]) => <button type="button" className="ac-box ac-admin-metric" data-metric={kind} key={kind} onClick={() => open(target)}>
         <span className="ac-admin-metric-top"><Icon aria-hidden /><Arrow aria-hidden /></span>
         <strong>{Number.isFinite(value) ? numbers.format(value) : "—"}</strong>
-        <span>{label}</span>
+        <b>{label}</b><span className="ac-admin-metric-note">{note}</span>
       </button>)}
-    </div>
+    </section>
+    <AdminCharts values={overview} open={open}/>
+
     <div className="ac-box ac-admin-review-summary">
       <ShieldCheck aria-hidden />
       <p>{overview.premoderation

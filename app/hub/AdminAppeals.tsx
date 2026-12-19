@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { Appeal, AppealDecision, AppealScope } from "../../lib/appeals";
+import { AdminLoading } from "./AdminLoading";
 import { useText } from "./Components";
 import "./appeals.css";
 
@@ -50,7 +51,7 @@ function AdminAppealRow({row,onResolve,scope}:{row: Appeal; onResolve:()=>void; 
   </li>;
 }
 export function AdminAppeals({scope}: {scope:AppealScope}) {
-  const { t }=useText();
+  const { t,en }=useText();
   const [rows,setRows]=useState<Appeal[]>([]);
   const [failure,setFailure]=useState(false);
   const [pending,setPending]=useState(true);
@@ -84,7 +85,7 @@ export function AdminAppeals({scope}: {scope:AppealScope}) {
     </div>
     {feedback && <p role="status">{feedback}</p>}
     {failure ? <p role="alert">{t("تعذّر تحميل الاستئنافات.","Appeals could not be loaded.")}</p> :
-      pending ? <p role="status">{t("جارٍ تحميل الاستئنافات…","Loading appeals…")}</p> :
+      pending ? <AdminLoading en={en}/> :
       shown.length ? <ul className="ac-appeal-list">{shown.map(row=><AdminAppealRow key={row.id} row={row} scope={scope} onResolve={()=>{setFeedback(t("تم حفظ الرد الخاص.","Private reply saved."));refresh();}} />)}</ul> :
       <p>{t("مفيش استئنافات في القائمة دي.","There are no appeals in this list.")}</p>}
   </section>;

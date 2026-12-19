@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, History, Search } from "lucide-react";
 import { useText } from "./Components";
+import { AdminLoading, type AdminLoadingVariant } from "./AdminLoading";
 import { adminError } from "./AdminModeration";
 import type { AdminPerson } from "../../lib/auth/admin";
 
@@ -33,9 +34,9 @@ function When({value}:{value:number}) {
   const {en}=useText();
   return <time dateTime={new Date(value).toISOString()}>{new Date(value).toLocaleString(en?"en-GB":"ar-EG")}</time>;
 }
-function ReadState({error,retry}:{error?:unknown;retry:()=>void}) {
+function ReadState({error,retry,variant}:{error?:unknown;retry:()=>void;variant?:AdminLoadingVariant}) {
   const {t,en}=useText();
-  return error===undefined?<p role="status">{t("جارٍ التحميل…","Loading…")}</p>:
+  return error===undefined?<AdminLoading en={en} variant={variant}/>:
     <div className="ac-box ac-admin-results"><p role="alert">{adminError(error,en)}</p>
       <button className="ac-soft" type="button" onClick={retry}>{t("حاول تاني","Try again")}</button>
     </div>;
@@ -99,7 +100,7 @@ export function AdminDossier({handle,back,controls}:{handle:string;back:()=>void
       </div>
       <h2 id={heading}>{t("ملف المستخدم للإدارة","Account dossier")} · <bdi>@{handle}</bdi></h2>
     </header>
-    {!data||error?<ReadState {...{error,retry}}/>:!data.account?<p role="status">{t("الحساب ده مش موجود.","Account not found.")}</p>:<>
+    {!data||error?<ReadState {...{error,retry}} variant="dossier"/>:!data.account?<p role="status">{t("الحساب ده مش موجود.","Account not found.")}</p>:<>
       {controls(data,retry)}
       <div className="ac-admin-dossier-grid">
         <section className="ac-box ac-admin-results"><h3>{t("أحدث الأعمال (حتى ٢٥)","Recent work (up to 25)")}</h3>

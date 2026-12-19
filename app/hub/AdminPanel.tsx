@@ -8,6 +8,8 @@ import { Byline } from "./Profile";
 import type { AdminRole, AdminPerson as Person, AdminMutation as Change, Verification } from "../../lib/auth/admin";
 import { AccountModeration, AdminContent, AdminOverview, AdminReports, type ModerationAccount } from "./AdminModeration";
 import { AdminMail } from "./AdminMail";
+import { AdminGeometry } from "./AdminCharts";
+import { AdminLoading } from "./AdminLoading";
 import { AdminAudit, AdminDossier } from "./AdminDirectory";
 import { AdminAppeals } from "./AdminAppeals";
 import { AdminHealth } from "./AdminHealth";
@@ -162,7 +164,7 @@ function AdminAccounts() {
       </form>
       <div className="ac-admin-results" aria-busy={pending}>
         {error && <p className="ac-box ac-admin-error" role="alert">{error}</p>}
-        {pending && <p className="ac-admin-note" role="status">{t("جارٍ البحث…", "Searching…")}</p>}
+        {pending && <AdminLoading en={en} variant="accounts" />}
         {!pending && result && (
           <>
             <div className="ac-admin-results-head" role="status">
@@ -242,7 +244,7 @@ export function AdminPanel({ role }: { role: AdminRole }) {
     activate(options[next][0]);
     buttons.current[options[next][0]]?.focus();
   }
-  return <section className="ac-admin-panel">
+  return <section className="ac-admin-panel" data-staff-role={role}>
     <div className="ac-admin-tabbar" role="tablist" aria-label={t("أقسام الإدارة", "Administration sections")} onKeyDown={navigate}>
       {options.map(([key, label, Icon]) => <button key={key} className="ac-admin-tab" type="button"
         ref={element => { buttons.current[key] = element; }}
@@ -254,10 +256,15 @@ export function AdminPanel({ role }: { role: AdminRole }) {
     {options.map(([key, label, Icon, description]) => <div key={key} className="ac-admin-body" role="tabpanel" aria-labelledby={id + "-" + key}
       id={id + "-panel-" + key} hidden={key !== active[0]} tabIndex={0}>
       {(key === active[0] || (key === "accounts" && accountsOpened)) && <>
-        <header className="ac-box ac-admin-hero">
+        <header className="ac-box ac-admin-hero" data-overview={key==="overview"||undefined}>
           <div className="ac-admin-intro-icon"><Icon aria-hidden /></div>
-          <div><h2>{label}</h2><p>{description}</p></div>
+          <div className="ac-admin-hero-copy">
+            {key==="overview"&&<small className="ac-admin-kicker">ARAB CODE<span aria-hidden="true"> / </span>{t("الإشراف","MODERATION")}</small>}
+            <h2>{key==="overview"?(role==="owner"?t("مركز إدارة عرب كود","Arab Code administration"):t("مركز الإشراف","Moderation workspace")):label}</h2>
+            <p>{key==="overview"&&role==="moderator"?t("راجع البلاغات والأعمال المعلّقة وادخل لحسابات الأعضاء من مكان واحد.","Review reports, pending work, and member accounts in one place."):description}</p>
+          </div>
           <small className="ac-admin-scope"><ShieldCheck aria-hidden />{role === "owner" ? t("المالك", "Owner") : t("مشرف", "Moderator")}</small>
+          {key==="overview"&&<AdminGeometry />}
         </header>
         {key === "overview" && <AdminOverview open={target => {
           const page=target==="reports"?"content":target;

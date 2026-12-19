@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { currentUser, sessionDigest } from "../../../lib/auth/session";
 import { currentAdmin, type AdminRole } from "../../../lib/auth/admin";
 import LoadingMark from "../../LoadingMark";
+import { AdminPageLoading } from "../../hub/AdminLoading";
 
 import { keyPattern, readPortal } from "../../../lib/portal";
 import { kinds } from "../../../lib/hub";
@@ -58,7 +59,7 @@ export default async function Page({ params }: Props) {
   const adminRole = admin?.role;
   const pending = snapshot ?? read();
   return (
-    <Suspense fallback={<LoadingMark en={lang === "en"} pending />}>
+    <Suspense fallback={slug === "admin" ? <AdminPageLoading en={lang === "en"} /> : <LoadingMark en={lang === "en"} pending />}>
       <Content {...{ lang, area, slug, id, pending, adminRole }} />
     </Suspense>
   );

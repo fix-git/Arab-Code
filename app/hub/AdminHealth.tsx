@@ -6,6 +6,7 @@ import { Activity, Bot, Image, MailCheck, RefreshCw } from "lucide-react";
 import { useText } from "./Components";
 import type { HealthActivity, HealthResponse } from "../../lib/platform-health";
 import "./admin-health.css";
+import { AdminLoading } from "./AdminLoading";
 
 function iso(stamp: number) {
   return Number.isFinite(stamp) && stamp > 0 && stamp < 8.64e15 ? new Date(stamp).toISOString() : undefined;
@@ -60,7 +61,7 @@ export function AdminHealth() {
       </button>
     </header>
     <div aria-busy={!current}>
-      {!current && <p role="status">{t("جارٍ تحميل حالة التشغيل…", "Loading platform health…")}</p>}
+      {!current && <AdminLoading en={en} variant="health" />}
       {current?.error && <p className="ac-box ac-health-error" role="alert">
         {current.error === 403 ? t("حالة التشغيل متاحة لمالك المنصة فقط.", "Only the platform owner can view health data.") :
           t("تعذّر تحميل حالة التشغيل. حاول تحدّث مرة تانية.", "Platform health could not be loaded. Try refreshing.")}
