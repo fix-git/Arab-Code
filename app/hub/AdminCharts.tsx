@@ -80,6 +80,7 @@ export function AdminGeometry({variant="overview"}:{variant?:string}) {
     mail:"m65 60 70-24 70 24v53l-70 25-70-25V60Zm0 0 70 40 70-40",
     content:"m56 72 77-44 77 44-77 45-77-45Zm0 25 77 45 77-45m-154-7 77 44 77-44",
     tools:"m60 84 37-37 37 37-37 37-37-37Zm75 0 37-37 37 37-37 37-37-37ZM97 84h75",
+    support:"M69 95V76a64 42 0 0 1 128 0v19m-128 0v21h22V78H69m128 17v21h-22V78h22m-22 38-24 18h-25",
     database:"m77 51 56-24 56 24-56 23-56-23Zm0 0v58l56 24 56-24V51m-112 20 56 24 56-24m-112 19 56 24 56-24",
   };
   const motif=motifs[variant];

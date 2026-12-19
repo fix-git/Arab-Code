@@ -140,7 +140,13 @@ globalThis.fetch = async (input, init) => {
   if (url === "https://api.resend.com/emails" && process.env.ARAB_TEST_EMAIL_OUT) {
     assert.equal(req.headers.get("authorization"), "Bearer test-only");
     const data = await req.json();
-    assert.equal(data.template.id, "fc66513c-5d37-4f09-a60a-95408caafcb9");
+    assert.equal(data.from, "Arab Code <accounts@mail.arabcode.bmg-inc.web.id>");
+    if (data.template) assert.equal(data.template.id, "fc66513c-5d37-4f09-a60a-95408caafcb9");
+    else {
+      assert.ok(process.env.ARAB_TEST_PASSWORD_RESET, "Unexpected inline mail");
+      assert.match(data.text,/^\d{8}$/m);
+      assert.match(data.html,/\d{8}/);
+    }
     writeFileSync(process.env.ARAB_TEST_EMAIL_OUT, JSON.stringify(data), { mode: 0o600 });
     return Response.json({ id: "fixture-message" });
   }

@@ -1,3 +1,4 @@
+import {supportMail,type SupportCommand} from "./support-mail.ts";
 import { analyticsDays, secondsPerDay, type PlatformAnalytics } from "../lib/platform-analytics.ts";
 import { databaseHealth } from "./database-health.ts";
 import type { DatabaseHealthCommand } from "../lib/database-health.ts";
@@ -404,6 +405,9 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | {op:"resetPrepare";subject:string;proof:string}
+  | {op:"resetConsume";subject:string;proof:string;password:string}
+  | SupportCommand
   | DatabaseHealthCommand
   | AppealCommand
   | FeaturedCommand
@@ -476,6 +480,9 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
+    case "supportIngest":
+    case "supportInbox":
+      return supportMail(sql,cmd,actorSql);
     case "databaseHealth":
       return databaseHealth(sql,cmd,actorSql);
     case "appealIssue":
@@ -1163,6 +1170,24 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         ]);
       }
       return row;
+    }
+    case "resetPrepare":
+    case "resetConsume": {
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.subject)||!/^[a-zA-Z0-9_-]{43}$/.test(cmd.proof)) return null;
+      if (cmd.op==="resetPrepare") {
+        if (!await sql("SELECT 1 ok FROM users WHERE subject_key=? AND provider='email' AND email_verified=1",cmd.subject).first()) return null;
+        await sql("DELETE FROM password_resets WHERE uid IN(SELECT uid FROM password_resets WHERE expires<=unixepoch() ORDER BY expires LIMIT 40)").run();
+        return sql(`INSERT INTO password_resets(uid,proof,issued,expires)
+          SELECT id,?,unixepoch(),unixepoch()+600 FROM users WHERE subject_key=? AND provider='email' AND email_verified=1
+          ON CONFLICT(uid) DO UPDATE SET proof=excluded.proof,issued=excluded.issued,expires=excluded.expires,attempts=0,replacement=NULL
+          WHERE password_resets.issued<=unixepoch()-60 RETURNING 1 ok`,cmd.proof,cmd.subject).first();
+      }
+      if(!/^s1\.[a-zA-Z0-9_-]{43}\.[a-zA-Z0-9_-]{86}$/.test(cmd.password)) return null;
+      return sql(`UPDATE password_resets SET attempts=attempts+1,
+        replacement=CASE WHEN proof=? THEN ? ELSE NULL END
+        WHERE uid=(SELECT id FROM users WHERE subject_key=? AND provider='email' AND email_verified=1)
+          AND expires>unixepoch() AND attempts<5 AND replacement IS NULL
+        RETURNING replacement IS NOT NULL ok`,cmd.proof,cmd.password,cmd.subject).first();
     }
     case "lookup":
       return sql(

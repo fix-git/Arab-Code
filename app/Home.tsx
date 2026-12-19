@@ -1,4 +1,5 @@
 "use client";
+import { supportAddress } from "../lib/support-mail";
 import LoadingMark from "./LoadingMark";
 import { useState, useEffect } from "react";
 import { Search, Menu, X, Plus, Check } from "lucide-react";
@@ -312,6 +313,7 @@ export default function Home({
           <a className="policyLink" href={`/${lang}/privacy`}>
             {t("سياسة الخصوصية", "Privacy Policy")}
           </a>
+          <a className="policyLink" href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
           <span dir="ltr">© 2026 Bmg, Inc.</span>
         </div>
       </footer>

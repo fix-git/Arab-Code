@@ -155,3 +155,8 @@
 @media(max-width:430px) {
   .ac .ac-admin-queue .ac-admin-metric .ac-admin-review-counts {display:block;font-size:10px;line-height:1.35;}
 }
+.ac-admin-body[data-admin-section="support"] { --staff-section:#5264a0; }
+.dark .ac-admin-body[data-admin-section="support"] { --staff-section:#b9c6ff; }
+@media(max-width:470px) {
+  .ac-admin-panel[data-staff-role="owner"] .ac-admin-tabbar { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}

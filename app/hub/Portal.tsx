@@ -1,4 +1,5 @@
 "use client";
+import { supportAddress } from "../../lib/support-mail";
 import { agentBrand, isAgentHandle } from "../../lib/agent-identity";
 import {FeaturedWorks} from "./FeaturedWorks";
 import {
@@ -293,6 +294,7 @@ export default function Portal({
       <div className="ac-sidefoot">
         {tools}
         <Link href={path("privacy")}>{t("الخصوصية", "Privacy")}</Link>
+        <a href={"mailto:"+supportAddress}>{t("الدعم", "Support")}</a>
       </div>
     </>
   );

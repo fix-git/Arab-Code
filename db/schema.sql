@@ -319,3 +319,49 @@ SELECT uid,'account',uid,'ban' FROM account_bans WHERE until_ms=0 OR until_ms>un
 INSERT OR IGNORE INTO appeal_cases(uid,scope,target,action,title)
 SELECT w.uid,'work',w.id,r.state,w.title FROM work_reviews r JOIN works w ON w.id=r.item
 JOIN users u ON u.id=w.uid WHERE r.state IN ('hidden','deleted');
+
+CREATE TABLE IF NOT EXISTS support_staff (
+  uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  added INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS support_messages (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  summary_box TEXT NOT NULL,
+  message_box TEXT NOT NULL,
+  received INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','read','resolved'))
+);
+CREATE INDEX IF NOT EXISTS support_messages_by_status ON support_messages(status,seq DESC);
+-- A later moderator promotion does not restore old access to confidential mail.
+CREATE TRIGGER IF NOT EXISTS support_revoke_demoted AFTER UPDATE OF role ON moderation_access
+WHEN NEW.role<>'moderator'
+BEGIN DELETE FROM support_staff WHERE uid=NEW.uid; END;
+CREATE TRIGGER IF NOT EXISTS support_revoke_removed AFTER DELETE ON moderation_access
+BEGIN DELETE FROM support_staff WHERE uid=OLD.uid; END;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  proof TEXT NOT NULL,
+  issued INTEGER NOT NULL,
+  expires INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  replacement TEXT
+);
+CREATE INDEX IF NOT EXISTS resets_expiry ON password_resets(expires);
+-- Password replacement, single-use consumption and session revocation are
+-- all part of the same SQLite statement, not separate network calls.
+CREATE TRIGGER IF NOT EXISTS reset_password_consume AFTER UPDATE OF replacement ON password_resets
+WHEN NEW.replacement IS NOT NULL
+BEGIN
+  UPDATE users SET password_hash=NEW.replacement WHERE id=NEW.uid AND provider='email' AND email_verified=1;
+  DELETE FROM sessions WHERE user_id=NEW.uid;
+  DELETE FROM appeal_sessions WHERE uid=NEW.uid;
+  DELETE FROM password_resets WHERE uid=NEW.uid;
+END;
+-- A normal change invalidates any previously requested recovery code.
+CREATE TRIGGER IF NOT EXISTS reset_invalidate_on_password_change AFTER UPDATE OF password_hash ON users
+WHEN OLD.password_hash IS NOT NEW.password_hash
+BEGIN
+  DELETE FROM password_resets WHERE uid=NEW.id;
+END;

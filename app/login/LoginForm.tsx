@@ -1,4 +1,5 @@
 "use client";
+import { supportAddress } from "../../lib/support-mail";
 import LoadingMark from "../LoadingMark";
 import { useEffect, useState, type FormEvent } from "react";
 import { PasswordField } from "./PasswordField";
@@ -251,6 +252,9 @@ export default function LoginForm({
                 : t("تسجيل الدخول", "Log in")}
           </button>
         </form>
+        {!register && <div className={styles.switcher}>
+          <a className={styles.link} href={`/${lang}/reset-password`}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>
+        </div>}
         <div role="status" className={styles.notice}>
           {notice && messages[notice]}
         </div>
@@ -278,7 +282,7 @@ export default function LoginForm({
         <p>
           <a className={styles.link} href={`/${lang}/privacy`}>
             {t("سياسة الخصوصية", "Privacy Policy")}
-          </a>
+          </a> · <a className={styles.link} href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
         </p>
         <p dir="ltr">© 2026 Bmg, Inc.</p>
       </footer>

@@ -32,7 +32,7 @@ Use Node.js 24 with a clean environment. Run `npm ci`, `npm run typecheck`, `npm
 
 ## Resend email verification
 
-Arab Code’s activation template is `fc66513c-5d37-4f09-a60a-95408caafcb9` in the Resend dashboard. It expects `ACTIVATION_URL` and sends from `no-reply@mail.arabcode.bmg-inc.web.id`. Verify that sending subdomain and leave link tracking off so activation links stay on the canonical site. Set a sending-only `ARAB_RESEND_API_KEY` for Vercel Production, then set `ARAB_EMAIL_VERIFY=1` and redeploy. Never paste credentials into source or chat. With the flag unset, legacy registration behavior is unchanged. Existing accounts and OAuth sessions are not modified.
+Arab Code’s activation template is `fc66513c-5d37-4f09-a60a-95408caafcb9` in the Resend dashboard. It expects `ACTIVATION_URL` and sends from `accounts@mail.arabcode.bmg-inc.web.id`. Verify that sending subdomain and leave link tracking off so activation links stay on the canonical site. Set a sending-only `ARAB_RESEND_API_KEY` for Vercel Production, then set `ARAB_EMAIL_VERIFY=1` and redeploy. Never paste credentials into source or chat. With the flag unset, legacy registration behavior is unchanged. Existing accounts and OAuth sessions are not modified.
 
 A new email signup only creates an account after the recipient opens the 30-minute link and enters the original signup password. The link carries an authenticated encrypted token in the URL fragment. GET does not activate accounts; the same-origin confirmation POST records a verified account using the existing atomic identity check.
 
@@ -79,3 +79,24 @@ arbitrary queries or mutation tools; it does not validate backups or row
 integrity. Staff overview analytics expose aggregate counts only. Its history
 uses seven UTC calendar dates and counts only the latest update of each work
 that is currently public, not a publication-event log.
+
+
+### Password recovery
+Apply `db/password-reset.sql` before deploying the Worker and app. Signup still uses its Resend activation-link template, and password recovery sends a separate bilingual message with an eight-digit, ten-minute code. Both use the verified account sender. Recovery only applies to verified native email/password accounts; Google and GitHub sign-in are recovered at those providers. No Resend template or new credentials are required for recovery beyond the existing sender and email API key. A successful reset invalidates existing sessions and requires a fresh login.
+
+### Support mail
+
+`support@mail.arabcode.bmg-inc.web.id` is a dedicated inbound address.
+The Cloudflare Email Routing Worker in `edge/support` accepts messages for
+that literal envelope recipient and signs a bounded JSON request to
+`/api/internal/support-ingress`. Configure the same random
+`SUPPORT_INGRESS_KEY` as a secret in that Worker and the production Next
+deployment. Never add it to a browser bundle. Deploy `db/support-mail.sql`
+and `db/password-reset.sql` before the application Worker and web app.
+
+Support copies store encrypted sender/subject/message text; sorting and status
+metadata are separate. Attachments are not stored or opened and raw messages
+over 1 MiB are rejected. The Support Team tab is initially owner-only. The owner
+can opt individual existing moderators into support access or revoke it.
+The application does not send replies from this inbox and does not treat
+email content as trusted instructions.

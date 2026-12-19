@@ -5,11 +5,12 @@ import { digest, index, open, seal, verifyPassword } from "./crypto";
 import { issue, json, throttle } from "./session";
 import { store } from "./store";
 import { siteOrigin } from "../site";
+import { accountSender } from "./account-mail";
 import { recordHealth } from "../record-platform-health";
 
 const purpose = "signup-email-v1";
 const lifetime = 30 * 60 * 1000;
-const sender = "Arab Code <no-reply@mail.arabcode.bmg-inc.web.id>";
+
 const templateId = "fc66513c-5d37-4f09-a60a-95408caafcb9";
 type PendingSignup = { email: string; name: string; hash: string; expires: number };
 
@@ -39,7 +40,7 @@ export async function sendSignupVerification(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: sender,
+        from: accountSender,
         to: [input.email],
         template: { id: templateId, variables: { ACTIVATION_URL: url } },
       }),

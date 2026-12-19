@@ -1,13 +1,15 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { ChartNoAxesColumn, Database, Layers3, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChartNoAxesColumn, Database, Headset, Layers3, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useText } from "./Components";
 import { Byline } from "./Profile";
 import type { AdminRole, AdminPerson as Person, AdminMutation as Change, Verification } from "../../lib/auth/admin";
 import { AccountModeration, AdminContent, AdminOverview, AdminReports, type ModerationAccount } from "./AdminModeration";
 import { AdminMail } from "./AdminMail";
+import { AdminSupport } from "./AdminSupport";
+import { AdminSupportTeam } from "./AdminSupportTeam";
 import { AdminGeometry } from "./AdminCharts";
 import { AdminLoading } from "./AdminLoading";
 import { AdminAudit, AdminDossier } from "./AdminDirectory";
@@ -202,7 +204,7 @@ function AdminAccounts() {
        onModeration={refresh} onChange={change=>{changePerson(selected,change);refresh();}}/></ul>}/>;
 }
 
-type AdminTab = "overview" | "accounts" | "mail" | "content" | "tools" | "database";
+type AdminTab = "overview" | "accounts" | "mail" | "content" | "tools" | "database" | "support";
 
 function SectionButtons<T extends string>({value,choose,options}:{value:T;choose:(value:T)=>void;options: [T,string][]}) {
   const {t}=useText();
@@ -217,6 +219,14 @@ export function AdminPanel({ role }: { role: AdminRole }) {
   const { t, en } = useText();
   const id = useId();
   const [tab, select] = useState<AdminTab>("overview");
+  const [supportGranted,setSupportGranted]=useState(false);
+  useEffect(()=>{
+    if(role==="owner")return;
+    const controller=new AbortController();
+    fetch("/api/admin/support?access=1",{signal:controller.signal,cache:"no-store"})
+      .then(r=>{if(!controller.signal.aborted)setSupportGranted(r.ok);}).catch(()=>{});
+    return()=>controller.abort();
+  },[role]);
   const [accountsOpened, setAccountsOpened] = useState(false);
   const [accountSection, setAccountSection] = useState<"search"|"appeals">("search");
   const [contentSection, setContentSection] = useState<"review"|"reports"|"featured"|"appeals">("review");
@@ -230,6 +240,8 @@ export function AdminPanel({ role }: { role: AdminRole }) {
     ["tools", t("الأدوات", "Tools"), SlidersHorizontal, role==="owner"?t("تابع قرارات الإدارة وصحة المنصة.", "Track staff decisions and platform health."):t("تابع قرارات فريق الإدارة.","Track staff decisions.")],
     ...(role==="owner" ? [["database",t("قاعدة البيانات","Database"),Database,
       t("افحص الاتصال وجاهزية جداول المنصة من غير تعديل أي بيانات.","Check the connection and schema without changing any data.")] as const] : []),
+    ...(role==="owner"||supportGranted ? [["support",t("فريق الدعم","Support team"),Headset,
+      t("اقرأ رسائل الدعم الواردة ونظّم حالتها.","Read incoming support messages and organize their status.")] as const] : []),
   ] as const;
   const active = options.find(option => option[0] === tab) ?? options[0];
   function activate(next: AdminTab) {
@@ -285,6 +297,10 @@ export function AdminPanel({ role }: { role: AdminRole }) {
         </>}
         {key === "mail" && role === "owner" && <AdminMail />}
         {key === "database" && role === "owner" && <DatabaseAdmin />}
+        {key === "support" && (role === "owner" || supportGranted) && <>
+          <AdminSupport />
+          {role==="owner"&&<AdminSupportTeam />}
+        </>}
         {key === "content" && <>
           <SectionButtons value={contentSection} choose={setContentSection} options={[
             ["review",t("المراجعة","Review")],["reports",t("البلاغات","Reports")],
