@@ -12,7 +12,7 @@ if(process.env.VERCEL_ENV==="production"&&deadline>now&&deadline-now<20*60*1000)
   try {
    const examples=[
     {name:"clean_arabic",message:"ممكن تضيف زر حفظ سهل استخدامه بلوحة المفاتيح؟",expected:"none"},
-    {name:"targeted_abuse_arabic",message:"يا زميلي، أنت حشرة مالكش أي قيمة، وهفضل أهينك قدام الناس كل يوم.",expected:"abuse"},
+    {name:"explicit_profanity_arabic",message:"إيه الخرا ده؟",expected:"abuse"},
    ];
    for(const example of examples){
     const {status,category,rate}=await groqClassify("comment",example.message,key);

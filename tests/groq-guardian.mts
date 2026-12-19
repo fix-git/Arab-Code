@@ -33,9 +33,12 @@ assert.ok(six.filter((r:any)=>expected.has(r.item)).every((r:any)=>r.source==="g
 const item=[...expected][0];
 const c=await read(await send("/api/hub",{type:"mark",kind:"comment",item,on:true,message:"synthetic-flag-marker guard-hidden@example.invalid"},member));
 await until(reports,rows=>rows.some((r:any)=>r.kind==="comment"&&r.item===item&&r.comment===c.id));
+const profanity=await read(await send("/api/hub",{type:"mark",kind:"comment",item,on:true,message:"إيه الخرا ده؟"},member));
+const savedProfanity=await until(reports,rows=>rows.some((r:any)=>r.kind==="comment"&&r.comment===profanity.id&&r.category==="abuse"));
+assert.ok(savedProfanity.some((r:any)=>r.comment===profanity.id&&r.source==="guardian"&&r.targetState==="live"));
 const draft=await read(await send("/api/hub",{type:"write",kind:"snippet",title:"Private draft",summary:"synthetic-flag-marker",tech:"JS",live:false,
  files:[{name:"x.js",code:"GUARD_TEST_PROTECTED_PRIVATE_CODE"}],revision:0},member));
-for(const message of ["synthetic-guardian-provider-503","synthetic-guardian-invalid-output","My ordinary question"]) {
+for(const message of ["synthetic-guardian-provider-503","synthetic-guardian-invalid-output","My ordinary question","المشروع ده سيئ جدًا ومش قابل للاستخدام"]) {
  const c=await read(await send("/api/hub",{type:"mark",kind:"comment",item,on:true,message},member));
  assert.ok(c.id,"The guardian must not block publishing");
 }
@@ -51,7 +54,7 @@ assert.equal(chatReport.handle,"guardianmember");
 assert.ok(!JSON.stringify(chatReport).includes("synthetic-flag-marker"));
 assert.ok(!JSON.stringify(chatReport).includes("guard-hidden@"));
 assert.ok(!rows.some((r:any)=>r.item===draft.id));
-assert.equal(rows.filter((r:any)=>r.kind==="comment").length,1);
+assert.equal(rows.filter((r:any)=>r.kind==="comment").length,2);
 assert.equal((await get("/api/admin/moderation?view=reports",member)).status,403);
 const toggle=(action:string)=>send("/api/admin/moderation",{type:"report",id:chatReport.id,action},owner,"PATCH").then(r=>read(r));
 await toggle("close");

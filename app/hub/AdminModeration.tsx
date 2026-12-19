@@ -342,7 +342,7 @@ export function AdminReports() {
         const guardian = report.source === "guardian";
         const source = guardian ? t("حارس Groq", "Groq Guardian") : t("وكيل المنصة", "Platform agent");
         const categories: Record<string, string> = {
-          abuse: t("إساءة أو مضايقة", "Abuse or harassment"),
+          abuse: comment ? t("إساءة أو ألفاظ صريحة", "Abuse or explicit profanity") : t("إساءة أو مضايقة", "Abuse or harassment"),
           threat: t("تهديد", "Threat"),
           hate: t("خطاب كراهية", "Hate speech"),
           sexual_exploitation: t("استغلال جنسي", "Sexual exploitation"),

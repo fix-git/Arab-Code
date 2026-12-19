@@ -174,8 +174,11 @@ globalThis.fetch = async (input, init) => {
     assert.ok(["work","comment","chat"].includes(surface));
     assert.doesNotMatch(sample,/PRIOR-TURN-NEVER-SCREEN|GUARD_TEST_PROTECTED_PRIVATE_CODE|guard-hidden@example\.invalid/);
     if(sample.includes("synthetic-guardian-provider-503"))return new Response(null,{status:503});
+    if(surface==="comment")assert.match(call.messages[0].content,/explicit profanity.*even if it is not directed at a person/);
+    else assert.match(call.messages[0].content,/do not flag profanity on its own/);
+    const flagged=sample.includes("synthetic-flag-marker")||(surface==="comment" && sample==="إيه الخرا ده؟");
     const content=sample.includes("synthetic-guardian-invalid-output")?'{"category":"abuse","extra":"not allowed"}':
-      JSON.stringify({category:sample.includes("synthetic-flag-marker")?"abuse":"none"});
+      JSON.stringify({category:flagged?"abuse":"none"});
     return Response.json({choices:[{finish_reason:"stop",message:{content}}]});
   }
   if (url === "https://chat.test.invalid/completions") {
