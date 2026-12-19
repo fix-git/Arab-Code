@@ -73,7 +73,8 @@ with sync_playwright() as p:
         expect(menu.get_by_role("button", name="Copy link" if lang=="en" else "نسخ الرابط")).to_be_visible()
         menu.get_by_role("link", name="MiniMax M3.1 Flash").click()
         expect(field).to_have_value(re.compile(r"activate-account"))
-        assert field.input_value() == prompts[0]
+        assert field.input_value().endswith(article_url) and len(field.input_value()) < len(prompts[0])
+        assert "##" not in field.input_value()
         expect(page.locator(".talk-picker").filter(has_text="MiniMax M3.1 Flash").first).to_be_visible()
         assert len(sent) == 1
         page.goto(ordinary)

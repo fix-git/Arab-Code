@@ -18,6 +18,7 @@ import {
   routes,
   type Result,
 } from "../../../lib/agents";
+import { publicHelpReference } from "../../../lib/help-sharing";
 import { publicAgentLookup } from "../../../lib/catalog";
 export const maxDuration = 300;
 export const runtime = "nodejs";
@@ -126,6 +127,11 @@ export async function POST(req: NextRequest) {
             return results;
           }
           async function run() {
+            // Keep a previous public article available for follow-up questions,
+            // but don't transmit undocumented URL contents or any private source.
+            let help = publicHelpReference(current);
+            for (let i = lines.length - 3; !help && i >= 0; i -= 2)
+              help = publicHelpReference(lines[i].content);
             const direct = requestedSearch(lines[lines.length - 1].content);
             let results: Result[] | undefined = direct
               ? await lookup(direct)
@@ -138,7 +144,7 @@ export async function POST(req: NextRequest) {
                   "Content-Type": "application/json",
                   Accept: "text/event-stream",
                 },
-                body: JSON.stringify(completion(model, mode, lines, results)),
+                body: JSON.stringify(completion(model, mode, lines, results, help)),
                 signal,
                 cache: "no-store",
                 redirect: "error",
