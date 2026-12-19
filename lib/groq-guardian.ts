@@ -21,9 +21,20 @@ function scrub(text:string) {
     .replace(/[^\s@<>"]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,"[email]")
     .replace(/(?:\+|00)\d[\d .()-]{7,20}\d/g,"[phone]");
 }
+// A narrow second check for common standalone Egyptian exclamations the
+// model can miss. Quotations, sentences with context, and ambiguous words
+// still go to the contextual classifier; this never hides a comment.
+function explicitCommentExclamation(raw:string) {
+  if(raw.length>100)return false;
+  const text=raw.normalize("NFKC").replace(/[\u0640\u064B-\u065F\u0670]/g,"")
+    .replace(/[أإآ]/g,"ا").replace(/\s+/g," ").trim().replace(/[!؟?.…]+$/u,"").trim();
+  return /^(?:(?:ايه|هو ايه) )?(?:ال)?(?:منيكة|منيكه|خرا|خرة|خره)(?: (?:ده|دة|دا|دي|دول))?$/u.test(text);
+}
+
 async function check(target:Target, raw:string) {
  const key=process.env.GROQ_API_KEY?.trim();
- if(!key || !raw.trim())return;
+ const localFlag=target.kind==="comment" && explicitCommentExclamation(raw);
+ if((!key && !localFlag) || !raw.trim())return;
  try {
   const text=bounded(scrub(raw),target.kind==="chat"?12_000:target.kind==="comment"?800:7200);
   if(!text.trim())return;
@@ -32,6 +43,11 @@ async function check(target:Target, raw:string) {
       [target.kind,target.item,target.comment];
   // Key the fingerprint so logs cannot be used to guess the original chat text.
   const fingerprint=Buffer.from(index("guardian/report",JSON.stringify(identity)),"base64url").toString("hex");
+  if(localFlag) {
+    await store({op:"guardianReport",...target,fingerprint,category:"abuse"});
+    return;
+  }
+  if(!key)return;
   const now=new Date().toISOString();
   const buckets=await Promise.all([
     store<{hits:number}>({op:"limit",bucket:index("guardian/event",fingerprint),seconds:600}),
