@@ -28,9 +28,9 @@ const placeholders = objects.map(()=>"?").join(",");
 
 export async function databaseHealth(sql:Sql, cmd:DatabaseHealthCommand, actorSql:string):Promise<DatabaseHealth|null> {
   if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.hash) || !/^[a-zA-Z0-9_-]{43}$/.test(cmd.ownerKey)) return null;
-  const owner = await sql(`WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql})
-    SELECT 1 AS ok FROM actor WHERE role='owner'`,cmd.ownerKey,cmd.hash).first();
-  if (!owner) return null;
+  const staff = await sql(`WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql})
+    SELECT 1 AS ok FROM actor`,cmd.ownerKey,cmd.hash).first();
+  if (!staff) return null;
 
   // Only fixed schema probes. Never query table records or return schema SQL.
   const t0=performance.now();

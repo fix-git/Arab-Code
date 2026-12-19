@@ -48,14 +48,12 @@ export async function runAppeals(sql: Sql, cmd: AppealCommand, rights: Rights) {
   if (cmd.op === "appealStaff") {
     if (!appealHash.test(cmd.ownerKey) || (cmd.scope!=="account" && cmd.scope!=="work")) return null;
     const cte = `WITH config AS (SELECT ? owner_key,? hash), actor AS (${rights.actorSql})`;
-    const access = `(actor.role='owner' OR (NOT ${rights.ownerSql("u")} AND NOT EXISTS(
-      SELECT 1 FROM moderation_access m WHERE m.uid=u.id AND m.role='moderator')))`;
     if (cmd.id !== undefined) {
       const reply = appealText(cmd.reply, 720);
       if (!appealId.test(cmd.id) || !reply || (cmd.decision!=="upheld" && cmd.decision!=="reconsidered")) return null;
       return rights.log(sql(`${cte} UPDATE appeal_cases AS a SET decision=?,reply=?,resolved=?,resolver=(SELECT id FROM actor)
         WHERE a.id=? AND a.scope=? AND a.filed IS NOT NULL AND a.decision IS NULL
-        AND EXISTS(SELECT 1 FROM actor JOIN users u ON u.id=a.uid WHERE ${access})
+        AND EXISTS(SELECT 1 FROM actor)
         RETURNING 1 ok`, cmd.ownerKey, cmd.hash, cmd.decision, reply, Date.now(), cmd.id, cmd.scope),cte,[cmd.ownerKey,cmd.hash],
         cmd.decision==="upheld"?"appeal:reject":"appeal:accept",cmd.id);
     }
@@ -63,7 +61,7 @@ export async function runAppeals(sql: Sql, cmd: AppealCommand, rights: Rights) {
     if (!allowed) return null;
     const rows = await sql(`${cte} SELECT ${summary}, CASE WHEN a.scope='work' THEN a.target ELSE NULL END item,
       c.handle FROM actor CROSS JOIN appeal_cases a JOIN users u ON u.id=a.uid LEFT JOIN creators c ON c.uid=a.uid
-      WHERE a.scope=? AND a.filed IS NOT NULL AND ${access} ORDER BY (a.decision IS NULL) DESC,a.filed DESC,a.id DESC LIMIT 60`,
+      WHERE a.scope=? AND a.filed IS NOT NULL ORDER BY (a.decision IS NULL) DESC,a.filed DESC,a.id DESC LIMIT 60`,
       cmd.ownerKey,cmd.hash,cmd.scope).run() as {results:unknown[]};
     return { appeals: rows.results };
   }

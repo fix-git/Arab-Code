@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync, writeFileSync } from "node:fs";
 import { generateKeyPairSync, randomBytes, createHash } from "node:crypto";
 import { SignJWT } from "jose";
-import worker from "../db/worker.ts";
+import sourceWorker from "../db/worker.ts";
 import assert from "node:assert/strict";
 
 if (
@@ -12,6 +12,9 @@ if (
   process.env.ARAB_DB_SIGNING_KEY
 )
   throw Error("Use an isolated test environment");
+const worker = process.env.ARAB_TEST_WORKER_BUNDLE
+  ? (await import(process.env.ARAB_TEST_WORKER_BUNDLE)).default as typeof sourceWorker
+  : sourceWorker;
 const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 Object.assign(process.env, {
@@ -118,6 +121,8 @@ globalThis.fetch = async (input, init) => {
     if (req.method === "DELETE") {
       if (++fixtureDeletes === 3) return new Response(null, { status: 503 });
       fixtureStorage.delete(id);
+      if (process.env.ARAB_TEST_ACCOUNT_MEDIA_OUT)
+        writeFileSync(process.env.ARAB_TEST_ACCOUNT_MEDIA_OUT,id);
       return new Response(null, { status: 204 });
     }
     assert.equal(req.method, "GET");

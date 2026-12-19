@@ -234,13 +234,12 @@ export function AdminContent() {
     <section className="ac-box ac-admin-results ac-admin-pane">
       <AdminBlockTitle icon={ShieldCheck} title={t("المراجعة قبل النشر", "Review before publication")}/>
       <p>{t("لما الإعداد ده يشتغل، الأعمال والتعليقات الجديدة تستنى موافقة الإدارة. لو صاحب عمل منشور حفظ تعديل للنشر، العمل يختفي لحد اعتماد التعديل.", "When on, new work and comments wait for approval. Editing a published work takes it offline until staff approve the edit.")}</p>
-      {typeof global === "boolean" && !overview.failure && (overview.data?.role === "owner" ?
+      {typeof global === "boolean" && !overview.failure && (
         <button type="button" className="ac-soft" disabled={actions.pending} onClick={() => void actions.apply({ type: "premoderation", enabled: !global }, {
           kind: "unpublish", title: t("تغيير إعداد المراجعة العامة؟", "Change the global review setting?"),
           description: global ? t("العناصر اللي في قائمة المراجعة مش هتتنشر تلقائيًا.", "Items already queued will not publish automatically.") : t("تعديل عمل منشور ممكن يخفيه مؤقتًا لحد الموافقة.", "Editing published work can take it offline until approval."),
           action: global ? t("إيقاف المراجعة", "Turn review off") : t("تفعيل المراجعة", "Turn review on"),
-        })}>{global ? t("إيقاف المراجعة", "Turn review off") : t("تفعيل المراجعة", "Turn review on")}</button> :
-        <small>{global ? t("المراجعة مفعّلة", "Review on") : t("المراجعة غير مفعّلة", "Review off")}</small>)}
+        })}>{global ? t("إيقاف المراجعة", "Turn review off") : t("تفعيل المراجعة", "Turn review on")}</button>)}
       {!!overview.failure && <ViewState failure={overview.failure} refresh={overview.refresh} />}
     </section>
     <nav className="ac-admin-nav" aria-label={t("قوائم مراجعة المحتوى", "Content review queues")}>

@@ -63,7 +63,7 @@ export function AdminHealth() {
     <div aria-busy={!current}>
       {!current && <AdminLoading en={en} variant="health" />}
       {current?.error && <p className="ac-box ac-health-error" role="alert">
-        {current.error === 403 ? t("حالة التشغيل متاحة لمالك المنصة فقط.", "Only the platform owner can view health data.") :
+        {current.error === 403 ? t("حالة التشغيل متاحة لفريق الإدارة بس.", "Only staff can view health data.") :
           t("تعذّر تحميل حالة التشغيل. حاول تحدّث مرة تانية.", "Platform health could not be loaded. Try refreshing.")}
       </p>}
       {data && <>

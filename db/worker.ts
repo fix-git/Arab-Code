@@ -416,6 +416,8 @@ export type Command =
   | { op: "platformHealthRead"; hash: string; ownerKey: string }
   | { op: "platformHealthRecord"; signal: HealthSignal; succeeded: boolean }
   | {op:"adminMailRecipients"; hash:string; ownerKey:string; scope:"all"|"selected"; handles:string[]}
+  | { op: "accountDeletionPlan"; hash: string; ownerKey: string; handle: string }
+  | { op: "accountDelete"; hash: string; ownerKey: string; handle: string; uid: string }
   | { op: "adminAccess" | "adminSearch" | "adminUpdate"; hash: string; ownerKey: string; term?: string;
       handle?: string; patch?: {role: "moderator"|"member"} | {verification: "none"|"standard"|"pro"} }
   | { op: "followList"; hash: string; handle: string; kind: "followers" | "following"; term: string; after: string; limit: number }
@@ -522,17 +524,17 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.ownerKey) || !/^[a-zA-Z0-9_-]{43}$/.test(cmd.hash)) return null;
       const owner = `WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql})`;
       const context = [cmd.ownerKey, cmd.hash] as const;
-      if (!await sql(`${owner} SELECT 1 ok FROM actor WHERE role='owner'`, ...context).first()) return null;
+      if (!await sql(`${owner} SELECT 1 ok FROM actor`, ...context).first()) return null;
       const observedAt = Date.now();
       const hour = Math.floor(observedAt / 3_600_000);
       const [counts, latestAgentWork] = await Promise.all([
         sql(`${owner} SELECT h.signal, SUM(h.attempts) attempts, SUM(h.failures) failures,
           MAX(h.last_at) lastAt, MAX(h.last_failure_at) lastFailureAt
           FROM actor CROSS JOIN platform_health_hourly h
-          WHERE actor.role='owner' AND h.hour BETWEEN ? AND ? GROUP BY h.signal`,
+          WHERE h.hour BETWEEN ? AND ? GROUP BY h.signal`,
           ...context, hour - healthWindowHours + 1, hour).run() as Promise<{results: (HealthActivity & {signal: HealthSignal})[]}>,
         sql(`${owner} SELECT w.id,w.updated FROM actor CROSS JOIN works w
-          WHERE actor.role='owner' AND w.live=1
+          WHERE w.live=1
           AND w.uid IN ('agent:glm','agent:laguna','agent:qwen','agent:minimax')
           AND w.id GLOB 'agents-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
           ORDER BY w.id DESC LIMIT 1`, ...context).first(),
@@ -548,15 +550,57 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           (scope!=="all" && scope!=="selected") || !Array.isArray(handles) || handles.length>100 ||
           handles.some(h=>typeof h!=="string" || !/^[a-z][a-z0-9_-]{2,23}$/.test(h))) return null;
       const cte = `WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql})`;
-      const checked=await sql(`${cte} SELECT role FROM actor WHERE role='owner'`,ownerKey,hash).first();
+      const checked=await sql(`${cte} SELECT role FROM actor`,ownerKey,hash).first();
       if (!checked) return null;
       const {results}=await sql(`${cte}
         SELECT u.id,u.provider,u.profile_box,u.email_verified,c.handle
         FROM actor CROSS JOIN users u LEFT JOIN creators c ON u.id=c.uid
-        WHERE actor.role='owner' AND u.email_verified=1 AND u.id NOT LIKE 'agent:%'
+        WHERE u.email_verified=1 AND u.id NOT LIKE 'agent:%'
           AND (?='all' OR c.handle IN (SELECT value FROM json_each(?)))
         ORDER BY u.id LIMIT 201`,ownerKey,hash,scope,JSON.stringify(handles)).run() as {results:unknown[]};
       return {rows:results};
+    }
+    case "accountDeletionPlan":
+    case "accountDelete": {
+      const {ownerKey,hash,handle}=cmd;
+      if (!/^[A-Za-z0-9_-]{43}$/.test(ownerKey) || !/^[A-Za-z0-9_-]{43}$/.test(hash) ||
+          !/^[a-z][a-z0-9_-]{2,23}$/.test(handle) || handle==="arabcode") return null;
+      // Allow actor parity without letting a moderator destroy the Owner,
+      // a system identity, or their own account. The native owner key remains
+      // protected even if its email verification were reset.
+      const cte=`WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql})`;
+      const eligible=`SELECT u.id FROM actor CROSS JOIN creators c JOIN users u ON u.id=c.uid
+        WHERE c.handle=? AND u.id<>actor.id AND u.id NOT LIKE 'agent:%'
+          AND NOT ${ownerSql("u")}
+          AND NOT (u.provider='email' AND u.subject_key=(SELECT owner_key FROM config))`;
+      if (cmd.op==="accountDeletionPlan")
+        return sql(`${cte}, target AS (${eligible})
+          SELECT target.id uid,(SELECT count(*) FROM works WHERE uid=target.id) count FROM target`,
+          ownerKey,hash,handle).first();
+      if (typeof cmd.uid!=="string" || !cmd.uid || cmd.uid.length>160) return {error:"forbidden"};
+      const target=`${cte}, candidate AS (${eligible} AND u.id=?), target AS (
+        SELECT id FROM candidate WHERE NOT EXISTS(
+          SELECT 1 FROM profile_media_ops m WHERE m.uid=candidate.id AND m.expires>unixepoch()))`;
+      const params=[ownerKey,hash,handle,cmd.uid] as const;
+      // D1 batches execute sequentially as one transaction. Capture managed
+      // photos and expired staged uploads before their rows cascade away.
+      // Legacy removal capabilities are queued by profile_after_delete.
+      const result=await db.batch([
+        sql(`${target} INSERT OR IGNORE INTO profile_removals(box,due)
+          SELECT 'supabase:'||substr(p.url,${photoPath("").length+1}),0 FROM target JOIN profile_images p ON p.uid=target.id
+          WHERE p.url GLOB '/api/profile/photo/*'`,...params),
+        sql(`${target} INSERT OR IGNORE INTO profile_removals(box,due)
+          SELECT 'supabase:'||substr(m.next,${photoPath("").length+1}),0 FROM target JOIN profile_media_ops m ON m.uid=target.id
+          WHERE m.next GLOB '/api/profile/photo/*'`,...params),
+        sql(`${target} DELETE FROM users WHERE id IN (SELECT id FROM target) RETURNING 1 ok`,...params),
+        sql(`${cte} INSERT INTO admin_audit(actor_uid,actor_handle,actor_role,action,target,detail,created)
+          SELECT actor.id,COALESCE(c.handle,''),actor.role,'account:delete',?,'',?
+          FROM actor LEFT JOIN creators c ON c.uid=actor.id WHERE changes()=1`,ownerKey,hash,handle,Date.now()),
+      ]) as {results?: Record<string,unknown>[]}[];
+      if (result[2]?.results?.length===1) return {ok:true};
+      const busy=await sql(`${cte}, candidate AS (${eligible} AND u.id=?)
+        SELECT 1 ok FROM candidate JOIN profile_media_ops m ON m.uid=candidate.id AND m.expires>unixepoch()`,...params).first();
+      return {error:busy?"busy":"forbidden"};
     }
     case "adminAccess":
     case "adminSearch":
@@ -603,7 +647,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         const official = await audited(db,sql(
           `${cte}
           INSERT INTO official_team_settings(singleton,verification)
-          SELECT 1,? FROM actor WHERE role='owner'
+          SELECT 1,? FROM actor WHERE 1
           ON CONFLICT(singleton) DO UPDATE SET verification=excluded.verification
           RETURNING 1 ok`,
           cmd.ownerKey, cmd.hash, badge,
@@ -616,9 +660,8 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         INSERT INTO moderation_access(uid,role,verification)
         SELECT u.id,COALESCE(?,'member'),COALESCE(?,'none')
         FROM actor JOIN creators c ON c.handle=? JOIN users u ON u.id=c.uid
-        LEFT JOIN moderation_access existing ON existing.uid=u.id
-        WHERE ((actor.role='owner' AND (? IS NULL OR NOT ${ownerSql("u")})) OR
-          (actor.role='moderator' AND NOT ${ownerSql("u")} AND ? IS NULL AND COALESCE(existing.role,'member')='member'))
+        WHERE ((? IS NULL AND (actor.role='owner' OR NOT ${ownerSql("u")})) OR
+          (? IS NOT NULL AND actor.role='owner' AND NOT ${ownerSql("u")}))
           AND (? IS NOT 'moderator' OR u.email_verified=1)
         ON CONFLICT(uid) DO UPDATE SET role=COALESCE(?,moderation_access.role),
           verification=COALESCE(?,moderation_access.verification)
@@ -747,7 +790,6 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
               WHERE (r.comment='' AND w.uid=target.id) OR (r.comment<>'' AND i.uid=target.id)
               ORDER BY (r.state='open') DESC,r.created DESC LIMIT 25`,...args),
             sql(`${target} SELECT n.id,n.message,n.created FROM target JOIN private_warnings n ON n.uid=target.id
-              WHERE target.role='member' OR EXISTS(SELECT 1 FROM actor WHERE role='owner')
               ORDER BY n.id DESC LIMIT 25`,...args),
             sql(`${target} SELECT a.id,a.actor_handle actor,a.actor_role actorRole,a.action,a.target,a.detail,a.created
               FROM target JOIN admin_audit a ON a.target=target.handle
@@ -793,8 +835,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       const detail=p.type==="premoderation" ? (p.enabled?"on":"off") :
         p.type==="ban"&&p.until!==null ? String(p.until) : "";
       const log=(statement:Statement)=>audited(db,statement,cte,context,action,target,detail);
-      const protectedTarget=`NOT ${ownerSql("u")} AND (actor.role='owner' OR NOT EXISTS(
-          SELECT 1 FROM moderation_access WHERE uid=u.id AND role='moderator'))`;
+      const protectedTarget=`NOT ${ownerSql("u")}`;
       if(p.type==="ban"||p.type==="warn") {
         const eligible=`SELECT u.id FROM actor CROSS JOIN creators c JOIN users u ON u.id=c.uid
           WHERE c.handle=? AND u.id<>actor.id AND ${protectedTarget}`;
@@ -805,7 +846,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           WHERE 1 ON CONFLICT(uid) DO UPDATE SET until_ms=excluded.until_ms RETURNING 1 ok`,...context,p.until,p.handle));
       }
       if(p.type==="premoderation") return log(sql(`${cte} INSERT INTO safety_config(singleton,premoderation)
-        SELECT 1,? FROM actor WHERE role='owner'
+        SELECT 1,? FROM actor WHERE 1
         ON CONFLICT(singleton) DO UPDATE SET premoderation=excluded.premoderation RETURNING 1 ok`,...context,Number(p.enabled)));
       if(p.type==="report") return log(sql(`${cte} UPDATE OR IGNORE safety_reports SET state=?
         WHERE id=? AND EXISTS(SELECT 1 FROM actor) RETURNING 1 ok`,...context,p.action==="close"?"closed":"open",p.id));
@@ -819,15 +860,14 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           AND (parent='' OR EXISTS(SELECT 1 FROM interactions WHERE id=comment_reviews.parent AND target=comment_reviews.item AND kind='comment'))
           RETURNING 1 ok`,...context,p.id));
       }
-      const staffCan=`(actor.role='owner' OR (u.id IS NOT NULL AND ${protectedTarget}))`;
       if(p.action==="approve"||p.action==="restore") return log(sql(`${cte} UPDATE work_reviews SET state='approved',notice=''
-        WHERE item=? AND state=? AND EXISTS(SELECT 1 FROM actor CROSS JOIN works w
-          LEFT JOIN users u ON u.id=w.uid WHERE w.id=work_reviews.item AND ${staffCan} AND ${notBanned("w.uid")})
+        WHERE item=? AND state=? AND EXISTS(SELECT 1 FROM actor)
+          AND EXISTS(SELECT 1 FROM works w WHERE w.id=work_reviews.item AND ${notBanned("w.uid")})
         RETURNING 1 ok`,...context,p.id,p.action==="approve"?"pending":"hidden"));
       return log(sql(`${cte} INSERT INTO work_reviews(item,state,notice)
-        SELECT w.id,?,? FROM actor CROSS JOIN works w LEFT JOIN users u ON u.id=w.uid
+        SELECT w.id,?,? FROM actor CROSS JOIN works w
         LEFT JOIN work_reviews r ON r.item=w.id
-        WHERE w.id=? AND (w.live=1 OR r.state IN ('pending','hidden')) AND COALESCE(r.state,'')<>'deleted' AND ${staffCan}
+        WHERE w.id=? AND (w.live=1 OR r.state IN ('pending','hidden')) AND COALESCE(r.state,'')<>'deleted'
         AND (?<>'hide' OR COALESCE(r.state,'')<>'pending')
         ON CONFLICT(item) DO UPDATE SET state=excluded.state,notice=excluded.notice RETURNING 1 ok`,
         ...context,p.action==="hide"?"hidden":"deleted",p.message??"",p.id,p.action));

@@ -41,7 +41,7 @@ assert.deepEqual(await unverified.json(), {error:"target_email_unverified"});
 assert.equal((await patch({ handle: "staffflow", role: "moderator" }, owner, { ...opts(owner), Origin: "https://wrong.invalid" })).status, 403);
 assert.equal((await patch({ handle: "staffflow", role: "moderator" }, owner)).status, 200);
 assert.equal((await patch({ handle: "memberflow", role: "moderator" }, moderator)).status, 403);
-assert.equal((await patch({ handle: "staffflow", verification: "pro" }, moderator)).status, 403);
+assert.equal((await patch({ handle: "staffflow", verification: "pro" }, moderator)).status, 200);
 assert.equal((await patch({ handle: "ownerflow", verification: "pro" }, moderator)).status, 403);
 assert.equal((await patch({ handle: "ownerflow", role: "member" }, owner)).status, 403);
 assert.equal((await patch({ handle: "ownerflow", verification: "standard" }, owner)).status, 200);
@@ -59,7 +59,7 @@ for (const query of ["arabcode", "Arab code", "عرب كود", "@arabcode"]) {
   });
 }
 assert.equal((await patch({ handle: "arabcode", verification: "pro" })).status, 403);
-assert.equal((await patch({ handle: "arabcode", verification: "pro" }, moderator)).status, 403);
+assert.equal((await patch({ handle: "arabcode", verification: "pro" }, moderator)).status, 200);
 assert.equal((await patch({ handle: "arabcode", role: "moderator" }, owner)).status, 403);
 assert.equal((await patch({ handle: "arabcode", verification: "pro" }, owner)).status, 200);
 const officialPage = await get("/en/u/arabcode");
@@ -72,9 +72,21 @@ for (const verification of ["standard", "none"]) {
   assert.equal((await patch({ handle: "arabcode", verification }, owner)).status, 200);
   assert.equal((await (await get(endpoint + "?q=arabcode", owner)).json()).people[0].verification, verification);
 }
+const moderation="/api/admin/moderation";
+for (const path of ["/api/admin/mail","/api/admin/support?access=1","/api/admin/database","/api/admin/health"]) {
+  assert.equal((await get(path,moderator)).status,200,path);
+  assert.equal((await get(path,sameUnverifiedMail)).status,403,path);
+}
+assert.equal((await send(moderation,{type:"premoderation",enabled:true},moderator,"PATCH")).status,200);
+assert.equal((await send(moderation,{type:"premoderation",enabled:false},moderator,"PATCH")).status,200);
+assert.equal((await send(moderation,{type:"work",id:"dunes",action:"hide"},moderator,"PATCH")).status,200);
+assert.equal((await get("/en/work/dunes")).status,404);
+assert.equal((await send(moderation,{type:"work",id:"dunes",action:"restore"},moderator,"PATCH")).status,200);
+assert.equal((await send(moderation,{type:"ban",handle:"ownerflow",until:0},moderator,"PATCH")).status,403);
+assert.equal((await patch({handle:"staffflow",role:"member"},moderator)).status,403);
 assert.equal((await patch({ handle: "staffflow", role: "member" }, owner)).status, 200);
 assert.equal((await get(endpoint, moderator)).status, 403);
 const fresh = await oauth("google");
 assert.equal((await get(endpoint, owner)).status, 403);
 assert.equal((await get(endpoint, fresh)).status, 200);
-console.log("PASS private admin, exact-email provider isolation, fresh Google binding, moderator permissions public badge and owner-only virtual official profile");
+console.log("PASS private admin, exact-email provider isolation, fresh Google binding, moderator permissions public badge and official profile management and staff parity");

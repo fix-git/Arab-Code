@@ -19,8 +19,7 @@ export async function supportMail(sql:Sql,cmd:SupportCommand,actorSql:string) {
   }
   if(!supportId.test(cmd.hash)||!supportId.test(cmd.ownerKey))return null;
   const cte=`WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql}), staff AS (
-    SELECT actor.id,actor.role FROM actor
-    WHERE actor.role='owner' OR EXISTS(SELECT 1 FROM support_staff s WHERE s.uid=actor.id))`;
+    SELECT actor.id,actor.role FROM actor)`;
   const args=[cmd.ownerKey,cmd.hash] as const;
   if(cmd.mode==="access")return sql(`${cte} SELECT 1 AS ok FROM staff`,...args).first();
   if(cmd.mode==="team") {

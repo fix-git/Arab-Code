@@ -71,7 +71,9 @@ with sync_playwright() as p:
     m=mod.new_page()
     assert m.goto(base+"/ar/admin").ok
     expect(m.get_by_role("heading",name="مركز الإشراف")).to_be_visible()
-    assert m.get_by_role("tab",name="قاعدة البيانات").count()==0
-    assert m.get_by_role("tab",name="البريد").count()==0
+    m.get_by_role("tab",name="قاعدة البيانات").click()
+    expect(m.get_by_text("استجاب للفحص")).to_be_visible()
+    m.get_by_role("tab",name="البريد").click()
+    expect(m.locator(".ac-admin-mail-steps > li")).to_have_count(3)
     browser.close()
-print("PASS all admin sections, mobile geometry and delayed skeletons, DB connection/schema and owner-only access")
+print("PASS all admin sections, mobile geometry and delayed skeletons, DB connection/schema and staff access parity")

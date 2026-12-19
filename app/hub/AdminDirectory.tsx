@@ -43,6 +43,7 @@ function ReadState({error,retry,variant}:{error?:unknown;retry:()=>void;variant?
     </div>;
 }
 const labels: Record<string,[string,string]> = {
+  "account:delete":["حذف حساب نهائيًا","Permanently deleted account"],
   badge:["تغيير شارة التوثيق","Changed verification badge"],role:["تغيير صلاحية","Changed account role"],
   ban:["إيقاف حساب","Suspended account"],unban:["إلغاء إيقاف","Restored account access"],warn:["تحذير خاص","Sent a private warning"],
   "work:hide":["إخفاء عمل","Hid work"],"work:restore":["إظهار عمل","Restored work"],"work:delete":["حذف عمل","Removed work"],

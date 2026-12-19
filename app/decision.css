@@ -126,3 +126,8 @@ dialog.decision::backdrop {
     animation: none;
   }
 }
+
+.decision-confirm {display:grid;gap:7px;margin:14px 0;font-size:.9rem}
+.decision-confirm input {box-sizing:border-box;max-width:100%;min-height:42px;padding:7px 10px;
+  border:1px solid currentColor;border-radius:8px;color:inherit;background:transparent;font:inherit}
+.decision-submit:disabled {opacity:.48;cursor:not-allowed}

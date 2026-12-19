@@ -2,7 +2,7 @@ import "server-only";
 import sharp from "sharp";
 import { open } from "./auth/crypto";
 import { store } from "./auth/store";
-import { legacyPhotoPattern, maxPhotoBytes } from "./profile-photo-path";
+import { legacyPhotoPattern, maxPhotoBytes, photoIdPattern } from "./profile-photo-path";
 
 export const maxImageBytes = 4 * 1024 * 1024;
 type Slot = "avatar" | "cover";
@@ -31,6 +31,8 @@ export async function normalizeImage(buffer: Buffer, slot: Slot) {
     throw new RangeError("Invalid image");
   }
 }
+
+import { removePhoto } from "./supabase-profile-media";
 
 const purpose = "profile-removal";
 export function removeLegacyPhoto(box: string) {
@@ -99,8 +101,13 @@ export async function drainImages() {
   const jobs = await store<{ box: string }[]>({ op: "cleanup" });
   const results = await Promise.allSettled(
     jobs.map(async ({ box }) => {
-      if (!(await removeHosted(open<string>(purpose, box))))
+      if (box.startsWith("supabase:")) {
+        const id=box.slice("supabase:".length);
+        if (!photoIdPattern.test(id)) throw Error("Invalid queued photo");
+        await removePhoto(id);
+      } else if (!(await removeHosted(open<string>(purpose, box)))) {
         throw Error("Pending removal");
+      }
       await store({ op: "cleanup", box });
     }),
   );

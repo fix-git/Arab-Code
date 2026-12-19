@@ -45,7 +45,7 @@ export default function DatabaseAdmin(){
       <button type="button" className="ac-soft" onClick={refresh} disabled={!result&&!failure}><RefreshCw size={15} aria-hidden/> {t("إعادة الفحص","Check again")}</button>
     </div>
     {!result&&!failure&&<AdminLoading en={en} variant="database"/>}
-    {failure&&<p className="ac-box ac-db-error" role="alert">{failure==="forbidden"?t("الصفحة متاحة للمالك بس.","Only the owner can view this check."):t("ماقدرناش نكمّل الفحص حاليًا. جرّب تاني.","The database check could not finish. Try again.")}</p>}
+    {failure&&<p className="ac-box ac-db-error" role="alert">{failure==="forbidden"?t("الفحص متاح لفريق الإدارة بس.","Only staff can view this check."):t("ماقدرناش نكمّل الفحص حاليًا. جرّب تاني.","The database check could not finish. Try again.")}</p>}
     {result&&<>
       <div className="ac-db-metrics">
         <div className="ac-box"><small>{t("الاتصال","Connection")}</small><strong>{t("استجاب للفحص","Responded to check")}</strong></div>

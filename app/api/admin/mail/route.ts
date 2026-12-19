@@ -32,11 +32,11 @@ function senders(): Sender[] {
   } catch { return [builtin]; }
 }
 
-async function owner() {
+async function staff() {
   const ctx = await adminContext();
   if (!ctx) return null;
   const actor = await store<{role:string}|null>({ op:"adminAccess", ...ctx });
-  return actor?.role === "owner" ? ctx : null;
+  return actor?.role === "owner" || actor?.role === "moderator" ? ctx : null;
 }
 
 async function recipients(ctx: AdminContext, f: Filters) {
@@ -56,7 +56,7 @@ const signature = (emails: string[]) => index("admin-mail-recipient-set", JSON.s
 
 export async function GET(req: NextRequest) {
   try {
-    const ctx = await owner();
+    const ctx = await staff();
     if (!ctx) return json({error:"forbidden"},403);
     if (await throttle(req, "admin-mail", 30, ctx.hash)) return json({error:"limit"},429);
     return json({senders:senders()});
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
       (req.headers.has("sec-fetch-site") && req.headers.get("sec-fetch-site") !== "same-origin"))
     return json({error:"origin"},403);
   try {
-    const ctx = await owner();
+    const ctx = await staff();
     if (!ctx) return json({error:"forbidden"},403);
     if (await throttle(req, "admin-mail", 30, ctx.hash)) return json({error:"limit"},429);
     const reader = req.body?.getReader();

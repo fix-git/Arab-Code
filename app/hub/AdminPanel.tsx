@@ -2,14 +2,14 @@
 
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { ChartNoAxesColumn, Database, Headset, Layers3, LockKeyhole, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChartNoAxesColumn, Database, Headset, Layers3, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useText } from "./Components";
 import { Byline } from "./Profile";
 import type { AdminRole, AdminPerson as Person, AdminMutation as Change, Verification } from "../../lib/auth/admin";
 import { AccountModeration, AdminContent, AdminOverview, AdminReports, type ModerationAccount } from "./AdminModeration";
+import AdminDeleteAccount from "./AdminDeleteAccount";
 import { AdminMail } from "./AdminMail";
 import { AdminSupport } from "./AdminSupport";
-import { AdminSupportTeam } from "./AdminSupportTeam";
 import { AdminGeometry } from "./AdminCharts";
 import { AdminLoading } from "./AdminLoading";
 import { AdminAudit, AdminDossier } from "./AdminDirectory";
@@ -29,14 +29,14 @@ function errorMessage(status: number, en: boolean) {
     (en ? "Something went wrong. Try again." : "حصلت مشكلة. حاول تاني.");
 }
 
-function AdminAccount({ person, actor, access, onChange, onModeration }: { person: Person; actor: AdminRole; access?: ModerationAccount; onChange: (change: Change) => void; onModeration?: () => void }) {
+function AdminAccount({ person, actor, access, onChange, onModeration, onDeleted }: { person: Person; actor: AdminRole; access?: ModerationAccount; onChange: (change: Change) => void; onModeration?: () => void; onDeleted?: () => void }) {
   const { en, t, path } = useText();
   const [badge, setBadge] = useState<Verification>(person.verification);
   const [role, setRole] = useState<"member" | "moderator">(person.role === "moderator" ? "moderator" : "member");
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean; activationGuide?: boolean }>();
   const requestPending = useRef(false);
-  const allowBadge = actor === "owner" || person.role === "member";
+  const allowBadge = actor === "owner" || person.role !== "owner";
   const official = person.role === "official";
   const allowRole = !official && person.role !== "owner" && actor === "owner";
   const roleLabel = person.role === "owner" ? t("المالك", "Owner") :
@@ -118,7 +118,9 @@ function AdminAccount({ person, actor, access, onChange, onModeration }: { perso
         </div>
       )}
       </div>}
-      {access && person.role === "member" && <AccountModeration account={access} onChange={onModeration} />}
+      {access && !official && person.role !== "owner" && <AccountModeration account={access} onChange={onModeration} />}
+      {onDeleted && !official && person.role!=="owner" &&
+        <AdminDeleteAccount handle={person.handle} deleted={onDeleted}/>}
       {feedback && <>
         <p className={feedback.error ? "ac-admin-error" : "ac-admin-note"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>
         {feedback.activationGuide && <Link className="ac-soft" href={path("help/articles/activate-account#existing-account")} target="_blank" rel="noopener noreferrer">
@@ -136,6 +138,7 @@ function AdminAccounts() {
   const [pending, setPending] = useState(false);
   const [selected, setSelected] = useState<Person>();
   const [error, setError] = useState("");
+  const [deleted, setDeleted] = useState(false);
   const lock = useRef(false);
   const term = search.trim().replace(/^@/, "").trim();
 
@@ -145,6 +148,7 @@ function AdminAccounts() {
     lock.current = true;
     setPending(true);
     setError("");
+    setDeleted(false);
     setResult(undefined);
     setSelected(undefined);
     try {
@@ -170,6 +174,7 @@ function AdminAccounts() {
     setSelected(old=>old?.handle===person.handle?{...old,...change}:old);
   };
   const searchForm=<>
+      {deleted && <p className="ac-box ac-admin-note" role="status">{t("تم حذف الحساب.","Account deleted.")}</p>}
 
       <form onSubmit={find} role="search" className="ac-box ac-admin-search ac-admin-pane ac-admin-account-search">
         <AdminBlockTitle icon={UsersRound} title={t("دليل الحسابات","Account directory")}
@@ -214,7 +219,9 @@ function AdminAccounts() {
   return <AdminDossier key={selected.handle} handle={selected.handle} back={()=>setSelected(undefined)}
     controls={(data,refresh)=><ul className="ac-admin-list"><AdminAccount person={{...selected,...data.account}}
        actor={result.role} access={data.account??undefined}
-       onModeration={refresh} onChange={change=>{changePerson(selected,change);refresh();}}/></ul>}/>;
+       onModeration={refresh} onChange={change=>{changePerson(selected,change);refresh();}}
+       onDeleted={()=>{setSelected(undefined);setDeleted(true);
+         setResult(old=>old&&({...old,people:old.people.filter(person=>person.handle!==selected.handle)}));}}/></ul>}/>;
 }
 
 type AdminTab = "overview" | "accounts" | "mail" | "content" | "tools" | "database" | "support";
@@ -242,15 +249,12 @@ export function AdminPanel({ role }: { role: AdminRole }) {
     ["accounts", t("الحسابات", "Accounts"), UsersRound, t("ابحث عن عضو لإدارة التوثيق والوصول والتحذيرات.", "Find a member to manage verification, access and warnings.")],
     ["mail", t("البريد", "Mail"), Mail, t("راجع المرسل والمستلمين ومحتوى الرسالة قبل ما تأكّد الإرسال.", "Review the sender, recipients and message before you confirm sending.")],
     ["content", t("المحتوى", "Content"), Layers3, t("راجع الأعمال والتعليقات اللي مستنية قرار الإدارة.", "Review work and comments awaiting a staff decision.")],
-    ["tools", t("الأدوات", "Tools"), SlidersHorizontal, role==="owner"?t("تابع قرارات الإدارة وصحة المنصة.", "Track staff decisions and platform health."):t("تابع قرارات فريق الإدارة.","Track staff decisions.")],
+    ["tools", t("الأدوات", "Tools"), SlidersHorizontal, t("تابع قرارات الإدارة وصحة المنصة.", "Track staff decisions and platform health.")],
     ["database",t("قاعدة البيانات","Database"),Database,
       t("افحص الاتصال وجاهزية جداول المنصة من غير تعديل أي بيانات.","Check the connection and schema without changing any data.")],
     ["support",t("فريق الدعم","Support team"),Headset,
       t("اقرأ رسائل الدعم الواردة ونظّم حالتها.","Read incoming support messages and organize their status.")],
   ] as const;
-  const ownerOnly = <AdminEmpty icon={LockKeyhole}
-    title={t("متاح للمالك فقط", "Owner access only")}
-    note={t("التبويب ظاهر لفريق الإدارة، لكن البيانات والإجراءات هنا متاحة للمالك فقط.", "Staff can see this tab, but only the owner can view its data or take action.")} />;
   const active = options.find(option => option[0] === tab) ?? options[0];
   function activate(next: AdminTab) {
     if (next === "accounts") setAccountsOpened(true);
@@ -303,12 +307,9 @@ export function AdminPanel({ role }: { role: AdminRole }) {
           <div hidden={accountSection!=="search"}><AdminAccounts /></div>
           {key===active[0] && accountSection==="appeals" && <AdminAppeals scope="account" /> }
         </>}
-        {key === "mail" && (role === "owner" ? <AdminMail /> : ownerOnly)}
-        {key === "database" && (role === "owner" ? <DatabaseAdmin /> : ownerOnly)}
-        {key === "support" && <>
-          <AdminSupport />
-          {role==="owner"&&<AdminSupportTeam />}
-        </>}
+        {key === "mail" && <AdminMail />}
+        {key === "database" && <DatabaseAdmin />}
+        {key === "support" && <AdminSupport />}
         {key === "content" && <>
           <SectionButtons value={contentSection} choose={setContentSection} options={[
             ["review",t("المراجعة","Review")],["reports",t("البلاغات","Reports")],
@@ -323,7 +324,7 @@ export function AdminPanel({ role }: { role: AdminRole }) {
           <SectionButtons value={toolsSection} choose={setToolsSection} options={[
             ["audit",t("سجل القرارات","Decision log")],["health",t("صحة المنصة","Platform health")],
           ]} />
-          {toolsSection==="health" ? (role==="owner" ? <AdminHealth /> : ownerOnly) : <AdminAudit />}
+          {toolsSection==="health" ? <AdminHealth /> : <AdminAudit />}
         </>}
       </>}
     </div>)}

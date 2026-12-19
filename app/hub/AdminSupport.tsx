@@ -30,7 +30,7 @@ function date(value: Summary["received"]) {
 }
 
 function errorText(code: unknown, en: boolean) {
-  if (code === 401 || code === 403) return en ? "Ask the owner to grant you access to the support inbox." : "اطلب من المالك يديك صلاحية فتح صندوق الدعم.";
+  if (code === 401 || code === 403) return en ? "Only staff can open the support inbox." : "صندوق الدعم متاح لفريق الإدارة بس.";
   if (code === 404) return en ? "This message is no longer available." : "الرسالة دي مش متاحة دلوقتي.";
   if (code === 409) return en ? "This message has changed. Refresh and try again." : "حالة الرسالة اتغيّرت. حدّثها وحاول تاني.";
   if (code === 429) return en ? "Too many requests. Wait and try again." : "طلبات كتير. استنى شوية وحاول تاني.";

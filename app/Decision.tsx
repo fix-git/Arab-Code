@@ -25,6 +25,7 @@ type Options = {
   description: string;
   action: string;
   preview?: string;
+  confirmText?: string;
 };
 type Resolve = (ok: boolean) => void;
 
@@ -75,6 +76,8 @@ function Decision({ choice, finish }: { choice: Options; finish: Resolve }) {
     safe = useRef<HTMLButtonElement>(null);
   const Icon = symbols[choice.kind];
   const notice = choice.kind === "notice";
+  const [typed,setTyped]=useState("");
+  const confirmed=!choice.confirmText || typed===choice.confirmText;
   useLayoutEffect(() => {
     const el = box.current!;
     el.showModal();
@@ -82,6 +85,7 @@ function Decision({ choice, finish }: { choice: Options; finish: Resolve }) {
     return () => el.close();
   }, []);
   function choose(ok: boolean) {
+    if (ok && !confirmed) return;
     box.current?.close();
     finish(ok);
   }
@@ -124,6 +128,11 @@ function Decision({ choice, finish }: { choice: Options; finish: Resolve }) {
             <span dir="auto">{choice.preview.slice(0, 200)}</span>
           </div>
         )}
+        {choice.confirmText && <label className="decision-confirm">
+          <span>{t("اكتب اسم المستخدم كاملًا للتأكيد:", "Type the full username to confirm:")} <bdi>{choice.confirmText}</bdi></span>
+          <input type="text" dir="ltr" value={typed} autoComplete="off" autoCapitalize="none" spellCheck={false}
+            onChange={e=>setTyped(e.target.value)} />
+        </label>}
         <div className="decision-buttons">
           {!notice && (
             <button type="button" ref={safe} onClick={() => choose(false)}>
@@ -134,6 +143,7 @@ function Decision({ choice, finish }: { choice: Options; finish: Resolve }) {
             type="button"
             ref={notice ? safe : undefined}
             className="decision-submit"
+            disabled={!confirmed}
             onClick={() => choose(true)}
           >
             {choice.action}
