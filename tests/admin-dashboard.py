@@ -29,6 +29,10 @@ with sync_playwright() as p:
     assert data["role"]=="moderator" and data["overview"]["users"]>=2
     assert moderator.request.get(BASE+"/api/admin/health").status==403
     assert moderator.request.get(BASE+"/api/admin/mail").status==403
+    assert moderator.request.get(BASE+"/api/admin/database").status==403
+    assert moderator.request.get(BASE+"/api/admin/support").status==403
+    assert moderator.request.get(BASE+"/api/admin/support?team=1").status==403
+    assert browser.new_context().request.get(BASE+"/ar/admin").status==404
 
     page=moderator.new_page()
     issues=[]
@@ -40,7 +44,30 @@ with sync_playwright() as p:
     expect(page.locator(".ac-admin-body:not([hidden]) .ac-admin-loading")).to_be_visible()
     expect(page.locator(".ac-admin-body:not([hidden]) figure")).to_have_count(3)
     expect(page.locator(".ac-admin-body:not([hidden]) .ac-admin-loading")).to_have_count(0)
-    assert page.get_by_role("tab",name="البريد").count()==0
+    tabs=["نظرة عامة","الحسابات","البريد","المحتوى","الأدوات","قاعدة البيانات","فريق الدعم"]
+    expect(page.get_by_role("tab")).to_have_text(tabs)
+    protected_requests=[]
+    page.on("request", lambda req: protected_requests.append(req.url)
+            if re.search(r"/api/admin/(mail|database|health)(?:\?|$)",req.url) else None)
+    for name in ["البريد","قاعدة البيانات"]:
+        page.get_by_role("tab",name=name).click()
+        expect(page.get_by_role("tabpanel",name=name).get_by_text("متاح للمالك فقط")).to_be_visible()
+    page.get_by_role("tab",name="الأدوات").click()
+    page.get_by_role("button",name="صحة المنصة",exact=True).click()
+    expect(page.get_by_role("tabpanel",name="الأدوات").get_by_text("متاح للمالك فقط")).to_be_visible()
+    assert not protected_requests,protected_requests
+    support=page.get_by_role("tab",name="فريق الدعم")
+    support.click()
+    expect(page.get_by_role("alert")).to_contain_text("اطلب من المالك")
+    grant=owner.request.patch(BASE+"/api/admin/support",headers=H,data={"staffHandle":"dashmod","enabled":True})
+    assert grant.ok,grant.text()
+    page.get_by_role("tab",name="نظرة عامة").click()
+    with page.expect_response(lambda r:r.url==BASE+"/api/admin/support" and r.status==200):
+        support.click()
+    expect(page.get_by_role("heading",name="صندوق الدعم")).to_be_visible()
+    expect(page.get_by_role("alert")).to_have_count(0)
+    page.get_by_role("tab",name="نظرة عامة").click()
+    expect(page.locator(".ac-overview-totals")).to_be_visible()
     assert page.locator("html").evaluate("(el)=>el.scrollWidth===el.clientWidth")
     assert page.locator(".ac-admin-geometry").bounding_box()["width"]>140
     actual=page.locator(".ac-overview-totals").locator("strong").first.inner_text()
@@ -57,7 +84,7 @@ with sync_playwright() as p:
     wide=owner.new_page()
     assert wide.goto(BASE+"/en/admin").ok
     expect(wide.get_by_role("heading",name="Arab Code administration")).to_be_visible()
-    expect(wide.get_by_role("tab",name="Mail")).to_be_visible()
+    expect(wide.get_by_role("tab")).to_have_text(["Overview","Accounts","Mail","Content","Tools","Database","Support team"])
     expect(wide.locator(".ac-overview-grid figure")).to_have_count(2)
     bounds=wide.locator(".ac-overview-grid figure").evaluate_all("(cards)=>cards.map(x=>x.getBoundingClientRect().top)")
     assert bounds[0]==bounds[1],bounds

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { ChartNoAxesColumn, Database, Headset, Layers3, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChartNoAxesColumn, Database, Headset, Layers3, LockKeyhole, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useText } from "./Components";
 import { Byline } from "./Profile";
 import type { AdminRole, AdminPerson as Person, AdminMutation as Change, Verification } from "../../lib/auth/admin";
@@ -232,14 +232,6 @@ export function AdminPanel({ role }: { role: AdminRole }) {
   const { t, en } = useText();
   const id = useId();
   const [tab, select] = useState<AdminTab>("overview");
-  const [supportGranted,setSupportGranted]=useState(false);
-  useEffect(()=>{
-    if(role==="owner")return;
-    const controller=new AbortController();
-    fetch("/api/admin/support?access=1",{signal:controller.signal,cache:"no-store"})
-      .then(r=>{if(!controller.signal.aborted)setSupportGranted(r.ok);}).catch(()=>{});
-    return()=>controller.abort();
-  },[role]);
   const [accountsOpened, setAccountsOpened] = useState(false);
   const [accountSection, setAccountSection] = useState<"search"|"appeals">("search");
   const [contentSection, setContentSection] = useState<"review"|"reports"|"featured"|"appeals">("review");
@@ -248,14 +240,17 @@ export function AdminPanel({ role }: { role: AdminRole }) {
   const options = [
     ["overview", t("نظرة عامة", "Overview"), ChartNoAxesColumn, t("تابع حالة الحسابات والمحتوى والبلاغات من مكان واحد.", "See the current state of accounts, content and reports in one place.")],
     ["accounts", t("الحسابات", "Accounts"), UsersRound, t("ابحث عن عضو لإدارة التوثيق والوصول والتحذيرات.", "Find a member to manage verification, access and warnings.")],
-    ...(role === "owner" ? [["mail", t("البريد", "Mail"), Mail, t("راجع المرسل والمستلمين ومحتوى الرسالة قبل ما تأكّد الإرسال.", "Review the sender, recipients and message before you confirm sending.")] as const] : []),
+    ["mail", t("البريد", "Mail"), Mail, t("راجع المرسل والمستلمين ومحتوى الرسالة قبل ما تأكّد الإرسال.", "Review the sender, recipients and message before you confirm sending.")],
     ["content", t("المحتوى", "Content"), Layers3, t("راجع الأعمال والتعليقات اللي مستنية قرار الإدارة.", "Review work and comments awaiting a staff decision.")],
     ["tools", t("الأدوات", "Tools"), SlidersHorizontal, role==="owner"?t("تابع قرارات الإدارة وصحة المنصة.", "Track staff decisions and platform health."):t("تابع قرارات فريق الإدارة.","Track staff decisions.")],
-    ...(role==="owner" ? [["database",t("قاعدة البيانات","Database"),Database,
-      t("افحص الاتصال وجاهزية جداول المنصة من غير تعديل أي بيانات.","Check the connection and schema without changing any data.")] as const] : []),
-    ...(role==="owner"||supportGranted ? [["support",t("فريق الدعم","Support team"),Headset,
-      t("اقرأ رسائل الدعم الواردة ونظّم حالتها.","Read incoming support messages and organize their status.")] as const] : []),
+    ["database",t("قاعدة البيانات","Database"),Database,
+      t("افحص الاتصال وجاهزية جداول المنصة من غير تعديل أي بيانات.","Check the connection and schema without changing any data.")],
+    ["support",t("فريق الدعم","Support team"),Headset,
+      t("اقرأ رسائل الدعم الواردة ونظّم حالتها.","Read incoming support messages and organize their status.")],
   ] as const;
+  const ownerOnly = <AdminEmpty icon={LockKeyhole}
+    title={t("متاح للمالك فقط", "Owner access only")}
+    note={t("التبويب ظاهر لفريق الإدارة، لكن البيانات والإجراءات هنا متاحة للمالك فقط.", "Staff can see this tab, but only the owner can view its data or take action.")} />;
   const active = options.find(option => option[0] === tab) ?? options[0];
   function activate(next: AdminTab) {
     if (next === "accounts") setAccountsOpened(true);
@@ -308,9 +303,9 @@ export function AdminPanel({ role }: { role: AdminRole }) {
           <div hidden={accountSection!=="search"}><AdminAccounts /></div>
           {key===active[0] && accountSection==="appeals" && <AdminAppeals scope="account" /> }
         </>}
-        {key === "mail" && role === "owner" && <AdminMail />}
-        {key === "database" && role === "owner" && <DatabaseAdmin />}
-        {key === "support" && (role === "owner" || supportGranted) && <>
+        {key === "mail" && (role === "owner" ? <AdminMail /> : ownerOnly)}
+        {key === "database" && (role === "owner" ? <DatabaseAdmin /> : ownerOnly)}
+        {key === "support" && <>
           <AdminSupport />
           {role==="owner"&&<AdminSupportTeam />}
         </>}
@@ -325,10 +320,10 @@ export function AdminPanel({ role }: { role: AdminRole }) {
           {contentSection==="appeals" && <AdminAppeals scope="work" />}
         </>}
         {key === "tools" && <>
-          {role==="owner" && <SectionButtons value={toolsSection} choose={setToolsSection} options={[
+          <SectionButtons value={toolsSection} choose={setToolsSection} options={[
             ["audit",t("سجل القرارات","Decision log")],["health",t("صحة المنصة","Platform health")],
-          ]} />}
-          {role==="owner" && toolsSection==="health" ? <AdminHealth />:<AdminAudit />}
+          ]} />
+          {toolsSection==="health" ? (role==="owner" ? <AdminHealth /> : ownerOnly) : <AdminAudit />}
         </>}
       </>}
     </div>)}
