@@ -16,7 +16,7 @@ const endpoint = "/api/admin/moderation";
 export type ModerationAccount = { handle: string; displayName: string; role: string; banUntil: number | null };
 type Overview = { users: number; works: number; live: number; pending: number; reports: number; banned: number; premoderation: boolean };
 type Work = { id: string; title: string; summary?: string; handle: string; kind: string; state: "live" | "hidden" | "pending" | "deleted"; updated: number };
-type Report = { id: string; item: string; handle?: string; displayName?: string; comment?: string; commentText?: string | null; reason: string; state: "open" | "closed"; created: number };
+type Report = { id: string; item: string; source?: "guardian" | "agent"; kind?: "work" | "comment" | "chat"; category?: string; targetState?: "live" | "pending" | null; handle?: string; displayName?: string; comment?: string; commentText?: string | null; reason: string; state: "open" | "closed"; created: number };
 type PendingComment = { id: string; item: string; handle: string; message: string; created: number };
 type Action =
   | { type: "ban"; handle: string; until: number | null }
@@ -26,7 +26,7 @@ type Action =
   | { type: "report"; id: string; action: "close" | "reopen" }
   | { type: "premoderation"; enabled: boolean };
 type View = "overview" | "analytics" | "works" | "reports" | "accounts" | "comments";
-type Data = { role: AdminRole; overview?: Overview; analytics?: PlatformAnalytics; works?: Work[]; reports?: Report[]; accounts?: ModerationAccount[]; comments?: PendingComment[] };
+type Data = { role: AdminRole; overview?: Overview; analytics?: PlatformAnalytics; works?: Work[]; reports?: Report[]; guardianConfigured?: boolean; accounts?: ModerationAccount[]; comments?: PendingComment[] };
 
 export async function readModeration(view: View, q = "", signal?: AbortSignal): Promise<Data> {
   const response = await fetch(endpoint + "?" + new URLSearchParams({ view, ...(q && { q }) }), { signal, cache: "no-store" });
@@ -323,9 +323,10 @@ export function AdminReports() {
   return <>
     <section className="ac-box ac-admin-results ac-admin-pane">
       <AdminBlockTitle icon={Flag} title={t("بلاغات تحتاج مراجعة بشرية", "Reports for human review")}
-        note={t("إغلاق البلاغ مش معناه إخفاء أو حذف العمل.","Closing a report does not hide or delete the work.")}>
+        note={t("إغلاق البلاغ مش معناه إخفاء المحتوى أو اتخاذ إجراء على الحساب.","Closing a report does not hide content or take action against an account.")}>
         <small className="ac-admin-pill">{new Intl.NumberFormat(en?"en":"ar-EG").format(reports.length)} {t("في العرض","in this view")}</small>
       </AdminBlockTitle>
+      {data?.guardianConfigured===false && <p className="ac-admin-note" role="status">{t("حارس Groq مش شغّال: مفتاح الخدمة مش متاح للنسخة الحالية.", "Groq Guardian is paused: the API key is not available to this deployment.")}</p>}
       <label className="ac-admin-field">{t("حالة البلاغ", "Report status")} <select value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="open">{t("مفتوحة", "Open")}</option>
         <option value="closed">{t("مغلقة", "Closed")}</option>
@@ -334,24 +335,45 @@ export function AdminReports() {
     </section>
     {actions.feedback}
     {!reports.length ? <AdminEmpty icon={Flag} title={t("مفيش بلاغات في العرض ده.", "No reports in this view.")}/> :
-      <ul className="ac-admin-list">{reports.map(report => <li className="ac-box ac-admin-results" key={report.id} data-case-state={report.state}>
-        <div className="ac-admin-row-head">
-          <strong dir="auto">{report.reason}</strong>
-          <small className="ac-admin-pill">{report.state==="open"?t("مفتوح","Open"):t("مغلق","Closed")}</small>
-        </div>
-        {report.handle && <Link href={path("u/"+report.handle)}>{report.displayName && <span dir="auto">{report.displayName} </span>}<bdi>@{report.handle}</bdi></Link>}
-        {report.comment && <div className="ac-admin-comment-evidence">
-          <small>{t("التعليق المُبلّغ عنه", "Reported comment")}</small>
-          {report.commentText ? <blockquote dir="auto">{report.commentText}</blockquote> :
-            <p>{t("التعليق مش متاح للعرض.", "The comment is no longer available.")}</p>}
-        </div>}
-        <small>{new Date(report.created).toLocaleString(en ? "en" : "ar-EG")}</small>
-        <div className="ac-admin-actions">
-          <Link className="ac-soft" href={path("work/" + report.item) + (report.comment && report.commentText ? "#comment-" + report.comment : "")}>{report.comment && report.commentText ? t("افتح التعليق", "Open comment") : t("افتح العمل", "Open work")}</Link>
-          <button className="ac-soft" type="button" disabled={actions.pending} onClick={() => void actions.apply({
-            type: "report", id: report.id, action: report.state === "open" ? "close" : "reopen",
-          })}>{report.state === "open" ? t("إغلاق البلاغ", "Close report") : t("إعادة فتح البلاغ", "Reopen report")}</button>
-        </div>
-      </li>)}</ul>}
+      <ul className="ac-admin-list">{reports.map(report => {
+        const chat = report.kind === "chat";
+        const comment = !chat && (report.kind === "comment" || !!report.comment);
+        const label = chat ? t("رسالة للمساعد", "Assistant message") : comment ? t("تعليق", "Comment") : t("عمل", "Work");
+        const guardian = report.source === "guardian";
+        const source = guardian ? t("حارس Groq", "Groq Guardian") : t("وكيل المنصة", "Platform agent");
+        const categories: Record<string, string> = {
+          abuse: t("إساءة أو مضايقة", "Abuse or harassment"),
+          threat: t("تهديد", "Threat"),
+          hate: t("خطاب كراهية", "Hate speech"),
+          sexual_exploitation: t("استغلال جنسي", "Sexual exploitation"),
+          fraud: t("احتيال", "Fraud"),
+          doxxing: t("نشر بيانات شخصية", "Exposure of personal information"),
+        };
+        const category = report.category || report.reason;
+        const title = guardian && Object.hasOwn(categories, category) ? categories[category] : report.reason;
+        const linkToWork = !chat && !!report.item && (!guardian || report.targetState === "live");
+        return <li className="ac-box ac-admin-results" key={report.id} data-case-state={report.state}>
+          <div className="ac-admin-row-head">
+            <strong dir="auto">{title}</strong>
+            <small className="ac-admin-pill">{report.state==="open"?t("مفتوح","Open"):t("مغلق","Closed")}</small>
+          </div>
+          <small>{source} · {label}{report.targetState === "pending" && !chat ? " · " + t("في انتظار المراجعة", "Awaiting review") : ""}</small>
+          {report.handle && (chat ? <bdi>@{report.handle}</bdi> :
+            <Link href={path("u/"+report.handle)}>{report.displayName && <span dir="auto">{report.displayName} </span>}<bdi>@{report.handle}</bdi></Link>)}
+          {chat && <small>{t("البلاغ فيه بيانات محدودة فقط، من غير نص الرسالة أو سجل المحادثة.","This report contains limited metadata only, not the message or chat history.")}</small>}
+          {comment && <div className="ac-admin-comment-evidence">
+            <small>{t("التعليق المُبلّغ عنه", "Reported comment")}</small>
+            {report.commentText ? <blockquote dir="auto">{report.commentText}</blockquote> :
+              <p>{t("التعليق مش متاح للعرض.", "The comment is no longer available.")}</p>}
+          </div>}
+          <small>{new Date(report.created).toLocaleString(en ? "en" : "ar-EG")}</small>
+          <div className="ac-admin-actions">
+            {linkToWork && <Link className="ac-soft" href={path("work/" + report.item) + (comment && report.comment && report.commentText ? "#comment-" + report.comment : "")}>{comment && report.comment && report.commentText ? t("افتح التعليق", "Open comment") : t("افتح العمل", "Open work")}</Link>}
+            <button className="ac-soft" type="button" disabled={actions.pending} onClick={() => void actions.apply({
+              type: "report", id: report.id, action: report.state === "open" ? "close" : "reopen",
+            })}>{report.state === "open" ? t("إغلاق البلاغ", "Close report") : t("إعادة فتح البلاغ", "Reopen report")}</button>
+          </div>
+        </li>;
+      })}</ul>}
   </>;
 }

@@ -359,6 +359,7 @@ export default function Chat({ storageKey, article }: { storageKey: string; arti
           model: model.id,
           mode,
           messages,
+          guardianNotice: 1,
         }),
       });
       if (!res.ok || !res.body) {
@@ -867,8 +868,8 @@ export default function Chat({ storageKey, article }: { storageKey: string; arti
           )}
           <p className="talk-hint">
             {t(
-              "راجع الكود قبل تشغيله وتجنّب مشاركة الأسرار.",
-              "Review code before running it. Keep secrets out of chat.",
+              "عند الإرسال، ممكن Groq تفحص نص الرسالة الحالية فقط، بما فيه أي نص ملف أضفته إليها، من غير الرسائل السابقة. لو اتعمل بلاغ، الإدارة تشوف بياناته المحدودة مش المحادثة. ما تشاركش أسرار.",
+              "On send, Groq may screen only this message, including any file text you inserted, not earlier messages. If it’s flagged, staff see limited report details, not the conversation. Keep secrets out of chat.",
             )}{" "}
             <Link href={"/" + lang + "/privacy"}>
               {t("الخصوصية", "Privacy")}

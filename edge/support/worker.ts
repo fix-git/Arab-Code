@@ -6,6 +6,9 @@ type Inbound = {
   setReject(reason:string):void;
 };
 const ingress="https://arabcode.bmg-inc.web.id/api/internal/support-ingress";
+// This public production app alias is fixed and serves the same signed route.
+// Do not use a preview hostname or follow redirects with a signed payload.
+const alternateIngress="https://arab-code-beta.vercel.app/api/internal/support-ingress";
 const limit=1_048_576;
 const encoder=new TextEncoder();
 function safe64(value:ArrayBuffer) {
@@ -36,15 +39,17 @@ function deliveryFailure(stage:string,status?:number): never {
 async function deliver(body:string, secret:string) {
   const key=await crypto.subtle.importKey("raw",encoder.encode(secret),
     {name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  let target=ingress;
   for(let attempt=0;attempt<2;attempt++){
     const time=Date.now().toString();
     const signature=safe64(await crypto.subtle.sign("HMAC",key,encoder.encode(time+"."+body)));
     let response:Response;
     try {
-      response=await fetch(ingress,{method:"POST",redirect:"error",signal:AbortSignal.timeout(attempt===0?4500:6500),
+      response=await fetch(target,{method:"POST",redirect:"error",signal:AbortSignal.timeout(attempt===0?4500:6500),
         headers:{"content-type":"application/json","x-support-time":time,"x-support-signature":signature},body});
     } catch {
       if(attempt===1)deliveryFailure("network");
+      target=alternateIngress;
       continue;
     }
     const status=response.status;

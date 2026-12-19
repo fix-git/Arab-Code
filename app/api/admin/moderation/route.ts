@@ -11,8 +11,9 @@ export async function GET(req: NextRequest) {
  try {
   const {ctx,limited}=await adminGate(req);
   if(limited)return json({error:"limit"},429);
-  const result=ctx && await store({op:"moderationRead",...ctx,view:view as ModerationView,term});
-  return result ? json(result) : json({error:"forbidden"},403);
+  const result=ctx && await store<Record<string,unknown>|null>({op:"moderationRead",...ctx,view:view as ModerationView,term});
+  if (!result) return json({error:"forbidden"},403);
+  return json(view==="reports"?{...result,guardianConfigured:!!process.env.GROQ_API_KEY?.trim()}:result);
  } catch { return json({error:"service"},503); }
 }
 export async function PATCH(req: NextRequest) {

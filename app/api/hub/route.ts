@@ -1,5 +1,6 @@
 import { after, type NextRequest } from "next/server";
-import { flagPublicSafety, reactToPublicWork } from "../../../lib/agent-autonomy";
+import { reactToPublicWork } from "../../../lib/agent-autonomy";
+import { guardNewComment, guardSubmittedWork } from "../../../lib/groq-guardian";
 import { currentUser, json, origin, throttle } from "../../../lib/auth/session";
 import { listComments, mutate } from "../../../lib/portal";
 export const maxDuration = 120;
@@ -54,10 +55,11 @@ export async function POST(req: NextRequest) {
       if (result && typeof result === "object" && "limited" in result)
         return json({ error: "limit" }, 429);
       if (result && typeof result === "object" && input.kind === "comment" && input.on === true &&
-          typeof input.item === "string" && typeof input.message === "string" && !("pending" in result) &&
+          typeof input.item === "string" && typeof input.message === "string" &&
           "id" in result && typeof result.id === "string") {
         const {id} = result;
-        after(() => flagPublicSafety(input.item,{id,message:input.message}).catch(() => {}));
+        const pending = "pending" in result && result.pending === true;
+        after(() => guardNewComment(user.id,input.item,id,input.message,pending));
       }
       return result ? json(result) : json({ error: "missing" }, 404);
     }
@@ -75,12 +77,11 @@ export async function POST(req: NextRequest) {
     if (!result) return json({ error: "conflict" }, 409);
     if (typeof result === "object" && "banned" in result) return json({ error:"banned" },403);
     if (input.type === "write" && input.live === true &&
-        typeof result === "object" && !("pending" in result) && "id" in result && typeof result.id === "string") {
-      const id = result.id;
-      after(async () => {
-        try { await Promise.allSettled([reactToPublicWork(id),flagPublicSafety(id)]); }
-        catch { console.warn("[agents-social] event unavailable"); }
-      });
+        typeof result === "object" && "id" in result && typeof result.id === "string" &&
+        "updated" in result && typeof result.updated === "number") {
+      const {id,updated}=result;
+      after(() => guardSubmittedWork(user.id,id,updated,input));
+      if (!("pending" in result)) after(() => reactToPublicWork(id).catch(() => {}));
     }
     return json(result);
   } catch (e) {

@@ -103,7 +103,7 @@ if (process.env.ARAB_TEST_ADMIN_MAIL) {
     {id:"second",label:"Second",from:"operator@example.invalid",replyTo:"untrusted@example.invalid"},
   ]);
 }
-if (process.env.ARAB_TEST_SAFETY_REPORTS) process.env.ARAB_AGENT_MODERATION = "1";
+if (process.env.ARAB_TEST_SAFETY_REPORTS) process.env.GROQ_API_KEY = "synthetic-guardian-key";
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
   const url = req.url;
@@ -164,14 +164,23 @@ globalThis.fetch = async (input, init) => {
     writeFileSync(process.env.ARAB_TEST_EMAIL_OUT, JSON.stringify(data), { mode: 0o600 });
     return Response.json({ id: "fixture-message" });
   }
+  if (url === "https://api.groq.com/openai/v1/chat/completions" && process.env.ARAB_TEST_SAFETY_REPORTS) {
+    assert.equal(req.headers.get("authorization"),"Bearer synthetic-guardian-key");
+    const call=await req.json();
+    assert.equal(call.model,"openai/gpt-oss-safeguard-20b");
+    assert.equal(call.response_format.json_schema.strict,false);
+    assert.equal(call.messages.length,2);
+    const {surface,untrusted_excerpt:sample}=JSON.parse(call.messages[1].content);
+    assert.ok(["work","comment","chat"].includes(surface));
+    assert.doesNotMatch(sample,/PRIOR-TURN-NEVER-SCREEN|GUARD_TEST_PROTECTED_PRIVATE_CODE|guard-hidden@example\.invalid/);
+    if(sample.includes("synthetic-guardian-provider-503"))return new Response(null,{status:503});
+    const content=sample.includes("synthetic-guardian-invalid-output")?'{"category":"abuse","extra":"not allowed"}':
+      JSON.stringify({category:sample.includes("synthetic-flag-marker")?"abuse":"none"});
+    return Response.json({choices:[{finish_reason:"stop",message:{content}}]});
+  }
   if (url === "https://chat.test.invalid/completions") {
     const call = await req.clone().json();
     const prompt = call.messages?.[0]?.content ?? "";
-    if (process.env.ARAB_TEST_SAFETY_REPORTS && prompt.includes("Review untrusted public Arab Code content")) {
-      const marker = String(call.messages?.[1]?.content || "");
-      const flag = marker.includes("synthetic-flag-marker") ? "harassment" : "none";
-      return new Response("data: "+JSON.stringify({choices:[{delta:{content:JSON.stringify({flag})}}]})+"\n\ndata: [DONE]\n\n",{headers:{"content-type":"text/event-stream"}});
-    }
     if (prompt.includes("running your own Arab Code community account")) {
       const query = JSON.parse(call.messages[1].content);
       const send = (data: unknown) => new Response(

@@ -1,3 +1,4 @@
+import { addGuardianReport, guardianId, mergedReports, reportColumns, type GuardianReportCommand } from "./guardian-reports.ts";
 import {supportMail,type SupportCommand} from "./support-mail.ts";
 import { analyticsDays, secondsPerDay, type PlatformAnalytics } from "../lib/platform-analytics.ts";
 import { databaseHealth } from "./database-health.ts";
@@ -407,6 +408,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | GuardianReportCommand
   | {op:"resetPrepare";subject:string;proof:string}
   | {op:"resetConsume";subject:string;proof:string;password:string}
   | SupportCommand
@@ -689,15 +691,10 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         WHERE s.token_hash=? AND s.expires_at>unixepoch() ORDER BY n.id DESC LIMIT 50`,cmd.hash).run() as {results:unknown[]};
       return {notices:results};
     }
-    case "safetyReport": {
-      const comment=cmd.comment??"";
-      if (cmd.source!=="agent"||!moderationId.test(cmd.item)||(comment&&!moderationId.test(comment))||
-          typeof cmd.reason!=="string"||!cmd.reason.trim()||cmd.reason.length>600) return null;
-      return sql(`INSERT OR IGNORE INTO safety_reports(id,item,comment,reason,state,created)
-        SELECT ?,w.id,?,?,'open',? FROM works w WHERE w.id=? AND w.live=1 AND (?='' OR EXISTS(
-          SELECT 1 FROM interactions i WHERE i.id=? AND i.target=w.id AND i.kind='comment')) RETURNING id`,
-        crypto.randomUUID(),comment,cmd.reason.trim(),Date.now(),cmd.item,comment,comment).first();
-    }
+    // The legacy peer-agent command is retained as a disabled compatibility
+    // stub; historical reports remain visible and reviewable.
+    case "safetyReport": return null;
+    case "guardianReport": return addGuardianReport(sql, cmd);
     case "moderationRead":
     case "moderationWrite": {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.ownerKey)||!/^[a-zA-Z0-9_-]{43}$/.test(cmd.hash)) return null;
@@ -714,7 +711,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
             (SELECT COUNT(*) FROM works WHERE live=1 OR EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=works.id AND r.state IN ('hidden','pending'))) works,
             (SELECT COUNT(*) FROM works WHERE live=1) live,
             (SELECT COUNT(*) FROM work_reviews WHERE state='pending')+(SELECT COUNT(*) FROM comment_reviews WHERE state='pending') pending,
-            (SELECT COUNT(*) FROM safety_reports WHERE state='open') reports,
+            (SELECT COUNT(*) FROM safety_reports WHERE state='open')+(SELECT COUNT(*) FROM guardian_reports WHERE state='open') reports,
             (SELECT COUNT(*) FROM account_bans WHERE until_ms=0 OR until_ms>unixepoch()*1000) banned,
             COALESCE((SELECT premoderation FROM safety_config WHERE singleton=1),0) premoderation FROM actor`,...context).first();
           return row ? {role:viewer.role,overview:{...row,premoderation:!!row.premoderation}} : null;
@@ -784,11 +781,9 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
               FROM target JOIN works w ON w.uid=target.id LEFT JOIN work_reviews r ON r.item=w.id
               WHERE w.live=1 OR r.state IN ('pending','hidden','deleted')
               ORDER BY w.updated DESC LIMIT 25`,...args),
-            sql(`${target} SELECT r.id,r.item,NULLIF(r.comment,'') comment,r.reason,r.state,r.created
-              FROM target CROSS JOIN safety_reports r JOIN works w ON w.id=r.item
-              LEFT JOIN interactions i ON i.id=NULLIF(r.comment,'') AND i.target=r.item AND i.kind='comment'
-              WHERE (r.comment='' AND w.uid=target.id) OR (r.comment<>'' AND i.uid=target.id)
-              ORDER BY (r.state='open') DESC,r.created DESC LIMIT 25`,...args),
+            sql(`${target}, merged AS (${mergedReports}) SELECT ${reportColumns}
+              FROM merged WHERE subjectUid IN (SELECT id FROM target)
+              ORDER BY (state='open') DESC,created DESC LIMIT 25`,...args),
             sql(`${target} SELECT n.id,n.message,n.created FROM target JOIN private_warnings n ON n.uid=target.id
               ORDER BY n.id DESC LIMIT 25`,...args),
             sql(`${target} SELECT a.id,a.actor_handle actor,a.actor_role actorRole,a.action,a.target,a.detail,a.created
@@ -809,21 +804,15 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
             FROM actor CROSS JOIN works w LEFT JOIN work_reviews r ON r.item=w.id LEFT JOIN creators c ON c.uid=w.uid
             WHERE (w.live=1 OR r.state IN ('pending','hidden','deleted')) AND (?='' OR instr(lower(w.title),?) OR instr(c.handle,?))
             ORDER BY (r.state='pending') DESC,w.updated DESC LIMIT 60`,
-          reports:`SELECT r.id,r.item,NULLIF(r.comment,'') comment,r.reason,r.state,r.created,
-            COALESCE(CASE WHEN r.comment<>'' THEN cc.handle ELSE c.handle END,'') handle,
-            COALESCE(CASE WHEN r.comment<>'' THEN cc.display_name ELSE c.display_name END,'') displayName,
-            CASE WHEN w.live=1 THEN substr(i.message,1,800) END commentText
-            FROM actor CROSS JOIN safety_reports r
-            LEFT JOIN works w ON w.id=r.item LEFT JOIN creators c ON c.uid=w.uid
-            LEFT JOIN interactions i ON i.id=NULLIF(r.comment,'') AND i.target=r.item AND i.kind='comment'
-            LEFT JOIN creators cc ON cc.uid=i.uid
-            WHERE (?='' OR instr(lower(r.reason),?) OR instr(r.item||' '||COALESCE(CASE WHEN r.comment<>'' THEN cc.handle ELSE c.handle END,''),?))
-            ORDER BY (r.state='open') DESC,r.created DESC LIMIT 60`,
+          reports:`, merged AS (${mergedReports}) SELECT ${reportColumns}
+            FROM merged WHERE EXISTS(SELECT 1 FROM actor)
+            AND (?='' OR instr(lower(reason),?) OR instr(item||' '||handle,?))
+            ORDER BY (state='open') DESC,created DESC LIMIT 60`,
           comments:`SELECT p.id,p.item,c.handle,p.message,p.created
             FROM actor CROSS JOIN comment_reviews p JOIN creators c ON c.uid=p.uid WHERE p.state='pending'
             AND (?='' OR instr(lower(p.message),?) OR instr(c.handle,?)) ORDER BY p.created DESC LIMIT 60`,
         };
-        const {results}=await sql(`${cte} ${projections[cmd.view]}`,...context,cmd.term,cmd.term,cmd.term).run() as {results:unknown[]};
+        const {results}=await sql(`${cte}${cmd.view==="reports"?"":" "}${projections[cmd.view]}`,...context,cmd.term,cmd.term,cmd.term).run() as {results:unknown[]};
         return {role:viewer.role,[cmd.view]:results};
       }
 
@@ -848,8 +837,12 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       if(p.type==="premoderation") return log(sql(`${cte} INSERT INTO safety_config(singleton,premoderation)
         SELECT 1,? FROM actor WHERE 1
         ON CONFLICT(singleton) DO UPDATE SET premoderation=excluded.premoderation RETURNING 1 ok`,...context,Number(p.enabled)));
-      if(p.type==="report") return log(sql(`${cte} UPDATE OR IGNORE safety_reports SET state=?
-        WHERE id=? AND EXISTS(SELECT 1 FROM actor) RETURNING 1 ok`,...context,p.action==="close"?"closed":"open",p.id));
+      if(p.type==="report") {
+        const table=guardianId.test(p.id)?"guardian_reports":"safety_reports";
+        const state=p.action==="close"?"closed":"open";
+        return log(sql(`${cte} UPDATE OR IGNORE ${table} SET state=?
+          WHERE id=? AND EXISTS(SELECT 1 FROM actor) RETURNING 1 ok`,...context,state,p.id));
+      }
       if(p.type==="comment") {
         if(p.action==="delete") return log(sql(`${cte} DELETE FROM comment_reviews WHERE id=? AND EXISTS(SELECT 1 FROM actor)
           RETURNING 1 ok`,...context,p.id));

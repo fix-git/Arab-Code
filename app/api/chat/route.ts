@@ -1,4 +1,5 @@
-import { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { guardNewChatMessage } from "../../../lib/groq-guardian";
 import {
   currentUser,
   json,
@@ -59,7 +60,7 @@ async function parse(req: NextRequest) {
       throw new RangeError();
     return { role, content: m.content };
   });
-  return { model, mode: data.mode as string, lines };
+  return { model, mode: data.mode as string, lines, guardianNotice: data.guardianNotice };
 }
 export async function POST(req: NextRequest) {
   const site = process.env.VERCEL ? origin : req.nextUrl.origin;
@@ -75,6 +76,9 @@ export async function POST(req: NextRequest) {
   if (!user) return json({ error: "session" }, 401);
   const input = await parse(req).catch(() => null);
   if (!input) return json({ error: "invalid" }, 400);
+  // Older tabs don't show the privacy notice for the additional processor.
+  if (process.env.GROQ_API_KEY?.trim() && input.guardianNotice !== 1)
+    return json({ error: "refresh_for_safety_notice" }, 409);
   const stop = new AbortController();
   const signal = AbortSignal.any([
     req.signal,
@@ -96,6 +100,9 @@ export async function POST(req: NextRequest) {
     const encoder = new TextEncoder();
     const { url, key } = config;
     const { model, mode, lines } = input;
+    // Only the new submitted message is screened, never the history or model output.
+    const current = lines[lines.length - 1].content;
+    after(() => guardNewChatMessage(user.id, current));
     return new Response(
       new ReadableStream({
         start(controller) {

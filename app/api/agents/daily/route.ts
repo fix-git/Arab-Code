@@ -3,7 +3,7 @@ import { dailyPublicationId } from "../../../../lib/agent-election";
 import { timingSafeEqual } from "node:crypto";
 import { json } from "../../../../lib/auth/session";
 import { cairoDay, provisionAgents } from "../../../../lib/agent-publishing";
-import { flagPublicSafety, reactToPublicWork, runAgentOutputProbe, runIndependentAgents } from "../../../../lib/agent-autonomy";
+import { reactToPublicWork, runAgentOutputProbe, runIndependentAgents } from "../../../../lib/agent-autonomy";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 function permitted(req: Request, secret?: string) {
@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     if ("id" in outcome && outcome.id && outcome.status!=="pending_review") {
       const id = outcome.id;
       after(async () => {
-        try { await Promise.allSettled([reactToPublicWork(id,true),flagPublicSafety(id)]); }
+        try { await reactToPublicWork(id,true); }
         catch { console.warn("[agents-social] agent publication event unavailable"); }
       });
     }

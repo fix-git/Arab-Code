@@ -42,6 +42,19 @@ export default async function PrivacyPage({ params }: Props) {
       ],
     },
     {
+      title: t("فحص السلامة ومراجعة البلاغات", "Safety screening and report review"),
+      paragraphs: [
+        t(
+          "عند إرسال رسالة للمساعد، نستخدم Groq لفحص نص الرسالة الحالية بحثًا عن مخالفات محتملة، بما فيه أي نص من ملف أدرجته داخل الرسالة. فحص السلامة لا يرسل سجل المحادثة السابق أو ملفات منفصلة، ولا يفحص المسودات غير المُرسلة. هذا الفحص منفصل عن معالجة المحادثة لتوليد الرد كما هو موضّح أعلاه.",
+          "When you send the assistant a message, we use Groq to screen the current message for possible policy violations, including any file text you inserted into it. This safety check does not send earlier chat messages or separate files, or screen unsent drafts. Screening is separate from the chat processing described above that generates a reply.",
+        ),
+        t(
+          "نستخدم Groq أيضًا لفحص المحتوى عند نشر عمل أو إرسال تعليق للنشر. المسودات المحفوظة لا تدخل في هذا الفحص. إذا أُبلغ عن محادثة، نسجّل معلومات محدودة مثل اسم المستخدم وفئة البلاغ وتوقيته؛ المشرفون المخوّلون لا يرون نص الرسالة أو سجل المحادثة من البلاغ. وقد يتضمن بلاغ العمل أو التعليق رابطًا للمحتوى المنشور. يراجع فريق الإشراف البلاغات، ولا ينتج عن الفحص وحده حظر حساب أو إجراء تأديبي تلقائي.",
+          "We also use Groq to screen content when a work is published or a comment is submitted for publication. Saved drafts are not screened. If a chat is flagged, we record limited information such as the account handle, report category and time; authorized staff do not see the message or chat transcript in the report. A work or comment report may link to the published content. Staff review reports, and screening alone does not automatically ban an account or impose disciplinary action.",
+        ),
+      ],
+    },
+    {
       title: t("تسجيل الدخول باستخدام Google", "Signing in with Google"),
       paragraphs: [
         t(
