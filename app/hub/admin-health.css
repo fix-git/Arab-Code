@@ -1,0 +1,50 @@
+.ac-health-panel, .ac-health-header > div, .ac-health-card {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.ac-health-header {
+  display: grid;
+  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.ac-health-header > svg,
+.ac-health-card-head svg {
+  color: var(--rust);
+}
+.ac .ac-health-header button { min-height: 44px; }
+.ac-health-panel p { margin: 0; }
+.ac-health-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  min-width: 0;
+  gap: 12px;
+}
+.ac-health-card { align-content: start; }
+.ac-health-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ac-health-card-head h3 { overflow-wrap: anywhere; }
+.ac-health-muted { color: var(--sub); font-size: 14px; }
+.ac-health-error, .ac-health-counts dd[data-failed] { color: var(--rust); }
+.ac-health-counts {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+.ac-health-counts div { padding: 8px; background: var(--tint); border-radius: 9px; }
+.ac-health-counts dt { font-size: 12px; }
+.ac-health-counts dd {
+  margin: 1px 0 0;
+  font-size: 19px;
+  font-weight: 650;
+}
+.ac-health-panel .ac-health-window { margin-block-start: 10px; }
+@media (max-width: 490px) {
+  .ac-health-header { grid-template-columns: auto minmax(0, 1fr); }
+  .ac-health-header button { grid-column: 2; }
+}

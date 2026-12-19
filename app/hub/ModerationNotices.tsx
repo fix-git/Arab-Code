@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useText } from "./Components";
@@ -7,7 +8,7 @@ import { useText } from "./Components";
 type Notice = { id: number; message: string; created: number };
 
 export function ModerationNotices() {
-  const { en, t } = useText();
+  const { en, t, path } = useText();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -26,10 +27,12 @@ export function ModerationNotices() {
     });
     return () => ctrl.abort();
   }, [attempt]);
-  if (!notices.length && !failed) return null;
+  const appealLink = <Link className="ac-soft" href={path("appeals")}>{t("الاستئنافات", "Appeals")}</Link>;
+  if (!notices.length && !failed) return <div className="ac-box">{appealLink}</div>;
   return <section className="ac-box ac-admin-results ac-private-notices" aria-labelledby="ac-private-notices">
     <div className="ac-row"><ShieldAlert aria-hidden /><h2 id="ac-private-notices">{t("تنبيهات خاصة لحسابك", "Private account notices")}</h2></div>
     <small>{t("الرسائل دي بتظهر ليك بس.", "Only you can see these notices.")}</small>
+    {appealLink}
     {failed && <div className="ac-admin-results"><p role="alert">{t("تعذّر تحميل التنبيهات الخاصة.", "Private account notices could not be loaded.")}</p>
       <button className="ac-soft" type="button" onClick={() => setAttempt(n => n + 1)}>{t("حاول تاني", "Try again")}</button></div>}
     <ul className="ac-admin-list">{notices.map(notice => <li key={notice.id} className="ac-private-notice">

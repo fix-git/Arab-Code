@@ -11,7 +11,7 @@ const endpoint = "/api/admin/moderation";
 export type ModerationAccount = { handle: string; displayName: string; role: string; banUntil: number | null };
 type Overview = { users: number; works: number; live: number; pending: number; reports: number; banned: number; premoderation: boolean };
 type Work = { id: string; title: string; summary?: string; handle: string; kind: string; state: "live" | "hidden" | "pending" | "deleted"; updated: number };
-type Report = { id: string; item: string; handle?: string; displayName?: string; comment?: string; reason: string; state: "open" | "closed"; created: number };
+type Report = { id: string; item: string; handle?: string; displayName?: string; comment?: string; commentText?: string | null; reason: string; state: "open" | "closed"; created: number };
 type PendingComment = { id: string; item: string; handle: string; message: string; created: number };
 type Action =
   | { type: "ban"; handle: string; until: number | null }
@@ -140,12 +140,12 @@ export function AdminOverview({ open }: { open: (target: "accounts" | "content" 
   </>;
 }
 
-export function AccountModeration({ account }: { account: ModerationAccount }) {
+export function AccountModeration({ account, onChange }: { account: ModerationAccount; onChange?: () => void }) {
   const { en, t } = useText();
   const [banUntil, setBanUntil] = useState(account.banUntil);
   const [duration, setDuration] = useState("24");
   const [warning, setWarning] = useState("");
-  const actions = useAction();
+  const actions = useAction(onChange);
   const suspended = banUntil === 0 || (banUntil !== null && banUntil > Date.now());
   const access = suspended ? banUntil === 0 ? t("إيقاف دائم", "Permanently suspended") :
     t("موقوف لحد ", "Suspended until ") + new Date(banUntil!).toLocaleString(en ? "en" : "ar-EG") :
@@ -217,11 +217,11 @@ export function AdminContent() {
   return <>
     <section className="ac-box ac-admin-results">
       <h2>{t("المراجعة قبل النشر", "Review before publication")}</h2>
-      <p>{t("لما الإعداد ده يكون شغّال، الأعمال والتعليقات الجديدة تستنى موافقة الإدارة قبل ظهورها.", "When this is on, new work and comments wait for staff approval before going public.")}</p>
+      <p>{t("لما الإعداد ده يشتغل، الأعمال والتعليقات الجديدة تستنى موافقة الإدارة. لو صاحب عمل منشور حفظ تعديل للنشر، العمل يختفي لحد اعتماد التعديل.", "When on, new work and comments wait for approval. Editing a published work takes it offline until staff approve the edit.")}</p>
       {typeof global === "boolean" && !overview.failure && (overview.data?.role === "owner" ?
         <button type="button" className="ac-soft" disabled={actions.pending} onClick={() => void actions.apply({ type: "premoderation", enabled: !global }, {
           kind: "unpublish", title: t("تغيير إعداد المراجعة العامة؟", "Change the global review setting?"),
-          description: t("الإعداد الجديد يطبق على النشر القادم.", "The new setting applies to future publication."),
+          description: global ? t("العناصر اللي في قائمة المراجعة مش هتتنشر تلقائيًا.", "Items already queued will not publish automatically.") : t("تعديل عمل منشور ممكن يخفيه مؤقتًا لحد الموافقة.", "Editing published work can take it offline until approval."),
           action: global ? t("إيقاف المراجعة", "Turn review off") : t("تفعيل المراجعة", "Turn review on"),
         })}>{global ? t("إيقاف المراجعة", "Turn review off") : t("تفعيل المراجعة", "Turn review on")}</button> :
         <small>{global ? t("المراجعة مفعّلة", "Review on") : t("المراجعة غير مفعّلة", "Review off")}</small>)}
@@ -320,10 +320,14 @@ export function AdminReports() {
       <ul className="ac-admin-list">{reports.map(report => <li className="ac-box ac-admin-results" key={report.id}>
         <strong dir="auto">{report.reason}</strong>
         {report.handle && <Link href={path("u/"+report.handle)}>{report.displayName && <span dir="auto">{report.displayName} </span>}<bdi>@{report.handle}</bdi></Link>}
-        {report.comment && <small>{t("بلاغ عن تعليق", "Comment report")}</small>}
+        {report.comment && <div className="ac-admin-comment-evidence">
+          <small>{t("التعليق المُبلّغ عنه", "Reported comment")}</small>
+          {report.commentText ? <blockquote dir="auto">{report.commentText}</blockquote> :
+            <p>{t("التعليق مش متاح للعرض.", "The comment is no longer available.")}</p>}
+        </div>}
         <small>{new Date(report.created).toLocaleString(en ? "en" : "ar-EG")}</small>
         <div className="ac-admin-actions">
-          <Link className="ac-soft" href={path("work/" + report.item) + (report.comment ? "#comments" : "")}>{t("افتح العمل", "Open work")}</Link>
+          <Link className="ac-soft" href={path("work/" + report.item) + (report.comment && report.commentText ? "#comment-" + report.comment : "")}>{report.comment && report.commentText ? t("افتح التعليق", "Open comment") : t("افتح العمل", "Open work")}</Link>
           <button className="ac-soft" type="button" disabled={actions.pending} onClick={() => void actions.apply({
             type: "report", id: report.id, action: report.state === "open" ? "close" : "reopen",
           })}>{report.state === "open" ? t("إغلاق البلاغ", "Close report") : t("إعادة فتح البلاغ", "Reopen report")}</button>

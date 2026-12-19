@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { currentUser, json, origin, sessionDigest, throttle } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
+import { recordHealth } from "../../../../lib/record-platform-health";
 import { maxImageBytes, normalizeImage, removeLegacyPhoto, verifyLegacyPhotoGone } from "../../../../lib/profile-images";
 import { photoId, photoPath } from "../../../../lib/profile-photo-path";
 import { putPhoto, readPhoto, removePhoto, requirePhotoStorage } from "../../../../lib/supabase-profile-media";
@@ -29,7 +30,7 @@ async function readUpload(req: NextRequest, slot: "avatar" | "cover") {
   return normalizeImage(Buffer.concat(chunks), slot);
 }
 
-async function change(req: NextRequest) {
+async function change(req: NextRequest, metrics: { attempted: boolean }) {
   const site = process.env.VERCEL ? origin : req.nextUrl.origin;
   if (req.headers.get("origin") !== site ||
       (req.headers.has("sec-fetch-site") && req.headers.get("sec-fetch-site") !== "same-origin"))
@@ -48,6 +49,7 @@ async function change(req: NextRequest) {
 
     const bytes = req.method === "POST" ? await readUpload(req, slot) : null;
     if (typeof bytes === "number") return json({ error: bytes === 413 ? "size" : "format" }, bytes);
+    metrics.attempted = true;
     requirePhotoStorage();
     const next = bytes ? photoPath(randomBytes(24).toString("base64url")) : "";
     const token = randomBytes(24).toString("base64url");
@@ -100,4 +102,10 @@ async function change(req: NextRequest) {
     return e instanceof RangeError ? json({ error: "format" }, 415) : json({ error: "service" }, 503);
   }
 }
-export { change as POST, change as DELETE };
+async function trackedChange(req: NextRequest) {
+  const metrics = { attempted: false };
+  const result = await change(req, metrics);
+  if (metrics.attempted && (result.ok || result.status >= 500)) recordHealth("profile_media", result.ok);
+  return result;
+}
+export { trackedChange as POST, trackedChange as DELETE };

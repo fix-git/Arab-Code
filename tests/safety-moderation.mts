@@ -17,6 +17,9 @@ const member=token(await send("/api/auth/register",{email:"safety-member@example
 assert.ok(member);
 await check(await send(hub,{type:"profile",handle:"guardtest",bio:"",displayName:"Guard test"},member),200);
 await check(await get(api,member),403);
+await check(await get(api+"?view=audit",member),403);
+await check(await get(api+"?view=account&q=guardtest",member),403);
+await check(await patch({type:"warn",handle:"guardtest",message:"Untrusted action"},member),403);
 await check(await patch({type:"premoderation",enabled:true},owner),200);
 const data={kind:"snippet",title:"Safely queued work",tech:"JS",summary:"Review me",files:[{name:"index.js",code:"const a=42;"}],type:"write",revision:0,live:true};
 const pending=await check(await send(hub,data,member),200);
@@ -40,11 +43,23 @@ await check(await patch({type:"warn",handle:"guardtest",message:"Fixture notice"
 const ownNotices=await check(await get("/api/moderation/notices",member),200);
 assert.ok(ownNotices.notices.some((n:{message:string})=>n.message==="Private hide rationale"));
 assert.ok(ownNotices.notices.some((n:{message:string})=>n.message==="Fixture notice"));
+const dossier=await check(await get(api+"?view=account&q=guardtest",owner),200);
+assert.equal(dossier.account.handle,"guardtest");
+assert.ok(dossier.works.some((w:{id:string})=>w.id===pending.id));
+assert.ok(dossier.warnings.some((n:{message:string})=>n.message==="Fixture notice"));
+assert.ok(!JSON.stringify(dossier).includes("safety-member@example.invalid"));
+const privateLog=await check(await get(api+"?view=audit&q=guardtest",owner),200);
+assert.equal(privateLog.audit.filter((r:{action:string})=>r.action==="warn").length,1);
+assert.ok(!JSON.stringify(privateLog).includes("Fixture notice"));
+assert.ok(privateLog.audit.every((r:{actorRole:string})=>r.actorRole==="owner"));
+const focused=await check(await get(hub+"?item="+pending.id+"&focus="+comment.id),200);
+assert.deepEqual(focused.rows.map((r:{id:string})=>r.id),[comment.id]);
+await check(await get(hub+"?item="+pending.id+"&focus=missing"),404);
 assert.deepEqual((await check(await get("/api/moderation/notices",owner),200)).notices,[]);
 await check(await get("/api/moderation/notices"),401);
 await check(await patch({type:"ban",handle:"guardtest",until:0},owner),200);
 await check(await send(hub,data,member),401);
-await check(await send("/api/auth/login",{email:"safety-member@example.invalid",password:pass}),401);
+assert.equal((await check(await send("/api/auth/login",{email:"safety-member@example.invalid",password:pass}),403)).appealOnly,true);
 await check(await patch({type:"ban",handle:"guardtest",until:null},owner),200);
 const back=await send("/api/auth/login",{email:"safety-member@example.invalid",password:pass});
 const active=token(back)!;
@@ -54,13 +69,14 @@ if (process.env.ARAB_TEST_SAFETY_REPORTS) {
   await check(await patch({type:"premoderation",enabled:false},owner),200);
   const offered=await check(await send(hub,{...data,title:"Another fixture",summary:"synthetic-flag-marker"},active),200);
   const reply=await check(await send(hub,{type:"mark",item:offered.id,kind:"comment",message:"synthetic-flag-marker in fixture",on:true},active),200);
-  let reports:{item:string;comment?:string;handle:string;state:string}[]=[];
+  let reports:{item:string;comment?:string;commentText?:string;handle:string;state:string}[]=[];
   for(let i=0;i<40;i++) {
     reports=(await check(await get(api+"?view=reports",owner),200)).reports;
     if (reports.some(r=>r.item===offered.id&&r.comment===reply.id)) break;
     await new Promise(r=>setTimeout(r,100));
   }
-  assert.ok(reports.some(r=>r.item===offered.id&&r.comment===reply.id&&r.handle==="guardtest"&&r.state==="open"));
+  assert.ok(reports.some(r=>r.item===offered.id&&r.comment===reply.id&&r.commentText==="synthetic-flag-marker in fixture"&&r.handle==="guardtest"&&r.state==="open"));
+  await check(await get(hub+"?item="+pending.id+"&focus="+reply.id),404);
   assert.equal((await get("/en/work/"+offered.id)).status,200);
   await check(await get(api+"?view=reports",active),403);
 }

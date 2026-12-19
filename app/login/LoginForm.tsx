@@ -86,6 +86,10 @@ export default function LoginForm({
         body: JSON.stringify({ ...body, lang }),
       });
       const data = await res.json();
+      if (res.status === 403 && data.appealOnly === true) {
+        window.location.replace("/" + lang + "/appeals");
+        return;
+      }
       if (!res.ok) {
         setNotice(Object.hasOwn(messages, data.error) ? data.error : "service");
         setBusy(false);

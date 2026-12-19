@@ -560,3 +560,22 @@
     }
   }
 }
+
+.ac-comment-focus {
+  box-sizing:border-box;
+  width:min(calc(100% - 24px),580px);
+  max-height:calc(100dvh - 32px);
+  padding:0;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--border);
+  border-radius:18px;
+}
+.ac-comment-focus::backdrop { background:#0008; }
+.ac-comment-focus > section { padding:16px;display:grid;gap:12px; }
+.ac-comment-focus header { display:flex;justify-content:space-between;gap:10px;align-items:center; }
+.ac-comment-focus h2,.ac-comment-focus p { margin:0; }
+.ac-comment-focus-body { display:grid;gap:6px;max-height:52dvh;overflow:auto; }
+.ac-comment-focus-body article { border:1px solid var(--border);border-radius:12px;padding:10px;min-width:0; }
+.ac-comment-focus-body article[data-selected] { border-color:var(--accent);background:var(--tint); }
+.ac-comment-focus-body article p { white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px; }

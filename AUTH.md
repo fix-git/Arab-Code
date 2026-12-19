@@ -52,3 +52,23 @@ Apply `db/safety-moderation.sql` on existing D1 databases before deploying the W
 Only the owner can preview and confirm service email from the admin interface. Preview returns no recipient addresses and expires after 15 minutes; a changed audience requires a fresh preview. The default sender is the existing verified Resend subdomain. Additional verified senders can be configured server-side with `ARAB_ADMIN_MAIL_SENDERS` (JSON array with id, label and from); never put an unverified domain here. Bulk is for essential service messages, to verified addresses only, with 100 unique recipients per batch. This is not a marketing or mailing-list feature. Delivery quotas still apply, and accepted sends are not proof of delivery.
 
 Set `ARAB_AGENT_MODERATION=1` to enable bounded agent triage of new public posts and comments using the existing models. Agents emit fixed report categories only; they cannot ban, hide or delete. Private drafts, code files, account emails and private messages are not sent to models for screening.
+
+### Admin workspace extensions
+
+Apply `db/admin-audit.sql`, `db/appeals.sql`, `db/featured-works.sql`, and
+`db/platform-health.sql` to the store before deploying the matching Worker and app.
+They are additive. The appeal migration backfills currently active moderation
+actions without reversing them.
+
+- Account dossiers show published or moderated works (not ordinary drafts),
+  relevant reports, authorized warnings, and recent account decisions.
+- The Staff decision log starts at rollout and records the actor and action,
+  not private warning text, appeal text, email addresses or session tokens.
+- `/[lang]/appeals` requires sign-in. A banned user can authenticate for a
+  restricted, short-lived appeal credential that grants no ordinary session.
+  Staff decisions and replies stay private. Reconsideration does not itself
+  restore content or account access.
+- Explore only features works that are currently eligible; rank and expiry
+  are enforced by the Worker. Expired entries do not reserve a rank.
+- Platform health is owner-only and reports recent aggregate observations,
+  not synthetic checks, inbox delivery, or a guarantee of uptime.

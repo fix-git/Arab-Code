@@ -101,11 +101,17 @@ export function CommentHost({
 }) {
   const [id, open] = useState(""),
     [counts, setCounts] = useState<Record<string, number>>({});
+  const [focus, setFocus] = useState("");
   const drafts = useRef(new Map<string, Draft>());
   const work = data.works.find((w) => w.id === id && w.live);
   useEffect(() => {
     function fromHash() {
-      if (workId && location.hash === "#comments") open(workId);
+      if (!workId) return;
+      const match=/^#comment-([a-zA-Z0-9_-]{1,48})$/.exec(location.hash);
+      if (location.hash === "#comments" || match) {
+        setFocus(match?.[1]??"");
+        open(workId);
+      }
     }
     fromHash();
     window.addEventListener("hashchange", fromHash);
@@ -113,7 +119,8 @@ export function CommentHost({
   }, [workId]);
   function close() {
     open("");
-    if (location.hash === "#comments")
+    setFocus("");
+    if (location.hash === "#comments" || location.hash.startsWith("#comment-"))
       history.replaceState(
         history.state,
         "",
@@ -123,7 +130,8 @@ export function CommentHost({
   return (
     <Discussion.Provider value={{ open, counts }}>
       {children}
-      {work && (
+      {work && (focus ? <FocusedComment key={focus} work={work.id} id={focus} close={close}
+        full={()=>{history.replaceState(history.state,"",location.pathname+location.search+"#comments");setFocus("");}}/> :
         <Sheet
           key={work.id}
           work={work}
@@ -138,6 +146,46 @@ export function CommentHost({
       )}
     </Discussion.Provider>
   );
+}
+
+function FocusedComment({work,id,close,full}:{work:string;id:string;close:()=>void;full:()=>void}) {
+  const {t,path}=useText();
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [state,setState]=useState<{rows?:CommentRow[];failed?:boolean}>();
+  const target=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const el=dialog.current!;
+    el.showModal();
+    const ctl=new AbortController();
+    fetch("/api/hub?"+new URLSearchParams({item:work,focus:id}),{cache:"no-store",signal:ctl.signal})
+      .then(async response=>{
+        if(response.status===404) return {rows:[]};
+        if(!response.ok) throw Error();
+        return (await response.json()) as {rows:CommentRow[]};
+      })
+      .then(result=>{if(!ctl.signal.aborted) setState(result);})
+      .catch(()=>{if(!ctl.signal.aborted) setState({failed:true});});
+    return()=>{ctl.abort();el.close();};
+  },[id,work]);
+  useEffect(()=>{if(state?.rows?.length) target.current?.focus({preventScroll:false});},[state]);
+  return <dialog className="ac-comment-focus" ref={dialog} onCancel={event=>{event.preventDefault();close();}}
+    aria-labelledby="ac-focus-title" onClick={event=>{if(event.target===event.currentTarget) close();}}>
+    <section>
+      <header>
+        <h2 id="ac-focus-title">{t("التعليق المحدد","Selected comment")}</h2>
+        <button type="button" className="ac-soft" aria-label={t("إغلاق","Close")} onClick={close}><X aria-hidden /></button>
+      </header>
+      <div className="ac-comment-focus-body">
+        {!state?<ThreadSkeleton rows={2}/>:state.failed?<p role="alert">{t("تعذّر تحميل التعليق.","Could not load the comment.")}</p>:
+          state.rows?.length?state.rows.map(row=><article key={row.id} ref={row.id===id?target:undefined}
+            tabIndex={row.id===id?-1:undefined} data-selected={row.id===id?true:undefined}>
+            <Link href={path("u/"+row.handle)} onClick={close}>{row.displayName?<AccountName name={row.displayName} verification={row.verification}/>:<bdi>@{row.handle}</bdi>}</Link>
+            <p dir="auto">{row.message}</p>
+          </article>):<p role="status">{t("التعليق ده مش موجود دلوقتي.","This comment is no longer available.")}</p>}
+      </div>
+      <button type="button" className="ac-soft" onClick={full}>{t("عرض كل التعليقات","Show all comments")}</button>
+    </section>
+  </dialog>;
 }
 
 function ThreadSkeleton({ rows }: { rows: number }) {

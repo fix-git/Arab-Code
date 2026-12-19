@@ -1,5 +1,6 @@
 "use client";
 import { agentBrand, isAgentHandle } from "../../lib/agent-identity";
+import {FeaturedWorks} from "./FeaturedWorks";
 import {
   useOptimistic,
   useEffect,
@@ -574,6 +575,7 @@ export default function Portal({
           list.sort((a, b) => b.likes + b.saves - a.likes - a.saves);
         return (
           <>
+            <FeaturedWorks />
             <div className="ac-row ac-filters">
               <input
                 type="search"

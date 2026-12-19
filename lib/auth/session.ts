@@ -8,6 +8,7 @@ import { store } from "./store";
 
 export { siteOrigin as origin } from "../site";
 export const sessionName = "__Host-arab-session";
+export const appealSessionName = "__Host-arab-appeal";
 export const flags = {
   httpOnly: true,
   secure: true,
@@ -69,6 +70,7 @@ export async function issue(
   id: string,
   expectedPassword?: string,
   googleOwnerKey?: string,
+  blocked?: () => NextResponse,
 ) {
   const token = random();
   const old = req.cookies.get(sessionName)?.value;
@@ -81,14 +83,37 @@ export async function issue(
     expectedPassword,
     googleOwnerKey,
   });
-  if (!issued?.ok) return json({ error: "credentials" }, 401);
+  const oldAppeal = req.cookies.get(appealSessionName)?.value;
+  if (!issued?.ok) {
+    if (!blocked) return json({ error: "credentials" }, 401);
+    // The caller has already verified the password or fresh OAuth proof.
+    // This credential is accepted by appeals only, never by regular sessions.
+    const appealToken = random();
+    const appeal = await store<{ok:true}|null>({
+      op: "appealIssue", uid: id, hash: digest(appealToken), expectedPassword,
+      previous: oldAppeal ? digest(oldAppeal) : undefined,
+    });
+    if (!appeal?.ok) return json({ error: "credentials" }, 401);
+    if (old) await store({op:"revoke",hash:digest(old)});
+    const response = blocked();
+    response.cookies.set(sessionName, "", { ...flags, maxAge: 0 });
+    response.cookies.set(appealSessionName, appealToken, { ...flags, maxAge: 900 });
+    return response;
+  }
+  if (oldAppeal) {
+    await store({op:"appealRevoke",hash:digest(oldAppeal)});
+    result.cookies.set(appealSessionName, "", { ...flags, maxAge: 0 });
+  }
   result.cookies.set(sessionName, token, { ...flags, maxAge: 604800 });
   return result;
 }
 export async function logout(req: NextRequest) {
   const token = req.cookies.get(sessionName)?.value;
   if (token) await store({ op: "revoke", hash: digest(token) });
+  const appeal = req.cookies.get(appealSessionName)?.value;
+  if (appeal) await store({ op: "appealRevoke", hash: digest(appeal) });
   const response = json({ ok: true });
+  response.cookies.set(appealSessionName, "", { ...flags, maxAge: 0 });
   response.cookies.set(sessionName, "", { ...flags, maxAge: 0 });
   return response;
 }
@@ -103,6 +128,13 @@ export async function sessionDigest() {
   const token = (await cookies()).get(sessionName)?.value;
   if (!token || !/^[-_a-zA-Z0-9]{43}$/.test(token)) return null;
   return digest(token);
+}
+export async function appealProof() {
+  const normal = await sessionDigest();
+  if (normal) return { hash: normal, limited: false } as const;
+  const token = (await cookies()).get(appealSessionName)?.value;
+  if (!token || !/^[-_a-zA-Z0-9]{43}$/.test(token)) return null;
+  return { hash: digest(token), limited: true } as const;
 }
 export async function currentUser() {
   const hash = await sessionDigest();

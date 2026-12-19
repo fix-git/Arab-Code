@@ -5,6 +5,7 @@ import { digest, index, open, seal, verifyPassword } from "./crypto";
 import { issue, json, throttle } from "./session";
 import { store } from "./store";
 import { siteOrigin } from "../site";
+import { recordHealth } from "../record-platform-health";
 
 const purpose = "signup-email-v1";
 const lifetime = 30 * 60 * 1000;
@@ -21,28 +22,37 @@ export async function sendSignupVerification(
   lang: unknown,
   localOrigin: string,
 ) {
-  const apiKey = process.env.ARAB_RESEND_API_KEY;
-  if (!apiKey) return json({ error: "service" }, 503);
-  const token = seal(purpose, { ...input, expires: Date.now() + lifetime });
-  const origin = process.env.VERCEL ? siteOrigin : localOrigin;
-  const url = origin + (lang === "en" ? "/en" : "/ar") + "/activate#" + token;
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(8000),
-    headers: {
-      Authorization: "Bearer " + apiKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: sender,
-      to: [input.email],
-      template: { id: templateId, variables: { ACTIVATION_URL: url } },
-    }),
-  });
-  if (!response.ok) return json({ error: "service" }, 503);
-  return json({ ok: true, verifyEmail: true }, 202);
+  let succeeded = false;
+  try {
+    const apiKey = process.env.ARAB_RESEND_API_KEY;
+    if (!apiKey) throw Error();
+    const token = seal(purpose, { ...input, expires: Date.now() + lifetime });
+    const origin = process.env.VERCEL ? siteOrigin : localOrigin;
+    const url = origin + (lang === "en" ? "/en" : "/ar") + "/activate#" + token;
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Authorization: "Bearer " + apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: sender,
+        to: [input.email],
+        template: { id: templateId, variables: { ACTIVATION_URL: url } },
+      }),
+    });
+    await response.body?.cancel().catch(() => {});
+    if (!response.ok) throw Error();
+    succeeded = true;
+    return json({ ok: true, verifyEmail: true }, 202);
+  } catch {
+    return json({ error: "service" }, 503);
+  } finally {
+    recordHealth("activation_email", succeeded);
+  }
 }
 
 export async function confirmSignup(req: NextRequest, input: Record<string, unknown>) {

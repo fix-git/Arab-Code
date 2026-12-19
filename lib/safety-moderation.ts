@@ -1,4 +1,4 @@
-export const views = ["overview","accounts","works","reports","comments"] as const;
+export const views = ["overview","accounts","works","reports","comments","account","audit"] as const;
 export type ModerationView = typeof views[number];
 export type ModerationPatch =
  | {type:"ban"; handle:string; until:number|null}

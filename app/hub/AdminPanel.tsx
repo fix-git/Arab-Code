@@ -2,12 +2,16 @@
 
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { ChartNoAxesColumn, Flag, Layers3, Mail, Search, ShieldCheck, UsersRound } from "lucide-react";
+import { ChartNoAxesColumn, Layers3, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useText } from "./Components";
 import { Byline } from "./Profile";
 import type { AdminRole, AdminPerson as Person, AdminMutation as Change, Verification } from "../../lib/auth/admin";
-import { AccountModeration, AdminContent, AdminOverview, AdminReports, readModeration, type ModerationAccount } from "./AdminModeration";
+import { AccountModeration, AdminContent, AdminOverview, AdminReports, type ModerationAccount } from "./AdminModeration";
 import { AdminMail } from "./AdminMail";
+import { AdminAudit, AdminDossier } from "./AdminDirectory";
+import { AdminAppeals } from "./AdminAppeals";
+import { AdminHealth } from "./AdminHealth";
+import FeaturedWorksAdmin from "./FeaturedWorksAdmin";
 import "./admin-panel.css";
 
 function errorMessage(status: number, en: boolean) {
@@ -18,7 +22,7 @@ function errorMessage(status: number, en: boolean) {
     (en ? "Something went wrong. Try again." : "حصلت مشكلة. حاول تاني.");
 }
 
-function AdminAccount({ person, actor, access, onChange }: { person: Person; actor: AdminRole; access?: ModerationAccount; onChange: (change: Change) => void }) {
+function AdminAccount({ person, actor, access, onChange, onModeration }: { person: Person; actor: AdminRole; access?: ModerationAccount; onChange: (change: Change) => void; onModeration?: () => void }) {
   const { en, t, path } = useText();
   const [badge, setBadge] = useState<Verification>(person.verification);
   const [role, setRole] = useState<"member" | "moderator">(person.role === "moderator" ? "moderator" : "member");
@@ -99,19 +103,18 @@ function AdminAccount({ person, actor, access, onChange }: { person: Person; act
         </div>
       )}
       </div>}
-      {access && person.role === "member" && <AccountModeration account={access} />}
+      {access && person.role === "member" && <AccountModeration account={access} onChange={onModeration} />}
       {feedback && <p className={feedback.error ? "ac-admin-error" : "ac-admin-note"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
     </li>
   );
 }
 
 function AdminAccounts() {
-  const { en, t } = useText();
+  const { en, t, path } = useText();
   const [search, setSearch] = useState("");
   const [result, setResult] = useState<{ role: AdminRole; people: Person[] }>();
   const [pending, setPending] = useState(false);
-  const [access, setAccess] = useState<ModerationAccount[]>([]);
-  const [accessError, setAccessError] = useState(false);
+  const [selected, setSelected] = useState<Person>();
   const [error, setError] = useState("");
   const lock = useRef(false);
   const term = search.trim().replace(/^@/, "").trim();
@@ -123,8 +126,7 @@ function AdminAccounts() {
     setPending(true);
     setError("");
     setResult(undefined);
-    setAccess([]);
-    setAccessError(false);
+    setSelected(undefined);
     try {
       const response = await fetch("/api/admin/users?" + new URLSearchParams({ q: term }));
       if (!response.ok) {
@@ -134,12 +136,7 @@ function AdminAccounts() {
       const data = await response.json();
       if (!Array.isArray(data.people) || !["owner", "moderator"].includes(data.role)) throw Error();
       setResult(data);
-      try {
-        const moderation = await readModeration("accounts", term);
-        setAccess(moderation.accounts ?? []);
-      } catch {
-        setAccessError(true);
-      }
+
     } catch {
       setError(errorMessage(0, en));
     } finally {
@@ -148,8 +145,12 @@ function AdminAccounts() {
     }
   }
 
-  return (
-    <>
+  const changePerson=(person:Person,change:Change)=>{
+    setResult(old=>old&&({...old,people:old.people.map(entry=>entry.handle===person.handle?{...entry,...change}:entry)}));
+    setSelected(old=>old?.handle===person.handle?{...old,...change}:old);
+  };
+  const searchForm=<>
+
       <form onSubmit={find} role="search" className="ac-box ac-admin-search">
         <label htmlFor="ac-admin-search">{t("ابحث عن حساب", "Find an account")}</label>
         <div className="ac-admin-search-controls">
@@ -162,7 +163,6 @@ function AdminAccounts() {
       <div className="ac-admin-results" aria-busy={pending}>
         {error && <p className="ac-box ac-admin-error" role="alert">{error}</p>}
         {pending && <p className="ac-admin-note" role="status">{t("جارٍ البحث…", "Searching…")}</p>}
-        {accessError && <p className="ac-admin-error" role="alert">{t("تعذّر تحميل حالة الوصول. أعد البحث عشان تراجعها.", "Could not load account access. Search again to review it.")}</p>}
         {!pending && result && (
           <>
             <div className="ac-admin-results-head" role="status">
@@ -171,8 +171,10 @@ function AdminAccounts() {
             </div>
             {result.people.length > 0 && <ul className="ac-admin-list">
               {result.people.map(person => (
-                <AdminAccount key={person.handle} person={person} actor={result.role} access={access.find(entry => entry.handle === person.handle)} onChange={change =>
-                  setResult(old => old && { ...old, people: old.people.map(entry => entry.handle === person.handle ? { ...entry, ...change } : entry) })} />
+                <li key={person.handle} className="ac-box ac-admin-account-top">
+                  <Link href={path("u/"+person.handle)}><Byline person={person}/></Link>
+                  <button type="button" className="ac-soft" onClick={()=>setSelected(person)}>{t("إدارة الحساب","Manage account")}</button>
+                </li>
               ))}
             </ul>}
           </>
@@ -183,24 +185,44 @@ function AdminAccounts() {
           <p>{t("ابحث بالاسم الظاهر أو اسم المستخدم. عناوين البريد مش ظاهرة هنا.", "Search by display name or handle. Email addresses are not displayed here.")}</p></div>
         </div>}
       </div>
-    </>
-  );
+    </>;
+  if(!selected||!result) return searchForm;
+  if(selected.role==="official") return <div className="ac-admin-results">
+    <button type="button" className="ac-soft" onClick={()=>setSelected(undefined)}>{t("نتائج البحث","Search results")}</button>
+    <ul className="ac-admin-list"><AdminAccount person={selected} actor={result.role} onChange={change=>changePerson(selected,change)}/></ul>
+  </div>;
+  return <AdminDossier key={selected.handle} handle={selected.handle} back={()=>setSelected(undefined)}
+    controls={(data,refresh)=><ul className="ac-admin-list"><AdminAccount person={{...selected,...data.account}}
+       actor={result.role} access={data.account??undefined}
+       onModeration={refresh} onChange={change=>{changePerson(selected,change);refresh();}}/></ul>}/>;
 }
 
-type AdminTab = "overview" | "accounts" | "mail" | "reports" | "content";
+type AdminTab = "overview" | "accounts" | "mail" | "content" | "tools";
+
+function SectionButtons<T extends string>({value,choose,options}:{value:T;choose:(value:T)=>void;options: [T,string][]}) {
+  const {t}=useText();
+  if(options.length<2) return null;
+  return <nav aria-label={t("عرض القسم", "Section view")} className="ac-admin-nav ac-admin-subnav">
+    {options.map(([key,label])=><button type="button" className="ac-soft" aria-pressed={value===key}
+      key={key} onClick={()=>choose(key)}>{label}</button>)}
+  </nav>;
+}
 
 export function AdminPanel({ role }: { role: AdminRole }) {
   const { t, en } = useText();
   const id = useId();
   const [tab, select] = useState<AdminTab>("overview");
   const [accountsOpened, setAccountsOpened] = useState(false);
+  const [accountSection, setAccountSection] = useState<"search"|"appeals">("search");
+  const [contentSection, setContentSection] = useState<"review"|"reports"|"featured"|"appeals">("review");
+  const [toolsSection, setToolsSection] = useState<"audit"|"health">("audit");
   const buttons = useRef<Partial<Record<AdminTab, HTMLButtonElement | null>>>({});
   const options = [
     ["overview", t("نظرة عامة", "Overview"), ChartNoAxesColumn, t("تابع حالة الحسابات والمحتوى والبلاغات من مكان واحد.", "See the current state of accounts, content and reports in one place.")],
     ["accounts", t("الحسابات", "Accounts"), UsersRound, t("ابحث عن عضو لإدارة التوثيق والوصول والتحذيرات.", "Find a member to manage verification, access and warnings.")],
     ...(role === "owner" ? [["mail", t("البريد", "Mail"), Mail, t("راجع المرسل والمستلمين ومحتوى الرسالة قبل ما تأكّد الإرسال.", "Review the sender, recipients and message before you confirm sending.")] as const] : []),
-    ["reports", t("البلاغات", "Reports"), Flag, t("راجع بلاغات المحتوى قبل اتخاذ أي إجراء.", "Review content reports before taking any action.")],
     ["content", t("المحتوى", "Content"), Layers3, t("راجع الأعمال والتعليقات اللي مستنية قرار الإدارة.", "Review work and comments awaiting a staff decision.")],
+    ["tools", t("الأدوات", "Tools"), SlidersHorizontal, role==="owner"?t("تابع قرارات الإدارة وصحة المنصة.", "Track staff decisions and platform health."):t("تابع قرارات فريق الإدارة.","Track staff decisions.")],
   ] as const;
   const active = options.find(option => option[0] === tab) ?? options[0];
   function activate(next: AdminTab) {
@@ -237,11 +259,35 @@ export function AdminPanel({ role }: { role: AdminRole }) {
           <div><h2>{label}</h2><p>{description}</p></div>
           <small className="ac-admin-scope"><ShieldCheck aria-hidden />{role === "owner" ? t("المالك", "Owner") : t("مشرف", "Moderator")}</small>
         </header>
-        {key === "overview" && <AdminOverview open={target => { activate(target); buttons.current[target]?.focus(); }} />}
-        {key === "accounts" && <AdminAccounts />}
+        {key === "overview" && <AdminOverview open={target => {
+          const page=target==="reports"?"content":target;
+          if(target==="reports"||target==="content") setContentSection(target==="reports"?"reports":"review");
+          if(target==="accounts") setAccountSection("search");
+          activate(page); buttons.current[page]?.focus();
+        }} />}
+        {key === "accounts" && <>
+          <SectionButtons value={accountSection} choose={setAccountSection}
+            options={[["search",t("بحث وإدارة","Search and manage")],["appeals",t("استئنافات الحسابات","Account appeals")]]} />
+          <div hidden={accountSection!=="search"}><AdminAccounts /></div>
+          {key===active[0] && accountSection==="appeals" && <AdminAppeals scope="account" /> }
+        </>}
         {key === "mail" && role === "owner" && <AdminMail />}
-        {key === "reports" && <AdminReports />}
-        {key === "content" && <AdminContent />}
+        {key === "content" && <>
+          <SectionButtons value={contentSection} choose={setContentSection} options={[
+            ["review",t("المراجعة","Review")],["reports",t("البلاغات","Reports")],
+            ["featured",t("الأعمال المميّزة","Featured works")],["appeals",t("استئنافات المحتوى","Content appeals")],
+          ]} />
+          {contentSection==="review" && <AdminContent />}
+          {contentSection==="reports" && <AdminReports />}
+          {contentSection==="featured" && <FeaturedWorksAdmin />}
+          {contentSection==="appeals" && <AdminAppeals scope="work" />}
+        </>}
+        {key === "tools" && <>
+          {role==="owner" && <SectionButtons value={toolsSection} choose={setToolsSection} options={[
+            ["audit",t("سجل القرارات","Decision log")],["health",t("صحة المنصة","Platform health")],
+          ]} />}
+          {role==="owner" && toolsSection==="health" ? <AdminHealth />:<AdminAudit />}
+        </>}
       </>}
     </div>)}
   </section>;

@@ -67,14 +67,16 @@ function str(raw: unknown, max: number) {
 export async function listComments(params: URLSearchParams) {
   const item = params.get("item") || "",
     parent = params.get("parent") || "",
-    after = params.get("after") || "";
+    after = params.get("after") || "",
+    focus = params.get("focus") || "";
   if (
     !keyPattern.test(item) ||
-    [parent, after].some((key) => key && !keyPattern.test(key))
+    [parent, after, focus].some((key) => key && !keyPattern.test(key))
   )
     throw new RangeError();
   return store<CommentPage | null>({
     op: "comments",
+    ...(focus && {focus}),
     tree: params.get("tree") === "1",
     hash: (await sessionDigest()) || "",
     item,

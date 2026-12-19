@@ -71,5 +71,6 @@ export async function emailAuth(
     id = user.id;
     expectedPassword = user.password_hash;
   }
-  return issue(req, json({ ok: true }), id, expectedPassword);
+  return issue(req, json({ ok: true }), id, expectedPassword, undefined,
+    register ? undefined : () => json({ error: "account_restricted", appealOnly: true }, 403));
 }

@@ -158,8 +158,8 @@ async function identity(attempt: Attempt, code: string) {
 export async function complete(req: NextRequest, provider: Provider) {
   const params = req.nextUrl.searchParams;
   let lang = "ar";
-  function finish(ok: boolean) {
-    const destination = "/" + lang + (ok ? "/home" : "/login?error=oauth");
+  function finish(state: "normal" | "error" | "appeal") {
+    const destination = "/" + lang + (state === "normal" ? "/home" : state === "appeal" ? "/appeals" : "/login?error=oauth");
     const response = NextResponse.redirect(new URL(destination, origin), {
       status: 303,
       headers: noStore,
@@ -182,7 +182,7 @@ export async function complete(req: NextRequest, provider: Provider) {
       params.get("state") !== a.state ||
       params.has("error")
     )
-      return finish(false);
+      return finish("error");
     const { subject, email, name } = await identity(a, code);
     const user = await store<{ id: string }>({
       op: "create",
@@ -194,8 +194,8 @@ export async function complete(req: NextRequest, provider: Provider) {
       password: null,
       verified: 1,
     });
-    return await issue(req, finish(true), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined);
+    return await issue(req, finish("normal"), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined, () => finish("appeal"));
   } catch {
-    return finish(false);
+    return finish("error");
   }
 }
