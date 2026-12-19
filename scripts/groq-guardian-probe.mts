@@ -3,14 +3,15 @@
 import { groqClassify } from "../lib/groq-guardian-protocol.ts";
 
 const requested=process.env.ARAB_GROQ_PROBE_UNTIL??"";
-const isBenchmark=requested.startsWith("benchmark:");
-const deadline=Number(isBenchmark?requested.slice(10):requested);
+const benchmarkMode=/^benchmark(-qwen)?:/.exec(requested);
+const isBenchmark=!!benchmarkMode;
+const deadline=Number(benchmarkMode?requested.slice(benchmarkMode[0].length):requested);
 const now=Date.now();
 if(process.env.VERCEL_ENV==="production"&&deadline>now&&deadline-now<20*60*1000) {
  const key=process.env.GROQ_API_KEY?.trim();
  const report=(result:Record<string,unknown>)=>console.info("guardian_probe "+JSON.stringify(result));
  if(!key) report({outcome:"missing_key"});
- else if(isBenchmark) await (await import("./groq-egyptian-benchmark.mts")).benchmark(key);
+ else if(isBenchmark) await (await import("./groq-egyptian-benchmark.mts")).benchmark(key,benchmarkMode?.[1]==="-qwen");
  else {
   try {
    const examples=[

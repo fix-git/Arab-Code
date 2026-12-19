@@ -30,15 +30,16 @@ const categories = new Set(["none","abuse","threat","hate","sexual_exploitation"
 const models = ["openai/gpt-oss-safeguard-20b","qwen/qwen3.8-27b"] as const;
 function log(x:unknown){console.info("guardian_benchmark "+JSON.stringify(x));}
 
-export async function benchmark(key:string) {
+export async function benchmark(key:string,qwenOnly=false) {
  for(let offset=0;offset<suite.length;offset+=9) {
   const batch=suite.slice(offset,offset+9);
-  await Promise.all(models.map(async(model)=>{
-   const query=async()=>fetch("https://api.groq.com/openai/v1/chat/completions",{
+  await Promise.all((qwenOnly?models.slice(1):models).map(async(model)=>{
+   const qwen=model.startsWith("qwen/");
+   const query=async(asText=false)=>fetch("https://api.groq.com/openai/v1/chat/completions",{
     method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
     redirect:"error",signal:AbortSignal.timeout(12_000),
-    body:JSON.stringify({model,temperature:0,reasoning_effort:"low",max_completion_tokens:480,
-      response_format:{type:"json_object"},
+    body:JSON.stringify({model,temperature:0,reasoning_effort:qwen?"none":"low",max_completion_tokens:480,
+      response_format:{type:asText?"text":"json_object"},
       messages:[{role:"system",content:policy},{role:"user",content:JSON.stringify(batch.map(([id,message])=>({id,message})))}]})
    });
    try{
@@ -47,11 +48,23 @@ export async function benchmark(key:string) {
       const pause=Math.ceil(Number(r.headers.get("retry-after")));
       if(pause>0&&pause<=65){await r.body?.cancel();await new Promise(r=>setTimeout(r,(pause+1)*1000));r=await query();}
     }
-    if(!r.ok){await r.body?.cancel();log({model,batch:offset/9+1,status:r.status});return;}
+    const errorInfo=async(res:Response) => {
+     const e=(await res.json().catch(()=>null))?.error;
+     const msg=typeof e?.message==="string"?e.message.toLowerCase():"";
+     const code=typeof e?.code==="string"&&/^[a-z][a-z0-9_]{0,45}$/.test(e.code)?e.code:undefined;
+     return {code,reasoning:msg.includes("reasoning"),json:msg.includes("json")||msg.includes("response_format"),
+       modelMention:msg.includes("model"), access:msg.includes("access")||msg.includes("permission")};
+    };
+    if(qwen&&r.status===400){
+      const initial=await errorInfo(r);
+      log({model,batch:offset/9+1,status:400,outcome:"format_retry",...initial});
+      r=await query(true);
+    }
+    if(!r.ok){log({model,batch:offset/9+1,status:r.status,...await errorInfo(r)});return;}
     const j=await r.json(), choice=j.choices?.[0];
     let labels:Record<string,string>;
     try{
-     const out=JSON.parse(choice?.message?.content??"");
+     const out=JSON.parse(String(choice?.message?.content??"").trim().replace(/^```(?:json)?\s*|\s*```$/gi,""));
      labels=out.labels;
      if(choice?.finish_reason!=="stop"||Object.keys(out).length!==1||!labels||Array.isArray(labels)||typeof labels!=="object"||
         Object.keys(labels).length!==batch.length||!batch.every(([id])=>Object.hasOwn(labels,id)&&categories.has(labels[id])))throw Error();
