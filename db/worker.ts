@@ -134,6 +134,8 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
      )
      SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,
        COALESCE(c.handle,'arabcode') handle, CASE WHEN w.uid IS NULL THEN ${teamBadgeSql} ELSE ${badgeSql("c.uid")} END verification, COALESCE(w.uid=?,0) mine,
+       CASE WHEN w.uid IS NULL THEN 'Arab code' ELSE COALESCE(c.display_name,'') END displayName,
+       (SELECT url FROM profile_images WHERE uid=c.uid AND slot='avatar') avatar,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='like') likes,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='save') saves,
        (SELECT count(*) FROM interactions WHERE target=w.id AND kind='comment') replies,

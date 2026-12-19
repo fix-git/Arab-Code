@@ -313,9 +313,12 @@ export default function Portal({
         .toLowerCase()
         .includes(text.toLowerCase().trim()),
     );
+  const explorePeople = slug === "explore" ? new Map(people.map(person => [person.handle, person])) : undefined;
   const grid = (items: Work[]) =>
     items.length ? (
-      <Grid {...{ items, sources, run }} />
+      <Grid {...{ items, sources, run }} renderAuthor={explorePeople
+        ? w => <Byline person={w.displayName !== undefined ? w : explorePeople.get(w.handle) ?? w} />
+        : undefined} />
     ) : (
       <Empty
         href={path("explore")}

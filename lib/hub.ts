@@ -19,9 +19,8 @@ export type DocumentData = {
   files: FileItem[];
 };
 export type Verification = "none" | "standard" | "pro";
-export type Work = Omit<DocumentData, "files"> & {
+export type Work = Omit<DocumentData, "files"> & Identity & {
   id: string;
-  handle: string;
   live: number;
   updated: number;
   likes: number;
@@ -30,7 +29,6 @@ export type Work = Omit<DocumentData, "files"> & {
   liked: number;
   saved: number;
   mine: number;
-  verification?: Verification;
 };
 export type Identity = {
   handle: string;

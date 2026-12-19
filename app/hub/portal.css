@@ -643,6 +643,43 @@
   display: block;
   margin-inline-end: auto;
 }
+/* Explore keeps the author's identity on the physical right of the reactions. */
+.ac-explore-meta {
+  padding: 5px 11px 6px;
+  min-height: 53px;
+  gap: 7px;
+}
+.ac .ac-explore-meta > .ac-explore-author {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  gap: 7px;
+  color: var(--ink);
+}
+.ac-explore-author .ac-avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+.ac-explore-author .ac-byline strong {
+  font-size: 13px;
+}
+.ac-explore-author .ac-byline bdi:not(.ac-account-name-value) {
+  font-size: 11px;
+}
+.ac-explore-reactions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+}
+.ac .ac-explore-reactions button {
+  min-height: 40px;
+  min-width: 36px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
 .ac-meta :is(a, button) {
   font-size: 13px;
   gap: 5px;

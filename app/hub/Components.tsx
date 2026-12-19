@@ -220,10 +220,12 @@ export function Grid({
   items,
   sources,
   run,
+  renderAuthor,
 }: {
   items: Work[];
   sources: string[];
   run: Run;
+  renderAuthor?: (work: Work) => React.ReactNode;
 }) {
   const { path, en, t } = useText();
   const [count, more] = useState(12);
@@ -266,17 +268,29 @@ export function Grid({
                   <small>{t("مسودة", "Draft")}</small>
                 )}
               </div>
-              <div className="ac-meta">
-                <Link dir="ltr" href={path("u/" + w.handle)}>
-                  @{w.handle}
-                </Link>
-                {!!w.live && (
-                  <>
+              {renderAuthor && w.live ? (
+                <div className="ac-meta ac-explore-meta" dir="rtl">
+                  <Link className="ac-explore-author" href={path("u/" + w.handle)}>
+                    {renderAuthor(w)}
+                  </Link>
+                  <div className="ac-explore-reactions">
                     <MarkButton w={w} run={run} like />
                     <CommentButton w={w} />
-                  </>
-                )}
-              </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="ac-meta">
+                  <Link dir="ltr" href={path("u/" + w.handle)}>
+                    @{w.handle}
+                  </Link>
+                  {!!w.live && (
+                    <>
+                      <MarkButton w={w} run={run} like />
+                      <CommentButton w={w} />
+                    </>
+                  )}
+                </div>
+              )}
             </SpotlightCard>
           );
         })}
