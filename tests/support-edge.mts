@@ -10,9 +10,16 @@ const expected="https://arabcode.bmg-inc.web.id/api/internal/support-ingress";
 const address="support@mail.arabcode.bmg-inc.web.id";
 const key=process.env.SUPPORT_INGRESS_KEY!;
 assert.match(key,/^[A-Za-z0-9_-]{43}$/);
-globalThis.fetch=(input,init)=>{
+let posts=0;
+globalThis.fetch=async(input,init)=>{
  assert.equal(input,expected,"Email Worker may send only to the configured app");
- return fetchLocal(base+"/api/internal/support-ingress",init);
+ const result=await fetchLocal(base+"/api/internal/support-ingress",init);
+ assert.equal(result.status,202);
+ if(++posts===1) {
+   await result.body?.cancel();
+   return new Response(null,{status:503}); // upstream committed, acknowledgement lost
+ }
+ return result;
 };
 const msg=[
  "From: Fixture <sender-raw@example.invalid>",
@@ -40,6 +47,7 @@ async function handle() {
   raw:new Response(raw).body,setReject(reason:string){throw Error(reason);}}, {SUPPORT_INGRESS_KEY:key});
 }
 try {await handle();await handle();} finally{globalThis.fetch=fetchLocal;}
+assert.equal(posts,3,"first delivery retries once; duplicate still acknowledges");
 const start=await fetch(base+"/api/auth/start/google",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:'{"lang":"en"}'});
 const q=new URL((await start.json()).url).searchParams;
 const getCookie=(r:Response,n:string)=>r.headers.getSetCookie().find(s=>s.startsWith("__Host-arab-"+n+"="))?.split(";")[0]??"";

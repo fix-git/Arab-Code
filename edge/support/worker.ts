@@ -27,27 +27,48 @@ async function bytes(data:ReadableStream<Uint8Array>) {
   for(const part of chunks){raw.set(part,cursor);cursor+=part.length;}
   return raw;
 }
+function deliveryFailure(stage:string,status?:number): never {
+  // Deliberately never log sender, subject, message ID, headers, or the body.
+  console.warn(JSON.stringify({event:"support_ingress_failed",stage,...(status===undefined?{}:{status})}));
+  throw new Error("Support delivery unavailable");
+}
+
+async function deliver(body:string, secret:string) {
+  const key=await crypto.subtle.importKey("raw",encoder.encode(secret),
+    {name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  for(let attempt=0;attempt<2;attempt++){
+    const time=Date.now().toString();
+    const signature=safe64(await crypto.subtle.sign("HMAC",key,encoder.encode(time+"."+body)));
+    let response:Response;
+    try {
+      response=await fetch(ingress,{method:"POST",redirect:"error",signal:AbortSignal.timeout(attempt===0?4500:6500),
+        headers:{"content-type":"application/json","x-support-time":time,"x-support-signature":signature},body});
+    } catch {
+      if(attempt===1)deliveryFailure("network");
+      continue;
+    }
+    const status=response.status;
+    await response.body?.cancel().catch(()=>{});
+    if(status===202)return;
+    if(attempt===1||(status!==429&&status<500))deliveryFailure("http",status);
+  }
+}
+
 export default {
   async email(message:Inbound,env:{SUPPORT_INGRESS_KEY:string}){
     const to=message.to.trim().toLowerCase();
     if(to!==supportAddress){message.setReject("Recipient not supported");return;}
     if(message.rawSize>limit){message.setReject("Message too large. Send text without large attachments.");return;}
-    if(!/^[A-Za-z0-9_-]{43}$/.test(env.SUPPORT_INGRESS_KEY))throw new Error("Support delivery unavailable");
-    const raw=await bytes(message.raw);
+    if(!/^[A-Za-z0-9_-]{43}$/.test(env.SUPPORT_INGRESS_KEY))deliveryFailure("configuration");
+    const raw=await bytes(message.raw).catch(()=>deliveryFailure("read"));
     if(!raw){message.setReject("Message too large");return;}
-    const email=await PostalMime.parse(raw,{maxNestingDepth:30,maxHeadersSize:64_000});
+    const email=await PostalMime.parse(raw,{maxNestingDepth:30,maxHeadersSize:64_000}).catch(()=>deliveryFailure("mime"));
+    // Keep the ID stable across retries; the receiving store deduplicates it.
     const id=safe64(await crypto.subtle.digest("SHA-256",raw));
     const text=(email.text??"").trim(),html=text?"":(email.html??"");
     const truncated=text.length>12_000||html.length>24_000;
     const body=JSON.stringify({id,from:message.from.slice(0,512),to,subject:(email.subject??"").slice(0,1000),
       text:text.slice(0,12_000),html:html.slice(0,24_000),truncated});
-    const time=Date.now().toString();
-    const key=await crypto.subtle.importKey("raw",encoder.encode(env.SUPPORT_INGRESS_KEY),
-      {name:"HMAC",hash:"SHA-256"},false,["sign"]);
-    const signature=safe64(await crypto.subtle.sign("HMAC",key,encoder.encode(time+"."+body)));
-    const r=await fetch(ingress,{method:"POST",redirect:"error",signal:AbortSignal.timeout(10_000),
-      headers:{"content-type":"application/json","x-support-time":time,"x-support-signature":signature},body});
-    if(!r.ok)throw new Error("Support delivery unavailable");
-    await r.body?.cancel().catch(()=>{});
+    await deliver(body,env.SUPPORT_INGRESS_KEY);
   }
 };
