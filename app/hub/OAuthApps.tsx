@@ -1,5 +1,5 @@
 "use client";
-import { useCallback,useEffect,useState,type FormEvent } from "react";
+import { useCallback,useEffect,useRef,useState,type FormEvent } from "react";
 import OAuthAppLogo from "./OAuthAppLogo";
 import styles from "../oauth-provider.module.css";
 type App={id:string;name:string;redirect:string;logo?:string|null};
@@ -8,6 +8,7 @@ export default function OAuthApps({en}:{en:boolean}){
  const t=(ar:string,english:string)=>en?english:ar;
  const [apps,setApps]=useState<Apps|null>(null),[busy,setBusy]=useState(false);
  const [error,setError]=useState(""),[secret,setSecret]=useState<{id:string;secret:string}|null>(null);
+ const saving=useRef(false);
  const [confirm,setConfirm]=useState<{id:string;action:"delete"|"revoke"}|null>(null);
  const load=useCallback(async()=>{
   try{
@@ -18,14 +19,16 @@ export default function OAuthApps({en}:{en:boolean}){
  },[]);
  useEffect(()=>{void load();},[load]);
  async function save(data:Record<string,string>){
+  if(saving.current)return;
+  saving.current=true;
   setBusy(true);setError("");
   try{
    const r=await fetch("/api/oauth/apps",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-   if(!r.ok){const f=await r.json().catch(()=>({}));setError(f.error==="invalid_app"?"invalid":f.error==="limit_or_forbidden"?"limit":"save");return;}
+   if(!r.ok){const f=await r.json().catch(()=>({}));setError(f.error==="invalid_app"?"invalid":f.error==="limit_or_forbidden"?"limit":f.error==="duplicate_app"?"duplicate":"save");return;}
    if(data.action==="create")setSecret(await r.json());
    else setConfirm(null);
    await load();
-  }catch{setError("save");}finally{setBusy(false);}
+  }catch{setError("save");}finally{saving.current=false;setBusy(false);}
  }
  async function changeLogo(id:string,file?:File){
   setError("");
@@ -67,6 +70,7 @@ export default function OAuthApps({en}:{en:boolean}){
   </li>)}</ul>:<p>{t("مفيش تطبيقات هنا لسه.","No apps yet.")}</p>;
  }
  const messages:Record<string,string>={
+  duplicate:t("عندك تطبيق بنفس الاسم ورابط الرجوع. هتلاقيه في «تطبيقاتك».","You already have an app with this name and callback URL. Find it under Your apps."),
   logoSize:t("حجم الصورة لازم يكون ١ ميجابايت أو أقل.","The logo must be 1 MB or smaller."),
   logoFormat:t("اختار صورة PNG أو JPG أو WebP أو GIF صالحة.","Choose a valid PNG, JPG, WebP or GIF image."),
   load:t("تعذّر تحميل التطبيقات.","Could not load the apps."),invalid:t("اكتب اسم تطبيق واضح ورابط رجوع HTTPS كامل. مثال: https://example.com/auth/callback","Enter an app name and exact HTTPS callback URL, e.g. https://example.com/auth/callback"),limit:t("الحد الأقصى ١٠ تطبيقات لكل حساب.","A verified account can register up to 10 apps."),save:t("تعذّر حفظ التغيير. حاول تاني.","Could not save the change. Try again.")};

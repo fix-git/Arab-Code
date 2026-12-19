@@ -3,7 +3,7 @@ type Statement = { bind(...args:(string|number|null)[]):Statement; first(): Prom
 type SQL = (query:string,...args:(string|number|null)[])=>Statement;
 export type OAuthProviderCommand =
  | {op:"oauthApps";session:string}
- | {op:"oauthCreate";session:string;id:string;name:string;redirect:string;secret:string}
+ | {op:"oauthCreate"|"oauthCreateV2";session:string;id:string;name:string;redirect:string;secret:string}
  | {op:"oauthDelete"|"oauthRevokeGrant";session:string;client:string}
  | {op:"oauthClient";client:string}
  | {op:"oauthOwnsApp";session:string;client:string}
@@ -23,9 +23,17 @@ export async function oauthStore(sql:SQL,batch:(s:Statement[])=>Promise<unknown>
    (SELECT json_group_array(json(x)) FROM (SELECT json_object('id',c.id,'name',c.name,'redirect',c.redirect_uri,'logo',l.image_id) x FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id LEFT JOIN oauth_app_logos l ON l.client_id=c.id WHERE g.uid=me.id AND g.active=1 ORDER BY g.granted_at DESC)) approved FROM me`,cmd.session).first();
    return row?{own:JSON.parse(String(row.own)),approved:JSON.parse(String(row.approved))}:null;
   }
-  case "oauthCreate":
-   return sql(`WITH me AS (${account}) INSERT INTO oauth_clients(id,owner_uid,name,redirect_uri,secret_hash)
-    SELECT ?,id,?,?,? FROM me WHERE (SELECT count(*) FROM oauth_clients WHERE owner_uid=me.id)<10 RETURNING id`,cmd.session,cmd.id,cmd.name,cmd.redirect,cmd.secret).first();
+  case "oauthCreate": case "oauthCreateV2": {
+   // Keep the duplicate check and insert in one write statement. Existing
+   // duplicates are deliberately preserved: either client may be in use.
+   const created=await sql(`WITH me AS (${account}) INSERT INTO oauth_clients(id,owner_uid,name,redirect_uri,secret_hash)
+    SELECT ?,id,?,?,? FROM me WHERE (SELECT count(*) FROM oauth_clients WHERE owner_uid=me.id)<10
+    AND NOT EXISTS(SELECT 1 FROM oauth_clients WHERE owner_uid=me.id AND name=? COLLATE NOCASE AND redirect_uri=?)
+    RETURNING id`,cmd.session,cmd.id,cmd.name,cmd.redirect,cmd.secret,cmd.name,cmd.redirect).first();
+   if(created || cmd.op==="oauthCreate")return created;
+   return sql(`SELECT 1 duplicate FROM oauth_clients WHERE owner_uid=(${account}) AND name=? COLLATE NOCASE AND redirect_uri=? LIMIT 1`,
+     cmd.session,cmd.name,cmd.redirect).first();
+  }
   case "oauthDelete":
    return sql(`DELETE FROM oauth_clients WHERE id=? AND owner_uid=(${account}) RETURNING id`,cmd.client,cmd.session).first();
   case "oauthRevokeGrant":

@@ -30,8 +30,9 @@ export async function POST(req:NextRequest){
    const redirect=typeof v.redirect==="string"?callbackURL(v.redirect):null;
    if(!name || !redirect)return json({error:"invalid_app"},400);
    const id=random(), secret=random();
-   const ok=await store({op:"oauthCreate",session:a.session,id,name,redirect:redirect.href,secret:digest(secret)});
-   return ok?json({id,secret},201):json({error:"limit_or_forbidden"},409);
+   const result=await store<{id?:string;duplicate?:number}|null>({op:"oauthCreateV2",session:a.session,id,name,redirect:redirect.href,secret:digest(secret)});
+   if(result?.duplicate===1)return json({error:"duplicate_app"},409);
+   return result?.id===id?json({id,secret},201):json({error:"limit_or_forbidden"},409);
   }
   if((v.action==="delete"||v.action==="revoke")&&typeof v.id==="string"&&key.test(v.id)){
    const ok=await store({op:v.action==="delete"?"oauthDelete":"oauthRevokeGrant",session:a.session,client:v.id});

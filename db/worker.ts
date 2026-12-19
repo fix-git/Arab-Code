@@ -489,7 +489,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = (q: string, ...args: (string | number | null)[]) =>
     db.prepare(q).bind(...args);
   switch (cmd.op) {
-    case "oauthApps": case "oauthCreate": case "oauthDelete": case "oauthRevokeGrant":
+    case "oauthApps": case "oauthCreate": case "oauthCreateV2": case "oauthDelete": case "oauthRevokeGrant":
     case "oauthClient": case "oauthSaveCode": case "oauthCode": case "oauthConsumeCode":
     case "oauthOwnsApp": case "oauthSetLogo": case "oauthLogoExists":
     case "oauthSaveToken": case "oauthIdentity":
