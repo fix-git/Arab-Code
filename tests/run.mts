@@ -27,7 +27,11 @@ if (name === "oauth") {
 }
 if(name==="turnstile")process.env.ARAB_TEST_TURNSTILE="1";
 const out = verify ? mkdtempSync(join(tmpdir(), "arab-email-test-")) : "";
-if (verify) process.env.ARAB_TEST_EMAIL_OUT = join(out, "message.json");
+if (verify) {
+  process.env.ARAB_TEST_EMAIL_OUT = join(out, "message.json");
+  process.env.ARAB_TEST_PASSWORD_RESET = "1";
+  process.env.ARAB_TEST_BASE = "http://localhost:3281";
+}
 const server = spawn(
   process.execPath,
   [
@@ -64,7 +68,11 @@ try {
     throw Error(
       "Local Next server unavailable. Run npm run build and free port 3281 first.",
     );
-  if (verify) await import("./email-verification.mts");
+  if (verify) {
+    await import("./recovery-delivery.mts");
+    await import("./email-verification.mts");
+    await import("./password-reset.mts");
+  }
   else if (process.env.ARAB_TEST_AGENT_PROBE) await import("./agent-output-probe.mts");
   else if (name) await suites[name as keyof typeof suites]();
   else await import("./auth.mts");

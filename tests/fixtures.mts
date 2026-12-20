@@ -181,6 +181,7 @@ globalThis.fetch = async (input, init) => {
     if (/\/activate#/.test(data.text)) assert.match(data.html, /\/activate#/);
     else {
       assert.ok(process.env.ARAB_TEST_PASSWORD_RESET, "Unexpected inline mail");
+      assert.ok(req.headers.get("idempotency-key"));
       assert.match(data.text,/^\d{8}$/m);
       assert.match(data.html,/\d{8}/);
     }

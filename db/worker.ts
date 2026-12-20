@@ -1306,7 +1306,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         return sql(`INSERT INTO password_resets(uid,proof,issued,expires)
           SELECT id,?,unixepoch(),unixepoch()+600 FROM users WHERE subject_key=? AND provider='email' AND email_verified=1
           ON CONFLICT(uid) DO UPDATE SET proof=excluded.proof,issued=excluded.issued,expires=excluded.expires,attempts=0,replacement=NULL
-          WHERE password_resets.issued<=unixepoch()-300 RETURNING 1 ok`,cmd.proof,cmd.subject).first();
+          WHERE password_resets.issued<=unixepoch()-60 RETURNING 1 ok`,cmd.proof,cmd.subject).first();
       }
       if(!/^s1\.[a-zA-Z0-9_-]{43}\.[a-zA-Z0-9_-]{86}$/.test(cmd.password)) return null;
       return sql(`UPDATE password_resets SET attempts=attempts+1,

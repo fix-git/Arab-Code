@@ -11,7 +11,7 @@ const storeUrl = "https://arab-code-store.arab-code-bmg.workers.dev/v1";
 // a mutation could duplicate writes. Mutations fail fast and surface an error.
 const RETRYABLE = new Set([
   "lookup", "session", "view", "deviceSessions", "passwordRecord",
-  "storedPhotoExists", "adminAccess", "featuredFeed", "followList", "resetPrepare",
+  "storedPhotoExists", "adminAccess", "featuredFeed", "followList",
 ]);
 
 // Minimal warm-instance circuit breaker: after repeated worker failures,

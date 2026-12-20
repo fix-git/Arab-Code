@@ -88,6 +88,8 @@ that is currently public, not a publication-event log.
 ### Password recovery
 Apply `db/password-reset.sql` before deploying the Worker and app. Signup still uses a 30-minute activation link, and password recovery sends a separate bilingual message with an eight-digit, ten-minute code. Both use the verified account sender. Recovery only applies to verified native email/password accounts; Google and GitHub sign-in are recovered at those providers. No Resend template or new credentials are required for recovery beyond the existing sender and email API key. A successful reset invalidates existing sessions and requires a fresh login.
 
+The reset form uses a 60-second resend timer. The Worker enforces the same minimum interval and the API retains the separate 15-minute request limits. Deploy the compatible Worker before promoting the form. No new schema changes are needed. Provider timeouts and short transient failures get one retry with the same idempotency key. Look for `service=recovery_email` events with the outcome and status, without recipient addresses or codes. An accepted message still needs a provider delivery event to confirm receipt by the destination mail server. The generic public response does not confirm an account exists. Run `npm run test:auth -- --verify-email` against an isolated build to exercise activation and recovery.
+
 ### Support mail
 
 `support@mail.arabcode.bmg-inc.web.id` is a dedicated inbound address.
