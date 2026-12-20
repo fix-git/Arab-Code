@@ -85,7 +85,8 @@ function Execution({
       location.hostname === "localhost"
         ? "http://127.0.0.1:" + location.port
         : runnerOrigin;
-    node.src = origin + runnerPath;
+    const entry = session.files.find(f => f.name === session.entry)?.code ?? "";
+    node.src = origin + runnerPath + (entry.includes("cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js") ? "?three=128" : "");
     return () => {
       window.clearTimeout(timeout);
       window.removeEventListener("message", receive);
@@ -215,6 +216,7 @@ export function Preview({
         />
       )}
       <small className="ac-run-note">
+        {html.code.includes("firebase-database-compat.js") && t("المعاينة غير متصلة بقاعدة البيانات. النتائج مؤقتة. ", "Offline preview. Scores are temporary. ")}
         {agentStaticSrc && t("بيانات التشغيل مؤقتة وبتتمسح عند إعادة التشغيل. ", "Preview data is temporary and resets on restart. ")}
         {t(
           "المعاينة بتشغّل ملفات المشروع بس. ما تدخلش كلمات مرور أو مفاتيح خاصة.",

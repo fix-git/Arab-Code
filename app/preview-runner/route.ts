@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { FileItem } from "../../lib/hub";
 import { runnerOrigin, siteOrigin } from "../../lib/site";
 
 // Self-contained browser entry point. User markup is never inserted into this
 // document. Only the inner, separately sandboxed frame sees executable source.
-function boot(app: string) {
+function boot(app: string, three: string) {
   if (parent === window) return;
   const { port1, port2 } = new MessageChannel();
   port1.onmessage = ({
@@ -27,11 +29,42 @@ function boot(app: string) {
       );
       const local = (f: FileItem) =>
         "data:text/javascript;charset=utf-8," + encodeURIComponent(f.code);
+      const offlineScores = source.code.includes("globalHighScore") &&
+        !!doc.querySelector('script[src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"]');
       let linked = false;
       for (const tag of doc.querySelectorAll<HTMLScriptElement>(
         "script[src]",
       )) {
         const src = tag.getAttribute("src")!.trim();
+        if (three && src === "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js") {
+          tag.src = "data:text/javascript;base64," + three;
+          three = "";
+          continue;
+        }
+        // Offline subset for optional high scores. Never contact a project database.
+        if (offlineScores && src === "https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js") {
+          tag.src = local({ name: "session.js", code: `
+            { const scores = new Map();
+            window.firebase = { initializeApp() {}, database: () => ({
+              ref(key) {
+                if (!scores.has(key)) scores.set(key, { value: null, listeners: new Set() });
+                const item = scores.get(key);
+                return {
+                  on(event, fn) {
+                    if (event !== "value") throw Error("Offline preview supports value only");
+                    item.listeners.add(fn);
+                    fn({ val: () => item.value });
+                  },
+                  async set(value) {
+                    item.value = value;
+                    for (const fn of item.listeners) fn({ val: () => value });
+                  }
+                };
+              }
+            }) }; }
+          ` });
+          continue;
+        }
         const path = /^(?:[\w+.-]+:|[/\\]{2})/.test(src)
           ? ""
           : new URL(src, base).pathname;
@@ -112,10 +145,13 @@ export function GET(request: Request) {
     "object-src 'none'",
     "form-action 'none'",
   ].join("; ");
+  const three = new URL(request.url).searchParams.get("three") === "128"
+    ? readFileSync(join(process.cwd(), "node_modules/three/build/three.min.js")).toString("base64")
+    : "";
   return new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <style>body{margin:0}iframe{display:block;width:100%;height:100vh;border:0}</style>
-    <body><script>(${boot.toString()})(${JSON.stringify(app)})</script></body>`,
+    <body><script>(${boot.toString()})(${JSON.stringify(app)},${JSON.stringify(three)})</script></body>`,
     {
       headers: {
         "Content-Type": "text/html; charset=utf-8",

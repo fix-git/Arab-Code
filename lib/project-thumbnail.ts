@@ -47,6 +47,15 @@ export function projectThumbnail(source: unknown): string | null {
     (n): n is Element => hasTag(n) && n.tagName === "head",
   );
   if (!head) return null;
+  const body = root.childNodes.find((n): n is Element => hasTag(n) && n.tagName === "body");
+  function hasContent(node: Node): boolean {
+    if (!hasTag(node)) return node.nodeName === "#text" && !!node.value.trim();
+    if (node.tagName === "style" || node.tagName === "title") return false;
+    return ["svg", "input", "hr", "progress", "meter"].includes(node.tagName) ||
+      node.attrs.some(a => a.name === "src" || a.name === "style" || a.name === "class") ||
+      node.childNodes.some(hasContent);
+  }
+  if (!body?.childNodes.some(hasContent)) return null;
   const css = files.filter((f) => /\.css$/i.test(f.name)).map((f) => f.code).join("\n");
   const extras = parse(
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
