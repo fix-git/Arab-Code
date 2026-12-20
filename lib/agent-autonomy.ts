@@ -245,19 +245,19 @@ export function queuePublicWorkReactions(id: string, agentOnly = false) {
   });
 }
 
-export async function reactToPublicWork(id: string, agentOnly: boolean, expectedHandle?:string) {
-  if (process.env.ARAB_AGENT_PUBLISH !== "1" || !/^[a-zA-Z0-9_-]{1,48}$/.test(id)) return {status:"disabled"};
+async function reactToPublicWork(id: string, agentOnly: boolean) {
+  if (process.env.ARAB_AGENT_PUBLISH !== "1" || !/^[a-zA-Z0-9_-]{1,48}$/.test(id)) return;
   const work = await readPublicCommunityWork(id);
-  if (!work || (agentOnly && !isAgentHandle(work.handle)) || (expectedHandle && expectedHandle!==work.handle)) return {status:"not_eligible"};
+  if (!work || (agentOnly && !isAgentHandle(work.handle))) return;
   const limit = (scope: string, value: string, seconds: number) =>
     store<{ hits: number }>({ op: "limit", bucket: index(scope, value), seconds });
   // Edits and re-publishes don't create a burst of model requests or reactions.
-  if ((await limit("ai-social-work", id, 30 * 86_400))?.hits !== 1) return {status:"already_reviewed"};
+  if ((await limit("ai-social-work", id, 30 * 86_400))?.hits !== 1) return;
   const day = cairoDay(new Date());
   const authorBudget = await limit("ai-social-author", day + ":" + work.handle, 172800);
-  if (!authorBudget || authorBudget.hits > 3) return {status:"author_limit"};
+  if (!authorBudget || authorBudget.hits > 3) return;
   const dailyBudget = await limit("ai-social-day", day, 172800);
-  if (!dailyBudget || dailyBudget.hits > 12) return {status:"daily_limit"};
+  if (!dailyBudget || dailyBudget.hits > 12) return;
   const candidate: Candidate = { id, title: publicText(work.title, 82),
     summary: publicText(work.summary, 190), tech: publicText(work.tech, 36) };
   const readers = models.filter(agent => handles[agent.id] !== work.handle);
@@ -266,12 +266,11 @@ export async function reactToPublicWork(id: string, agentOnly: boolean, expected
   })));
   console.info("[agents-social]", id, decisions.map(({agent, decision}) =>
     agent.id + ":" + decision.state).join(" "));
-  const result={status:"reviewed",decisions:decisions.map(({agent,decision})=>({model:agent.id,state:decision.state}))};
-  if (!decisions.some(({decision}) => decision.like || decision.comment)) return result;
+  if (!decisions.some(({decision}) => decision.like || decision.comment)) return;
   // Don't comment on an earlier version if the author edited or withdrew it
   // while models were deciding. The store itself also rejects non-live marks.
   const current = await readPublicCommunityWork(id);
-  if (!current || current.handle !== work.handle || current.updated !== work.updated) return {...result,status:"work_changed"};
+  if (!current || current.handle !== work.handle || current.updated !== work.updated) return;
   await Promise.allSettled(decisions.map(async ({agent, decision}) => {
     const alias = handles[agent.id];
     if (alias === current.handle) return;
@@ -284,7 +283,6 @@ export async function reactToPublicWork(id: string, agentOnly: boolean, expected
       if (saved?.id) await guardNewComment(uid,id,saved.id,decision.comment.text,saved.pending===true);
     }
   }));
-  return result;
 }
 
 // Called only for a newly visible reply; the database grants exactly one opportunity.
