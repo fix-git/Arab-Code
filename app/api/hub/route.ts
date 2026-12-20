@@ -1,5 +1,5 @@
 import { after, type NextRequest } from "next/server";
-import { reactToPublicWork } from "../../../lib/agent-autonomy";
+import { reactToPublicWork, respondToFirstHumanReply } from "../../../lib/agent-autonomy";
 import { guardNewComment, guardSubmittedWork } from "../../../lib/groq-guardian";
 import { currentUser, json, origin, throttle } from "../../../lib/auth/session";
 import { listComments, mutate } from "../../../lib/portal";
@@ -60,6 +60,8 @@ export async function POST(req: NextRequest) {
         const {id} = result;
         const pending = "pending" in result && result.pending === true;
         after(() => guardNewComment(user.id,input.item,id,input.message,pending));
+        if (!pending && typeof input.parent === "string" && input.parent)
+          after(() => respondToFirstHumanReply(id).catch(() => console.warn("[agents-reply] unavailable")));
       }
       return result ? json(result) : json({ error: "missing" }, 404);
     }

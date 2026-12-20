@@ -411,6 +411,8 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
 }
 
 export type Command =
+  | { op: "agentCommentClaim"; reply: string }
+  | { op: "agentCommentAnswer"; reply: string; key: string; message: string }
   | GuardianRetryCommand
   | ExploreCommand
   | OAuthProviderCommand
@@ -1021,6 +1023,34 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         ...(row.viewer_follows === null ? {} : { following: !!row.viewer_follows }),
       }));
       return { people, nextAfter: results.length > limit ? people.at(-1)?.handle ?? null : null };
+    }
+    case "agentCommentClaim":
+    case "agentCommentAnswer": {
+      if (!moderationId.test(cmd.reply)) return null;
+      const source = `FROM agent_comment_replies turn
+        JOIN interactions root ON root.id=turn.root AND root.kind='comment'
+        JOIN interactions incoming ON incoming.id=turn.first_reply AND incoming.target=root.target AND incoming.kind='comment'
+        JOIN comment_links l ON l.child=incoming.id AND l.parent=root.id
+        JOIN works w ON w.id=root.target AND w.live=1 AND w.price=0 AND w.kind<>'product'
+        WHERE turn.first_reply=? AND root.uid IN ('agent:glm','agent:laguna','agent:qwen','agent:minimax')
+          AND incoming.uid NOT LIKE 'agent:%' AND ${notBanned("incoming.uid")} AND ${notBanned("root.uid")}
+          AND ${commentAllowedSql.replaceAll("?", "root.uid")}`;
+      if (cmd.op==="agentCommentClaim") {
+        // Consume the only opportunity before asking the model; no retry even if it declines.
+        const claimed=await sql(`UPDATE agent_comment_replies SET state=1
+          WHERE first_reply=? AND state=0 AND EXISTS(SELECT 1 ${source}) RETURNING root`,cmd.reply,cmd.reply).first();
+        if (!claimed) return null;
+        return sql(`SELECT root.uid author, root.message original, incoming.message reply ${source}`,cmd.reply).first();
+      }
+      if (!moderationId.test(cmd.key) || typeof cmd.message!=="string" || !cmd.message.trim() ||
+          cmd.message.length>450 || /[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]|https?:\/\/|www\.|[^\s@]+@[^\s@]+\.[^\s@]+/i.test(cmd.message)) return null;
+      // The insert trigger permanently closes the receipt (even if moderated or deleted later).
+      return sql(`INSERT INTO comment_reviews(id,uid,item,parent,message,created,state)
+         SELECT ?,root.uid,w.id,incoming.id,?,?,
+           CASE WHEN (SELECT premoderation FROM safety_config WHERE singleton=1)=1 THEN 'pending' ELSE 'approved' END
+         ${source} AND turn.state=1
+         RETURNING id,uid,item,CASE WHEN state='pending' THEN 1 ELSE 0 END pending`,
+         cmd.key,cmd.message,Date.now(),cmd.reply).first();
     }
     case "comments": {
       const { item, hash, parent, after } = cmd;

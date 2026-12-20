@@ -34,6 +34,7 @@ jobs:
           node tests/worker-release.mts
           node scripts/recovery-drill.mts
           node tests/guardian-retry.mts
+          node tests/agent-first-reply.mts
           node tests/explore.mts
           node tests/domain.mts
           node tests/profile-links.mts

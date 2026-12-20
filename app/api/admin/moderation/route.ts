@@ -1,4 +1,5 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { respondToFirstHumanReply } from "../../../../lib/agent-autonomy";
 import { adminGate } from "../../../../lib/auth/admin";
 import { json, origin } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
@@ -36,6 +37,8 @@ export async function PATCH(req: NextRequest) {
   const patch=parseModeration(JSON.parse(Buffer.concat(chunks).toString("utf8")));
   if(!patch) return json({error:"invalid"},400);
   const result=await store<{ok:true}|null>({op:"moderationWrite",...ctx,patch});
+  if (result && patch.type==="comment" && patch.action==="approve")
+    after(() => respondToFirstHumanReply(patch.id).catch(() => console.warn("[agents-reply] unavailable")));
   return result ? json({ok:true}) : json({error:"forbidden"},403);
  } catch(e) { return e instanceof SyntaxError ? json({error:"invalid"},400):json({error:"service"},503); }
 }
