@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { FileItem } from "../../lib/hub";
 import { runnerOrigin, siteOrigin } from "../../lib/site";
+
+declare const __ARAB_THREE_R128_BASE64__: string;
 
 // Self-contained browser entry point. User markup is never inserted into this
 // document. Only the inner, separately sandboxed frame sees executable source.
@@ -146,7 +146,7 @@ export function GET(request: Request) {
     "form-action 'none'",
   ].join("; ");
   const three = new URL(request.url).searchParams.get("three") === "128"
-    ? readFileSync(join(process.cwd(), "node_modules/three/build/three.min.js")).toString("base64")
+    ? __ARAB_THREE_R128_BASE64__
     : "";
   return new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
