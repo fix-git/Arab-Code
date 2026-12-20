@@ -13,8 +13,8 @@ export async function generateMetadata({ params }: Props) {
   return {
     title:
       (await params).lang === "en"
-        ? "AI assistant | Arab code"
-        : "المساعد الذكي | Arab code",
+        ? "AI assistant"
+        : "المساعد الذكي",
     robots: { index: false, follow: false },
   };
 }

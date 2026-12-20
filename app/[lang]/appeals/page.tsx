@@ -8,7 +8,7 @@ import { MemberAppeals } from "../../hub/MemberAppeals";
 
 type Params = {params:Promise<{lang:string}>};
 export async function generateMetadata({params}:Params): Promise<Metadata> {
-  return { title: (await params).lang === "en" ? "Appeals | Arab code" : "الاستئنافات | عرب كود", robots:{index:false,follow:false}, referrer:"no-referrer" };
+  return { title: (await params).lang === "en" ? "Appeals" : "الاستئنافات", robots:{index:false,follow:false}, referrer:"no-referrer" };
 }
 export default async function AppealsPage({params}:Params) {
   const lang = (await params).lang === "en" ? "en" : "ar";

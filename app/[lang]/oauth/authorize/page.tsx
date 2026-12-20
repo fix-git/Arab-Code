@@ -20,7 +20,7 @@ import styles from "../../../oauth-consent.module.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: "Authorize app | Arab Code",
+  title: "Authorize app",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

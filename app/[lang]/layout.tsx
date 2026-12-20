@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/vazirmatn";
 import { logoUrl } from "../../lib/logo";
+import { seoDescriptions, seoKeywords, seoSiteName, seoUrl, type SeoLang } from "../../lib/seo";
 import "../home.css";
 import FocusMode from "../FocusMode";
 
@@ -20,20 +21,73 @@ const restoreTheme = `(() => {
 
 type Props = { params: Promise<{ lang: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const en = (await params).lang === "en";
+  const lang: SeoLang = (await params).lang === "en" ? "en" : "ar";
+  const en = lang === "en";
   const dark = (await cookies()).get("bmg-theme")?.value === "dark";
+  const title = en ? "Arab Code | Arab developer community" : "Arab Code | مجتمع المطورين العرب";
+  const description = seoDescriptions[lang];
+  const googleVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
   return {
-    title: en
-      ? "Arab code | Arab developer community"
-      : "Arab code | مجتمع المطورين العرب",
-    description: en
-      ? "Explore code and share your projects with Arab developers."
-      : "انشر مشاريعك، شارك أكوادك، وتعلّم من تجارب مطورين عرب في Arab code.",
+    metadataBase: new URL(seoUrl("/")),
+    title: { default: title, template: "%s | Arab Code" },
+    description,
+    keywords: seoKeywords[lang],
+    authors: [{ name: seoSiteName, url: seoUrl("/") }],
+    creator: seoSiteName,
+    publisher: seoSiteName,
+    category: "technology",
+    applicationName: seoSiteName,
+    referrer: "strict-origin-when-cross-origin",
+    formatDetection: { email: false, telephone: false },
+    openGraph: {
+      type: "website",
+      siteName: seoSiteName,
+      locale: en ? "en_US" : "ar_EG",
+      url: seoUrl("/" + lang),
+      title,
+      description,
+      images: [{ url: `/tour/${lang}.webp`, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [`/tour/${lang}.webp`],
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+    },
+    ...(googleVerification ? { verification: { google: googleVerification } } : {}),
     icons: {
       icon: { url: logoUrl(dark ? "dark" : "light"), type: "image/svg+xml" },
     },
   };
 }
+
+// Static structured data (no user input): helps search engines associate the
+// brand, URL and logo. Rendered with the same nonce as the theme script.
+const structuredData = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": seoUrl("/#organization"),
+      name: seoSiteName,
+      url: seoUrl("/"),
+      logo: seoUrl(logoUrl("light")),
+    },
+    {
+      "@type": "WebSite",
+      "@id": seoUrl("/#website"),
+      name: seoSiteName,
+      url: seoUrl("/"),
+      inLanguage: ["ar", "en"],
+      publisher: { "@id": seoUrl("/#organization") },
+    },
+  ],
+});
 export default async function Layout({
   children,
   params,
@@ -51,6 +105,11 @@ export default async function Layout({
       suppressHydrationWarning
     >
       <head>
+        <script
+          nonce={nonce}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: structuredData }}
+        />
         {theme !== "dark" && theme !== "light" && (
           <script
             nonce={nonce}

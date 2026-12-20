@@ -11,6 +11,7 @@ import LoadingMark from "../../LoadingMark";
 import { AdminPageLoading } from "../../hub/AdminLoading";
 
 import { keyPattern, readPortal } from "../../../lib/portal";
+import { seoDescription, seoDescriptions, seoMetadata, type SeoLang } from "../../../lib/seo";
 import { kinds } from "../../../lib/hub";
 import Portal from "../../hub/Portal";
 import { pages } from "../../hub/pages";
@@ -22,12 +23,53 @@ export const viewport = {
 type Props = { params: Promise<{ lang: string; area: string[] }> };
 export async function generateMetadata({ params }: Props) {
   const { lang, area } = await params;
-  const title = pages.find(([slug]) => slug === area[0]);
-  if(area[0]==="settings" && area[1]==="oauth-apps")return {
-    title:(lang==="ar"?"تطبيقات OAuth":"OAuth Apps")+" | Arab code", robots:{index:false,follow:false}
+  const seoLang: SeoLang = lang === "en" ? "en" : "ar";
+  const en = seoLang === "en";
+  const [slug, id = ""] = area;
+  if (slug === "settings" && area[1] === "oauth-apps") return {
+    title: en ? "OAuth Apps" : "تطبيقات OAuth", robots: { index: false, follow: false },
   };
+  // Public guest pages (a published work / a profile) are indexable with
+  // real titles and descriptions; everything session-gated stays noindex.
+  if ((slug === "work" || slug === "u") && id) {
+    try {
+      const snapshot = await readPortal(
+        slug === "work" ? id : "",
+        slug === "u" ? id.toLowerCase() : "",
+        true,
+      );
+      if (slug === "work") {
+        const work = snapshot?.data.works.find((entry) => entry.id === id);
+        if (work?.live) return seoMetadata({
+          lang: seoLang,
+          title: `${work.title} | Arab Code`,
+          description: seoDescription(work.summary, seoDescriptions[seoLang]),
+          path: `/${lang}/work/${id}`,
+          pathFor: (other) => `/${other}/work/${id}`,
+          type: "article",
+        });
+      } else {
+        const person = snapshot?.data.people.find(
+          (entry) => entry.handle === id.toLowerCase(),
+        );
+        if (person) return seoMetadata({
+          lang: seoLang,
+          title: `${person.displayName || person.handle} (@${person.handle}) | Arab Code`,
+          description: seoDescription(person.bio, seoDescriptions[seoLang]),
+          path: `/${lang}/u/${person.handle}`,
+          pathFor: (other) => `/${other}/u/${person.handle}`,
+          image: person.avatar || undefined,
+          type: "profile",
+        });
+      }
+    } catch {
+      // Fall through to the noindex default below.
+    }
+    return { robots: { index: false, follow: false } };
+  }
+  const title = pages.find(([pageSlug]) => pageSlug === slug);
   return {
-    title: (title?.[lang === "ar" ? 1 : 2] || "Arab code") + " | Arab code",
+    title: title?.[en ? 2 : 1] || "Arab Code",
     robots: { index: false, follow: false },
   };
 }

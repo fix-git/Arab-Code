@@ -6,8 +6,8 @@ export async function generateMetadata({ params }: {
 }): Promise<Metadata> {
   return {
     title: (await params).lang === "en"
-      ? "Confirm your email | Arab Code"
-      : "تأكيد البريد الإلكتروني | عرب كود",
+      ? "Confirm your email"
+      : "تأكيد البريد الإلكتروني",
     robots: { index: false, follow: false },
     referrer: "no-referrer",
   };

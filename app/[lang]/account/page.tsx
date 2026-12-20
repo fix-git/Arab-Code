@@ -8,8 +8,8 @@ export async function generateMetadata({ params }: Props) {
   return {
     title:
       (await params).lang === "en"
-        ? "Account | Arab code"
-        : "حسابي | Arab code",
+        ? "Account"
+        : "حسابي",
     robots: { index: false, follow: false },
   };
 }

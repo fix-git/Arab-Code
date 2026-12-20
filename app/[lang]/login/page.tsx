@@ -11,8 +11,9 @@ export async function generateMetadata({ params }: Props) {
   return {
     title:
       (await params).lang === "en"
-        ? "Log in | Arab code"
-        : "تسجيل الدخول | Arab code",
+        ? "Log in"
+        : "تسجيل الدخول",
+    robots: { index: false, follow: false },
   };
 }
 export default async function LoginPage({ params, searchParams }: Props) {

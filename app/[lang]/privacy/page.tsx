@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Mark } from "../../Preferences";
+import { seoMetadata, type SeoLang } from "../../../lib/seo";
 import { siteOrigin } from "../../../lib/site";
 import styles from "./privacy.module.css";
 
@@ -11,14 +12,17 @@ const urls = {
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const en = (await params).lang === "en";
-  return {
-    title: en ? "Privacy Policy | Arab code" : "سياسة الخصوصية | Arab code",
+  const lang: SeoLang = (await params).lang === "en" ? "en" : "ar";
+  const en = lang === "en";
+  return seoMetadata({
+    lang,
+    title: en ? "Privacy Policy | Arab Code" : "سياسة الخصوصية | Arab Code",
     description: en
       ? "How Arab code uses and protects sign-in data and how to request deletion of your account."
       : "كيف تستخدم منصة Arab code بيانات تسجيل الدخول وتحميها، وكيف تطلب حذف حسابك وبياناتك.",
-    alternates: { canonical: en ? urls.en : urls.ar, languages: urls },
-  };
+    path: "/" + lang + "/privacy",
+    pathFor: (other) => "/" + other + "/privacy",
+  });
 }
 
 export default async function PrivacyPage({ params }: Props) {
