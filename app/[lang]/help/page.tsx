@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { HelpCenter } from "../../help/HelpCenter";
 import { helpPath, type HelpLang } from "../../../lib/help-content";
-import { seoMetadata } from "../../../lib/seo";
+import { breadcrumbLd, ldJson, seoMetadata } from "../../../lib/seo";
 type Props = {params:Promise<{lang:HelpLang}>};
 export async function generateMetadata({params}: Props): Promise<Metadata> {
   const {lang}=await params;
@@ -11,5 +11,16 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
     path:helpPath(lang), pathFor:(other)=>helpPath(other)});
 }
 export default async function Page({params}: Props) {
-  return <HelpCenter lang={(await params).lang}/>;
+  const {lang}=await params;
+  const structuredData = {
+    "@context": "https://schema.org",
+    ...breadcrumbLd([
+      { name: lang === "en" ? "Home" : "الرئيسية", path: "/" + lang },
+      { name: lang === "en" ? "Help Center" : "مركز المساعدة", path: helpPath(lang) },
+    ]),
+  };
+  return <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(structuredData) }} />
+    <HelpCenter lang={lang}/>;
+  </>;
 }

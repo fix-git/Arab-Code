@@ -11,7 +11,7 @@ import LoadingMark from "../../LoadingMark";
 import { AdminPageLoading } from "../../hub/AdminLoading";
 
 import { keyPattern, readPortal } from "../../../lib/portal";
-import { seoDescription, seoDescriptions, seoMetadata, type SeoLang } from "../../../lib/seo";
+import { breadcrumbLd, ldJson, profileLd, seoDescription, seoDescriptions, seoMetadata, workLd, type SeoLang } from "../../../lib/seo";
 import { kinds } from "../../../lib/hub";
 import Portal from "../../hub/Portal";
 import { pages } from "../../hub/pages";
@@ -164,7 +164,38 @@ async function Content({ lang, area, slug, id, pending, adminRole }: {
         : "";
     },
   );
+  const seoLang: SeoLang = en ? "en" : "ar";
+  const work = slug === "work" ? data.works.find((entry) => entry.id === id && entry.live) : undefined;
+  const person = slug === "u" ? data.people.find((entry) => entry.handle === id.toLowerCase()) : undefined;
+  const structuredData = work
+    ? {
+        "@context": "https://schema.org",
+        "@graph": [
+          workLd({ lang: seoLang, id: work.id, title: work.title, summary: work.summary, tech: work.tech, handle: work.handle, updated: work.updated }),
+          breadcrumbLd([
+            { name: en ? "Home" : "الرئيسية", path: "/" + lang },
+            { name: en ? "Explore" : "استكشف", path: "/" + lang + "/explore" },
+            { name: work.title, path: `/${lang}/work/${work.id}` },
+          ]),
+        ],
+      }
+    : person
+      ? {
+          "@context": "https://schema.org",
+          "@graph": [
+            profileLd({ lang: seoLang, handle: person.handle, displayName: person.displayName, bio: person.bio, image: person.avatar }),
+            breadcrumbLd([
+              { name: en ? "Home" : "الرئيسية", path: "/" + lang },
+              { name: person.displayName || person.handle, path: `/${lang}/u/${person.handle}` },
+            ]),
+          ],
+        }
+      : null;
   return (
+    <>
+    {structuredData && (
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(structuredData) }} />
+    )}
     <Portal
       key={area.join("/")}
       {...{ data, sources, slug, id, adminRole }}
@@ -181,5 +212,6 @@ async function Content({ lang, area, slug, id, pending, adminRole }: {
           : undefined
       }
     />
+    </>
   );
 }

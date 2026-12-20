@@ -240,7 +240,7 @@ export default function Home({
                 <div key={title} className="service">
                   <img
                     src={photo}
-                    alt=""
+                    alt={title}
                     width={photo.endsWith("tools.webp") ? 764 : 1024}
                     height={photo.endsWith("tools.webp") ? 508 : 506}
                     loading="lazy"

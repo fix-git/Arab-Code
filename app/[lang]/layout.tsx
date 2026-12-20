@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/vazirmatn";
 import { logoUrl } from "../../lib/logo";
+import { bioImageOrigins } from "../../lib/bio-images";
 import { seoDescriptions, seoKeywords, seoSiteName, seoUrl, type SeoLang } from "../../lib/seo";
 import "../home.css";
 import FocusMode from "../FocusMode";
@@ -105,6 +106,9 @@ export default async function Layout({
       suppressHydrationWarning
     >
       <head>
+        {[...new Set(bioImageOrigins.map((origin) => new URL(origin).origin))].map((origin) => (
+          <link key={origin} rel="preconnect" href={origin} />
+        ))}
         <script
           nonce={nonce}
           type="application/ld+json"

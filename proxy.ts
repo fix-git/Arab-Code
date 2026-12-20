@@ -14,7 +14,9 @@ export function proxy(req: NextRequest) {
     url.host = siteHost;
     url.port = "";
     url.protocol = "https:";
-    return NextResponse.redirect(url, 307);
+    // Permanent: consolidates aux hosts (www/preview domains) onto the
+    // canonical host so search engines index a single URL per page.
+    return NextResponse.redirect(url, 308);
   }
   const prefix = path.split("/")[1];
   const language = req.cookies.get("arab-lang")?.value === "en" ? "en" : "ar";

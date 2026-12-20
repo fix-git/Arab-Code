@@ -91,6 +91,96 @@ export function seoMetadata({
   };
 }
 
+/** Serialize JSON-LD safely even when values contain user text (`</script>`). */
+export function ldJson(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
+function absoluteUrl(url: string): string {
+  return /^https?:\/\//.test(url) ? url : seoUrl(url);
+}
+
+export function breadcrumbLd(items: { name: string; path: string }[]): Record<string, unknown> {
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: item.name,
+      item: seoUrl(item.path),
+    })),
+  };
+}
+
+export function articleLd(input: {
+  lang: SeoLang;
+  title: string;
+  description: string;
+  path: string;
+}): Record<string, unknown> {
+  return {
+    "@type": "Article",
+    headline: input.title,
+    description: input.description,
+    inLanguage: input.lang,
+    mainEntityOfPage: seoUrl(input.path),
+    author: { "@id": seoUrl("/#organization") },
+    publisher: { "@id": seoUrl("/#organization") },
+  };
+}
+
+export function workLd(input: {
+  lang: SeoLang;
+  id: string;
+  title: string;
+  summary: string;
+  tech: string;
+  handle: string;
+  updated?: number;
+}): Record<string, unknown> {
+  const date = input.updated && input.updated > 0
+    ? new Date(input.updated > 1e12 ? input.updated : input.updated * 1000)
+    : null;
+  return {
+    "@type": "SoftwareSourceCode",
+    name: input.title,
+    description: input.summary || undefined,
+    programmingLanguage: input.tech || undefined,
+    inLanguage: input.lang,
+    url: seoUrl(`/${input.lang}/work/${input.id}`),
+    mainEntityOfPage: seoUrl(`/${input.lang}/work/${input.id}`),
+    ...(date && !Number.isNaN(date.getTime()) ? { dateModified: date.toISOString() } : {}),
+    author: {
+      "@type": "Person",
+      name: input.handle,
+      url: seoUrl(`/${input.lang}/u/${input.handle}`),
+    },
+    publisher: { "@id": seoUrl("/#organization") },
+  };
+}
+
+export function profileLd(input: {
+  lang: SeoLang;
+  handle: string;
+  displayName?: string;
+  bio?: string;
+  image?: string | null;
+}): Record<string, unknown> {
+  return {
+    "@type": "ProfilePage",
+    url: seoUrl(`/${input.lang}/u/${input.handle}`),
+    inLanguage: input.lang,
+    mainEntity: {
+      "@type": "Person",
+      name: input.displayName || input.handle,
+      alternateName: input.handle,
+      url: seoUrl(`/${input.lang}/u/${input.handle}`),
+      ...(input.bio ? { description: input.bio.slice(0, 500) } : {}),
+      ...(input.image ? { image: absoluteUrl(input.image) } : {}),
+    },
+  };
+}
+
 /** Collapse arbitrary user text into a safe meta description (≤160 chars). */
 export function seoDescription(text: string | undefined | null, fallback: string): string {
   const clean = (text || "").replace(/\s+/g, " ").trim();
