@@ -42,6 +42,20 @@ if (process.env.ARAB_TEST_EMAIL_OUT) {
 }
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("db/schema.sql", "utf8"));
+if (process.env.ARAB_TEST_DEVICE_PREVIEW) {
+  db.exec(`INSERT INTO users(id,provider,subject_key,profile_box,email_verified)
+    VALUES ('preview-fixture','github','preview-fixture','fixture',1);
+    INSERT INTO creators(uid,handle,display_name) VALUES ('preview-fixture','preview-fixture','Preview fixture author');`);
+  const insert = db.prepare("INSERT INTO works(id,uid,kind,title,tech,source,live,updated) VALUES (?,'preview-fixture',?,?, 'HTML',?,1,?)");
+  insert.run("device-preview", "web", "Preview dimensions fixture", JSON.stringify([{ name: "index.html", code: `
+    <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>#desktop-only{display:none} @media(min-width:1600px){#desktop-only{display:block}} body{height:1400px}</style></head>
+    <body><h1>Preview dimensions fixture</h1><p id="desktop-only">Desktop navigation</p><output id="counter">0</output>
+    <script>addEventListener('click',()=>{const counter=document.querySelector('#counter');counter.textContent=Number(counter.textContent)+1;});</script></body></html>`
+  }]), Date.now());
+  insert.run("code-preview-fallback", "snippet", "Code cover fixture", JSON.stringify([{ name: "main.js", code: "console.log('fixture');" }]), Date.now() - 1);
+}
+
 if (process.env.ARAB_TEST_DIRECTORY) {
   const user = db.prepare("INSERT INTO users(id,provider,subject_key,profile_box,email_verified) VALUES (?,'github',?,'fixture',1)");
   const creator = db.prepare("INSERT INTO creators(uid,handle,display_name) VALUES (?,?,?)");

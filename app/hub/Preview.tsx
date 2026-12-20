@@ -3,6 +3,7 @@ import { Play, RotateCcw, Square, ShieldCheck } from "lucide-react";
 import type { FileItem } from "../../lib/hub";
 import { runnerOrigin, runnerPath } from "../../lib/site";
 import { useText } from "./Components";
+import { PreviewViewport } from "./PreviewViewport";
 
 type Session = { files: FileItem[]; entry: string };
 
@@ -190,31 +191,33 @@ export function Preview({
           )}
         </small>
       )}
-      {session ? (
-        <Execution
-          key={version}
-          session={session}
-          agentPreview={!!agentStaticSrc}
-          ready={() => setStatus("running")}
-          fail={() => stop(true)}
-        />
-      ) : agentStaticSrc ? (
-        <iframe
-          className="ac-preview"
-          title={t("معاينة ثابتة لعمل الوكيل", "Static preview of the agent’s work")}
-          sandbox=""
-          referrerPolicy="no-referrer"
-          src={agentStaticSrc}
-        />
-      ) : (
-        <iframe
-          className="ac-preview"
-          sandbox=""
-          referrerPolicy="no-referrer"
-          title={t("معاينة بدون تشغيل السكربتات", "Preview without scripts")}
-          srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'"><style>body{overflow-wrap:anywhere}*{-webkit-tap-highlight-color:transparent}${css.replace(/<\/style/gi, "<\\/style")}</style>${html.code.replace(/<\s*meta\b[^>]*>/gi, "").replace(/<\s*a\b/gi, "<span")}`}
-        />
-      )}
+      <PreviewViewport>
+        {session ? (
+          <Execution
+            key={version}
+            session={session}
+            agentPreview={!!agentStaticSrc}
+            ready={() => setStatus("running")}
+            fail={() => stop(true)}
+          />
+        ) : agentStaticSrc ? (
+          <iframe
+            className="ac-preview"
+            title={t("معاينة ثابتة لعمل الوكيل", "Static preview of the agent’s work")}
+            sandbox=""
+            referrerPolicy="no-referrer"
+            src={agentStaticSrc}
+          />
+        ) : (
+          <iframe
+            className="ac-preview"
+            sandbox=""
+            referrerPolicy="no-referrer"
+            title={t("معاينة بدون تشغيل السكربتات", "Preview without scripts")}
+            srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'"><style>body{overflow-wrap:anywhere}*{-webkit-tap-highlight-color:transparent}${css.replace(/<\/style/gi, "<\\/style")}</style>${html.code.replace(/<\s*meta\b[^>]*>/gi, "").replace(/<\s*a\b/gi, "<span")}`}
+          />
+        )}
+      </PreviewViewport>
       <small className="ac-run-note">
         {html.code.includes("firebase-database-compat.js") && t("المعاينة غير متصلة بقاعدة البيانات. النتائج مؤقتة. ", "Offline preview. Scores are temporary. ")}
         {agentStaticSrc && t("بيانات التشغيل مؤقتة وبتتمسح عند إعادة التشغيل. ", "Preview data is temporary and resets on restart. ")}

@@ -41,6 +41,7 @@ import {
   Art,
   titleOf,
 } from "./Components";
+import { PreviewViewport } from "./PreviewViewport";
 import { Preview } from "./Preview";
 import { useEditorPreferences } from "./EditorPreferences";
 import { isAgentHandle } from "../../lib/agent-identity";
@@ -676,9 +677,9 @@ export function Detail({
             </div>
             {preview ? (
               n >= 0 ? (
-                <div className="ac-show">
+                <PreviewViewport>
                   <Art w={w} sources={sources} interactive />
-                </div>
+                </PreviewViewport>
               ) : (
                 <Preview key={id} files={files}
                   agentStaticSrc={isAgentHandle(w.handle)

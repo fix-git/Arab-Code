@@ -404,15 +404,15 @@
   height: 100%;
   border: 0;
 }
+.ac-art.ac-code-cover {
+  aspect-ratio: 16/9;
+}
 .ac-card-preview {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 .ac-card-preview iframe {
-  width: 166.667%;
-  height: 166.667%;
-  transform: scale(0.6);
   transform-origin: top left;
   position: absolute;
   top: 0;
@@ -941,9 +941,67 @@
   border-radius: 15px;
   background: var(--paper);
 }
-.ac-sandbox .ac-preview {
-  flex: 1 0 340px;
+.ac-device-preview {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.ac-device-bar, .ac-device-list, .ac-device-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ac-device-bar {
+  justify-content: space-between;
+}
+.ac-device-bar button {
+  font-size: .8rem;
+  min-height: 36px;
+}
+.ac-device-bar button[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--paper);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.ac-device-bar svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.ac-device-meta small {
+  font-variant-numeric: tabular-nums;
+}
+.ac-device-stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--paper);
   border-radius: 9px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.ac-device-fit {
+  position: relative;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.ac-device-viewport {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: top left;
+}
+.ac-device-viewport > .ac-preview,
+.ac-device-viewport > .ac-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
 }
 .ac-controls small {
   display: inline-flex;

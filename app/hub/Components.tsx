@@ -15,6 +15,7 @@ import { Demo } from "../Showcase";
 import { usePreferences } from "../Preferences";
 import type { Run } from "./pages";
 import SpotlightCard from "./SpotlightCard";
+import { previewSizes, usePreviewWidth } from "./PreviewViewport";
 import "./Bookmark.css";
 export function useText() {
   const { t, en, lang } = usePreferences(false);
@@ -56,7 +57,8 @@ export function Empty({
   );
 }
 function CardThumbnail({ id, revision, title }: { id: string; revision: number; title: string }) {
-  const anchor = useRef<HTMLDivElement>(null);
+  const { ref: anchor, width } = usePreviewWidth();
+  const [pcWidth, pcHeight] = previewSizes.pc;
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!anchor.current) return;
@@ -96,6 +98,7 @@ function CardThumbnail({ id, revision, title }: { id: string; revision: number; 
           title={title}
           tabIndex={-1}
           sandbox=""
+          style={{ width: pcWidth, height: pcHeight, transform: `scale(${width / pcWidth})` }}
           referrerPolicy="no-referrer"
           srcDoc={markup}
         />
