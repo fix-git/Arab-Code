@@ -174,7 +174,7 @@ export default function OAuthApps({en,page="list",embedded=false}:{en:boolean;pa
   {tab==="advanced"&&<>
    <section className={styles.panel}><div className={styles.panelBar}><h2>{t("إعدادات الربط والأمان","Integration and security")}</h2><CodeXml size={19}/></div>
     <dl className={styles.policy}><dt>{t("طريقة التفويض","Authorization flow")}</dt><dd dir="ltr">Authorization Code · PKCE S256</dd>
-     <dt>{t("أذونات التطبيق","App scope")}</dt><dd dir="ltr">profile</dd>
+     <dt>{t("الصلاحيات المتاحة","Available scopes")}</dt><dd dir="ltr">read:user · user:email · profile</dd>
      <dt>{t("مدة رمز الوصول","Access token lifetime")}</dt><dd>{t("١٥ دقيقة، بدون رمز تجديد","15 minutes, no refresh token")}</dd></dl>
     <Link href={`/${lang}/help/articles/oauth-backend`} className={styles.guideLink}>{t("دليل ربط الباك إند","Read the backend guide")}<ArrowUpRight size={16}/></Link>
    </section>

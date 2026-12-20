@@ -48,8 +48,18 @@ async function consent(q:URLSearchParams,decision="allow",from=base){
  return http("/api/oauth/authorize",{method:"POST",headers:{Origin:from,Cookie:member,"Content-Type":"application/x-www-form-urlencoded"},
  body:new URLSearchParams([...q,["decision",decision]])});
 }
-async function issue(app=first,picture=false) {
+async function review(q:URLSearchParams) {
+ const page=await http("/en/oauth/authorize?"+q,{headers:{Cookie:member}});
+ assert.equal(page.status,200);
+ const html=await page.text();
+ const approval=html.match(/name="approval" value="([\w-]{43})"/)?.[1];
+ assert.ok(approval,"Expected a signed approval form");
+ return {approval,html};
+}
+async function issue(app=first,picture=false,scope="profile") {
  const {q,verifier,state}=query(app);
+ q.set("scope",scope);
+ q.set("approval",(await review(q)).approval);
  if(picture)q.set("picture","share");
  const res=await consent(q);
  assert.equal(res.status,303,await res.text());
@@ -57,9 +67,10 @@ async function issue(app=first,picture=false) {
  assert.equal(loc.origin,new URL(redirect).origin);assert.equal(loc.searchParams.get("state"),state);
  assert.ok(loc.searchParams.get("code"));return {verifier,code:loc.searchParams.get("code")!};
 }
-function redeem(app:{id:string;secret:string},ticket:{code:string;verifier:string},basic=false){
+function redeem(app:{id:string;secret:string},ticket:{code:string;verifier:string},basic=false,scope?:string){
  const payload=new URLSearchParams({grant_type:"authorization_code",redirect_uri:redirect,code:ticket.code,code_verifier:ticket.verifier});
  const h:Record<string,string>={"Content-Type":"application/x-www-form-urlencoded"};
+ if(scope)payload.set("scope",scope);
  if(basic)h.Authorization="Basic "+Buffer.from(app.id+":"+app.secret).toString("base64");
  else{payload.set("client_id",app.id);payload.set("client_secret",app.secret);}
  return http("/api/oauth/token",{method:"POST",headers:h,body:payload});
@@ -131,6 +142,9 @@ await expect(await jsonPost("/api/auth/start/github","",{authorization:redirect}
 const page=await http("/en/oauth/authorize?"+draft.q,{headers:{Cookie:member}});
 assert.equal(page.status,200);const html=await page.text();assert.match(html,/client\.example\.invalid/);
 assert.match(html,/Demo Member/);assert.match(html,/member-demo/);assert.match(html,/\/api\/profile\/photo\/a{32}/);
+assert.match(html,/studio-demo/);assert.match(html,/Fewer than 10 Arab Code users/);
+assert.match(html,/Created less than a day ago/);assert.match(html,/Personal user data/);
+assert.doesNotMatch(html,/Email address/);
 assert.match(html,/name="picture"/);assert.doesNotMatch(html,/id="login-form"|qa@example.invalid/);
 if(process.env.ARAB_TEST_SUPABASE)assert.ok(html.includes(imagePath(storedLogo!)) && html.includes("/arab-code-email-mark.png") && html.includes("#a35840"));
 await expect(await consent(draft.q,"allow","https://unrelated.example.invalid"),403);
@@ -153,12 +167,50 @@ assert.deepEqual(Object.keys(who).sort(),["id","name","username"]);
 const shared=await expect(await redeem(first,await issue(first,true)),200);
 assert.deepEqual(await expect(await info(shared.access_token),200),{...who,picture:"https://arabcode.bmg-inc.web.id/api/profile/photo/"+"a".repeat(32)});
 assert.deepEqual(await expect(await info(creds.access_token),200),who);
+// Scopes are reviewed on this account and follow only the approved code and token.
+const emails=(token:string)=>http("/api/oauth/user/emails",{headers:{Authorization:"Bearer "+token}});
+await expect(await emails(creds.access_token),403);
+const combined=query(first).q;
+combined.set("scope","read:user user:email");
+const form=await review(combined);
+assert.match(form.html,/Email address/);assert.match(form.html,/profile picture/);
+assert.doesNotMatch(form.html,/qa@example.invalid|name="picture"/);
+assert.ok(form.html.indexOf('value="allow"')<form.html.indexOf("You’ll be redirected to"));
+await account("github",combined.toString());
+const changedScope=new URLSearchParams(draft.q);
+changedScope.set("approval",(await review(changedScope)).approval);
+changedScope.set("scope","profile user:email");
+await expect(await consent(changedScope),400);
+const unsupported=new URLSearchParams(combined);
+unsupported.set("scope","read:user write:user");
+await expect(await consent(unsupported),400);
+const canceled=await consent(combined,"deny");
+assert.equal(new URL(canceled.headers.get("location")!).searchParams.get("error"),"access_denied");
+const limited=await issue(first,false,"read:user");
+await expect(await redeem(first,limited,false,"user:email"),400);
+const publicOnly=await expect(await redeem(first,limited),200);
+assert.equal(publicOnly.scope,"read:user");
+assert.deepEqual(await expect(await info(publicOnly.access_token),200),await expect(await info(shared.access_token),200));
+await expect(await emails(publicOnly.access_token),403);
+const full=await expect(await redeem(first,await issue(first,false,"user:email read:user")),200);
+assert.equal(full.scope,"read:user user:email");
+const contact={email:"qa@example.invalid",email_verified:true};
+assert.deepEqual(await expect(await info(full.access_token),200),{...who,...contact,picture:"https://arabcode.bmg-inc.web.id/api/profile/photo/"+"a".repeat(32)});
+assert.deepEqual(await expect(await emails(full.access_token),200),[{email:contact.email,primary:true,verified:true}]);
+const mailOnly=await expect(await redeem(first,await issue(first,false,"user:email")),200);
+assert.deepEqual(await expect(await info(mailOnly.access_token),200),{id:who.id,...contact});
+const legacyMail=await expect(await redeem(first,await issue(first,false,"profile user:email")),200);
+assert.deepEqual(await expect(await info(legacyMail.access_token),200),{...who,...contact});
+assert.deepEqual(await expect(await info(creds.access_token),200),who);
+await expect(await emails(shared.access_token),403);
 const other=await expect(await redeem(second,await issue(second)),200);
 const whoElse=await expect(await info(other.access_token),200);assert.notEqual(who.id,whoElse.id);
 const pending=await issue();
 await expect(await jsonPost(apps,member,{action:"revoke",id:first.id}),200);
 await expect(await info(creds.access_token),401);
 await expect(await info(shared.access_token),401);
+await expect(await info(full.access_token),401);
+await expect(await emails(full.access_token),401);
 await expect(await redeem(first,pending),400);
 const revised=await expect(await redeem(first,await issue(first)),200);
 assert.equal((await expect(await info(revised.access_token),200)).id,who.id);
@@ -167,4 +219,4 @@ await expect(await jsonPost(apps,develop,{action:"delete",id:first.id}),200);
 if(process.env.ARAB_TEST_SUPABASE)await expect(await http(imagePath(storedLogo!)),404);
 await expect(await info(revised.access_token),401);
 await expect(await info(other.access_token),200);
-console.log("Verified client registration, approval, callback checks, S256 exchange, one-time codes, per-app IDs, scope, revocation and deletion.");
+console.log("Verified client registration, approval, callback checks, S256 exchange, one-time codes, per-app IDs, read:user and user:email consent, revocation and deletion.");

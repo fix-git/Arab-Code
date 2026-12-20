@@ -42,7 +42,7 @@ app.get("/auth/arabcode/start", async (req, res) => {
   const url = new URL("/ar/oauth/authorize", provider);
   url.search = new URLSearchParams({
     client_id: ARAB_CLIENT_ID, redirect_uri: ARAB_REDIRECT_URI,
-    response_type: "code", scope: "profile", state,
+    response_type: "code", scope: "read:user", state,
     code_challenge: challenge, code_challenge_method: "S256",
   }).toString();
   res.redirect(302, url.toString());

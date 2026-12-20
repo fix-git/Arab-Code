@@ -10,6 +10,8 @@ export async function POST(req:NextRequest){
   if(raw===null)return json({error:"invalid_request"},400);
   const params=new URLSearchParams(raw);
   if([...params.keys()].some(k=>params.getAll(k).length!==1))return json({error:"invalid_request"},400);
+  // The authorization code fixes the scope. The exchange cannot renegotiate it.
+  if(params.has("scope"))return json({error:"invalid_scope"},400);
   if(params.get("grant_type")!=="authorization_code")return json({error:"unsupported_grant_type"},400);
   if(!oauthCredential.test(params.get("code")??"") || !/^[A-Za-z0-9._~-]{43,128}$/.test(params.get("code_verifier")??"") || !callbackURL(params.get("redirect_uri")??""))
     return json({error:"invalid_request"},400);
@@ -21,7 +23,7 @@ export async function POST(req:NextRequest){
   const request=new OAuth.Request({headers,method:"POST",query:{},body:Object.fromEntries(params)});
   const response=new OAuth.Response();
   const token=await oauthServer().token(request,response);
-  return json({access_token:token.accessToken,token_type:"Bearer",expires_in:900,scope:"profile"});
+  return json({access_token:token.accessToken,token_type:"Bearer",expires_in:900,scope:token.scope?.join(" ")});
  } catch(e) {
   const kind=e instanceof Error?e.name:"";
   if(kind==="invalid_client")return json({error:kind},401,{"WWW-Authenticate":'Basic realm="Arab Code OAuth"'});

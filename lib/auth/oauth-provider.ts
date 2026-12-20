@@ -2,18 +2,25 @@ import "server-only";
 import OAuth from "@node-oauth/oauth2-server";
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { digest, random } from "./crypto";
+import { digest, index, open, random } from "./crypto";
 import { origin } from "./session";
 import { store } from "./store";
 export const oauthEnabled = () => process.env.ARAB_OAUTH_PROVIDER === "1";
 export const key = /^[A-Za-z0-9_-]{43}$/;
-// A distinct format binds the optional picture permission to this approval only.
-// Store and verify the digest of the entire opaque credential, including its tag.
-// Legacy credentials are exactly 43 characters and never authorize a picture.
+// Older picture-only approvals used a prefix. New permissions live on the code and token.
 const pictureTag = "pic.";
 export const oauthCredential = /^(?:pic\.)?[A-Za-z0-9_-]{43}$/;
 const statePattern = /^[\x21-\x7e]{16,240}$/;
-const scope = "profile";
+const scopes = ["profile","profile user:email","read:user","read:user user:email","user:email"] as const;
+type Scope = typeof scopes[number];
+function parseScope(value:string):Scope|undefined {
+  const normalized=value.split(" ").sort().join(" ");
+  return scopes.find(scope=>scope===normalized);
+}
+export function permissions(scope:Scope) {
+  const names=scope.split(" ");
+  return {email:names.includes("user:email"),profile:scope!=="user:email",picture:names.includes("read:user")};
+}
 export const callbackURL = (value: string) => {
   if (!value || value.length > 512 || !/^[\x21-\x7e]+$/.test(value) || value.includes("#") || value.includes("\\")) return null;
   try {
@@ -45,22 +52,31 @@ export function appDescription(value:unknown):string|null {
  if(typeof value!=="string" || value.length>320 || /[\p{Cc}\p{Cf}]/u.test(value.replace(/[\t\r\n]/g," ")))return null;
  return value.trim();
 }
-type Row = {id:string; name:string; redirect_uri:string; secret_hash:string; logo:string|null; logo_color:string|null; homepage:string;description:string;show_details:number};
-export const getOAuthClient = (client:string) => key.test(client)
-  ? store<Row|null>({op:"oauthClient",client}) : Promise.resolve(null);
-type Inputs = { client_id:string;redirect_uri:string;response_type:"code";scope:"profile";state:string;code_challenge:string;code_challenge_method:"S256" };
+type Row = {id:string; name:string; redirect_uri:string; secret_hash:string; logo:string|null; logo_color:string|null; homepage:string;description:string;show_details:number;
+  created_at:number;owner_handle:string|null;owner_name:string|null;active_users:number|null};
+export const getOAuthClient = (client:string,review=false) => key.test(client)
+  ? store<Row|null>({op:"oauthClient",client,review}) : Promise.resolve(null);
+type Inputs = { client_id:string;redirect_uri:string;response_type:"code";scope:Scope;state:string;code_challenge:string;code_challenge_method:"S256" };
 export function authorizeInputs(p:URLSearchParams):Inputs|null {
   const names=["client_id","redirect_uri","response_type","scope","state","code_challenge","code_challenge_method"] as const;
   if(names.some(n=>p.getAll(n).length!==1))return null;
   const v=Object.fromEntries(names.map(n=>[n,p.get(n)!])) as Inputs;
+  const scope=parseScope(v.scope);
+  if(!scope)return null;
+  v.scope=scope;
   return key.test(v.client_id) && !!callbackURL(v.redirect_uri) && v.response_type==="code" &&
-    v.scope===scope && statePattern.test(v.state) && key.test(v.code_challenge) && v.code_challenge_method==="S256" ? v : null;
+    statePattern.test(v.state) && key.test(v.code_challenge) && v.code_challenge_method==="S256" ? v : null;
 }
-export async function validatedOAuthRequest(p:URLSearchParams) {
+// Bind the form to the account, app and permissions the user saw.
+export function consentProof(session:string,params:Inputs,name:string) {
+  return index("oauth-consent",JSON.stringify([session,params,name]));
+}
+export async function validatedOAuthRequest(p:URLSearchParams,review=false) {
   const params=authorizeInputs(p);
   if(!params)return null;
-  const client=await getOAuthClient(params.client_id);
-  return client?.redirect_uri===params.redirect_uri ? {params,client}:null;
+  const client=await getOAuthClient(params.client_id,review);
+  if(!client?.created_at)return null; // Require the scope-aware Worker before accepting requests.
+  return client.redirect_uri===params.redirect_uri ? {params,client}:null;
 }
 export function localOAuthPost(req:NextRequest) {
   return req.headers.get("origin") === (process.env.VERCEL ? origin : req.nextUrl.origin) &&
@@ -73,10 +89,10 @@ export async function readOAuthBody(req:NextRequest,mime:string,max=4096) {
     if(size>max){await reader.cancel();return null;}data.push(value);}
   return Buffer.concat(data).toString("utf8");
 }
-type CodeRow={client_id:string;uid:string;epoch:string;challenge:string;redirect_uri:string;expires_at:number};
+type CodeRow={scope:string;share_picture:number;client_id:string;uid:string;epoch:string;challenge:string;redirect_uri:string;expires_at:number};
 const clientInfo=(row:Row):OAuth.Client=>({id:row.id,grants:["authorization_code"],redirectUris:[row.redirect_uri]});
 const seconds=(d:Date)=>Math.floor(d.getTime()/1000);
-export function oauthServer(session?:string, sharePicture=false) {
+export function oauthServer(session?:string, approved?:Scope, sharePicture=false) {
  const model: OAuth.AuthorizationCodeModel={
   async getClient(id,secret) {
     if(!session && (typeof secret!=="string" || !key.test(secret)))return false;
@@ -86,27 +102,32 @@ export function oauthServer(session?:string, sharePicture=false) {
       !timingSafeEqual(Buffer.from(digest(secret)),Buffer.from(row.secret_hash))))return null;
     return clientInfo(row);
   },
-  async validateScope(_user,_client,wanted){return wanted?.length===1 && wanted[0]===scope ? [scope] : false;},
-  async generateAuthorizationCode(){return (sharePicture ? pictureTag : "") + random();},
-  async generateAccessToken(_client,user){return (user.sharePicture ? pictureTag : "") + random();},
+  async validateScope(_user,_client,wanted){return approved && wanted?.join(" ")===approved ? wanted : false;},
+  async generateAuthorizationCode(){return random();},
+  async generateAccessToken(){return random();},
   async saveAuthorizationCode(code,client,user) {
-    if(!session || !code.codeChallenge || code.codeChallengeMethod!=="S256")return false;
-    const ok=await store({op:"oauthSaveCode",session,client:client.id,redirect:code.redirectUri,hash:digest(code.authorizationCode),
+    if(!session || !approved || !code.codeChallenge || code.codeChallengeMethod!=="S256")return false;
+    const ok=await store({op:"oauthSaveCode",session,scope:approved,sharePicture,client:client.id,redirect:code.redirectUri,hash:digest(code.authorizationCode),
       subject:random(),epoch:random(),challenge:code.codeChallenge,expires:seconds(code.expiresAt)});
     return ok ? {...code,client,user}:false;
   },
   async getAuthorizationCode(code){
     if(!oauthCredential.test(code))return false;
     const row=await store<CodeRow|null>({op:"oauthCode",hash:digest(code)});
-    return row?{authorizationCode:code,expiresAt:new Date(row.expires_at*1000),redirectUri:row.redirect_uri,scope:[scope],
+    if(!row)return false;
+    const scope=parseScope(row.scope);
+    if(!scope)return false;
+    return {authorizationCode:code,expiresAt:new Date(row.expires_at*1000),redirectUri:row.redirect_uri,scope:scope.split(" "),
       client:{id:row.client_id,grants:["authorization_code"],redirectUris:[row.redirect_uri]},
-      user:{id:row.uid,epoch:row.epoch,sharePicture:code.startsWith(pictureTag)},codeChallenge:row.challenge,codeChallengeMethod:"S256"}:false;
+      user:{id:row.uid,epoch:row.epoch,approved:scope,sharePicture:!!row.share_picture||code.startsWith(pictureTag)},codeChallenge:row.challenge,codeChallengeMethod:"S256"};
   },
   async revokeAuthorizationCode(code){return !!(await store({op:"oauthConsumeCode",hash:digest(code.authorizationCode)}));},
   async saveToken(token,client,user){
     if(!token.accessTokenExpiresAt)return false; // Intentionally do not persist or return the library-generated refresh token.
-    const ok=await store({op:"oauthSaveToken",client:client.id,uid:user.id,epoch:user.epoch,hash:digest(token.accessToken),expires:seconds(token.accessTokenExpiresAt)});
-    return ok?{accessToken:token.accessToken,accessTokenExpiresAt:token.accessTokenExpiresAt,scope:[scope],client,user}:false;
+    const scope=parseScope(user.approved);
+    if(!scope)return false;
+    const ok=await store({op:"oauthSaveToken",scope,sharePicture:user.sharePicture,client:client.id,uid:user.id,epoch:user.epoch,hash:digest(token.accessToken),expires:seconds(token.accessTokenExpiresAt)});
+    return ok?{accessToken:token.accessToken,accessTokenExpiresAt:token.accessTokenExpiresAt,scope:scope.split(" "),client,user}:false;
   },
   async getAccessToken(){return false;}, // userinfo uses the revocable, scoped D1 lookup below.
  };
@@ -114,6 +135,19 @@ export function oauthServer(session?:string, sharePicture=false) {
 }
 export async function oauthIdentity(token:string){
   if (!oauthCredential.test(token)) return null;
-  const row = await store<{subject:string;name:string;handle:string}|null>({op:"oauthIdentity",hash:digest(token)});
-  return row && {...row,sharePicture:token.startsWith(pictureTag)};
+  const row = await store<{subject:string;name:string;handle:string;avatar:string|null;
+    email_box:string|null;scope:string;share_picture:number}|null>({op:"oauthIdentity",hash:digest(token)});
+  if(!row)return null;
+  const scope=parseScope(row.scope);
+  if(!scope)return null;
+  const rights=permissions(scope);
+  // The Worker has already checked verification, grant epoch, expiry and revocation.
+  const email=rights.email && row.email_box ? open<{email:string}>("profile",row.email_box).email : undefined;
+  if(rights.email && !email)throw Error("Verified email unavailable");
+  return {
+    subject:row.subject, scope, email,
+    name:rights.profile ? row.name : undefined,
+    handle:rights.profile ? row.handle : undefined,
+    avatar:rights.profile && (rights.picture || row.share_picture || token.startsWith(pictureTag)) ? row.avatar : undefined,
+  };
 }

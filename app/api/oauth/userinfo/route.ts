@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { json } from "../../../../lib/auth/session";
-import { oauthProfile, publicPicture } from "../../../../lib/auth/oauth-profile";
+import { publicPicture } from "../../../../lib/auth/oauth-profile";
 import { oauthEnabled, oauthIdentity } from "../../../../lib/auth/oauth-provider";
 export const runtime="nodejs";
 export async function GET(req:NextRequest){
@@ -9,7 +9,7 @@ export async function GET(req:NextRequest){
  try{
   const id=token && await oauthIdentity(token);
   if(!id)return json({error:"invalid_token"},401,{"WWW-Authenticate":'Bearer realm="Arab Code OAuth", error="invalid_token"'});
-  const profile=id.sharePicture ? await oauthProfile(id.handle) : undefined;
-  return json({id:id.subject,name:id.name,username:id.handle,picture:publicPicture(profile?.avatar)});
+  return json({id:id.subject,name:id.name,username:id.handle,picture:publicPicture(id.avatar),
+    email:id.email,email_verified:id.email?true:undefined},200,{"X-OAuth-Scopes":id.scope.split(" ").join(", ")});
  }catch{return json({error:"temporarily_unavailable"},503);}
 }
