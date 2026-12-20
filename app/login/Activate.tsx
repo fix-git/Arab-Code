@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MailCheck, MailWarning } from "lucide-react";
 import { Mark } from "../Preferences";
+import { Activated } from "./Waiting";
 import { PasswordField } from "./PasswordField";
 import styles from "./login.module.css";
 
@@ -13,6 +14,7 @@ export default function Activate({ lang }: { lang: "ar" | "en" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState<"registered" | "username" | null>(null);
+  const [success,setSuccess] = useState(false);
   const loaded = useRef(false);
   useEffect(() => {
     if (loaded.current) return;
@@ -34,7 +36,13 @@ export default function Activate({ lang }: { lang: "ar" | "en" }) {
         body: JSON.stringify({ token, password }),
       });
       if (res.ok) {
-        window.location.replace("/" + lang + "/home");
+        setSuccess(true);
+        setToken(null);
+        try {
+          const channel = new BroadcastChannel("arab-activation");
+          channel.postMessage("refresh");
+          channel.close();
+        } catch { /* Other tabs also recheck on focus and a timer. */ }
         return;
       }
       if (res.status === 410) {
@@ -71,6 +79,7 @@ export default function Activate({ lang }: { lang: "ar" | "en" }) {
         </Link>
       </header>
       <main className={`${styles.card} ${styles.activationCard}`}>
+        {success ? <Activated en={en} signedIn /> : <>
         <div className={styles.activationIcon} aria-hidden="true">
           {invalid ? <MailWarning /> : <MailCheck />}
         </div>
@@ -126,6 +135,7 @@ export default function Activate({ lang }: { lang: "ar" | "en" }) {
             </Link>
           </div>
         )}
+        </>}
       </main>
       <footer className={styles.footer}>
         <Link className={styles.link} href={"/" + lang + "/privacy"}>
