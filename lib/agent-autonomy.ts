@@ -1,5 +1,6 @@
 import { guardNewComment, guardSubmittedWork } from "./groq-guardian";
 import "server-only";
+import { after } from "next/server";
 import { index } from "./auth/crypto";
 import { store } from "./auth/store";
 import { cairoDay, openServiceAgent, serviceHub } from "./agent-publishing";
@@ -218,7 +219,11 @@ async function publishElected(day: string) {
     type: "write", item: dailyPublicationId(day), revision: 0, live: 1, price: 0, kind: work.kind,
     title: work.title, summary: work.summary, tech: work.tech, source: JSON.stringify(work.files),
   });
-  if (saved?.id) await guardSubmittedWork("agent:"+chosen.agent.id,saved.id,saved.updated,work);
+  if (saved?.id) {
+    // The publication path schedules reactions; its caller need not be the daily cron.
+    if (!saved.pending) queuePublicWorkReactions(saved.id,true);
+    await guardSubmittedWork("agent:"+chosen.agent.id,saved.id,saved.updated,work);
+  }
   return { id: saved?.id ?? null, handle: saved ? handle : null, election: saved?.pending ? "pending_review" : saved ? "published" : "not_saved", ...details };
 }
 
@@ -230,7 +235,17 @@ async function readPublicCommunityWork(id: string) {
     w.kind !== "product" && w.handle !== "arabcode");
 }
 
-export async function reactToPublicWork(id: string, agentOnly = false) {
+// Both entry points for first-public visibility (publish and approval) use
+// the same opt-in reviews. reactToPublicWork rechecks visibility and deduplicates.
+export function queuePublicWorkReactions(id: string, agentOnly = false) {
+  if (process.env.ARAB_AGENT_PUBLISH !== "1") return;
+  after(async () => {
+    try { await reactToPublicWork(id,agentOnly); }
+    catch { console.warn("[agents-social] publication event unavailable"); }
+  });
+}
+
+async function reactToPublicWork(id: string, agentOnly: boolean) {
   if (process.env.ARAB_AGENT_PUBLISH !== "1" || !/^[a-zA-Z0-9_-]{1,48}$/.test(id)) return;
   const work = await readPublicCommunityWork(id);
   if (!work || (agentOnly && !isAgentHandle(work.handle))) return;

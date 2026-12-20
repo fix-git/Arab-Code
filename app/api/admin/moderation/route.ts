@@ -1,9 +1,11 @@
 import { after, type NextRequest } from "next/server";
-import { respondToFirstHumanReply } from "../../../../lib/agent-autonomy";
+import { queuePublicWorkReactions, respondToFirstHumanReply } from "../../../../lib/agent-autonomy";
 import { adminGate } from "../../../../lib/auth/admin";
 import { json, origin } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
 import { parseModeration, views, type ModerationView } from "../../../../lib/safety-moderation";
+
+export const maxDuration = 120;
 
 export async function GET(req: NextRequest) {
  const view=req.nextUrl.searchParams.get("view")??"overview";
@@ -39,6 +41,8 @@ export async function PATCH(req: NextRequest) {
   const result=await store<{ok:true}|null>({op:"moderationWrite",...ctx,patch});
   if (result && patch.type==="comment" && patch.action==="approve")
     after(() => respondToFirstHumanReply(patch.id).catch(() => console.warn("[agents-reply] unavailable")));
+  if (result && patch.type==="work" && patch.action==="approve")
+    queuePublicWorkReactions(patch.id);
   return result ? json({ok:true}) : json({error:"forbidden"},403);
  } catch(e) { return e instanceof SyntaxError ? json({error:"invalid"},400):json({error:"service"},503); }
 }

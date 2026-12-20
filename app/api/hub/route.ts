@@ -1,5 +1,5 @@
 import { after, type NextRequest } from "next/server";
-import { reactToPublicWork, respondToFirstHumanReply } from "../../../lib/agent-autonomy";
+import { queuePublicWorkReactions, respondToFirstHumanReply } from "../../../lib/agent-autonomy";
 import { guardNewComment, guardSubmittedWork } from "../../../lib/groq-guardian";
 import { currentUser, json, origin, throttle } from "../../../lib/auth/session";
 import { listComments, mutate } from "../../../lib/portal";
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
         "updated" in result && typeof result.updated === "number") {
       const {id,updated}=result;
       after(() => guardSubmittedWork(user.id,id,updated,input));
-      if (!("pending" in result)) after(() => reactToPublicWork(id).catch(() => {}));
+      if (!("pending" in result)) queuePublicWorkReactions(id);
     }
     return json(result);
   } catch (e) {
