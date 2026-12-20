@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { json } from "../../../../lib/auth/session";
-import { drainImages } from "../../../../lib/profile-images";
+import { cleanupImages } from "../../../../lib/profile-images";
 export const maxDuration = 60;
 export async function GET(req: Request) {
   const key = process.env.CRON_SECRET;
@@ -13,8 +13,8 @@ export async function GET(req: Request) {
   )
     return json({}, 401);
   try {
-    const pending = await drainImages();
-    return json({ pending }, pending ? 503 : 200);
+    const { failed: pending, budgetReached } = await cleanupImages(true);
+    return json({ pending, budgetReached }, pending ? 503 : 200);
   } catch {
     return json({}, 503);
   }

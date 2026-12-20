@@ -21,13 +21,17 @@ if (name) {
   process.env.ARAB_ADMIN_OWNER_EMAIL = "qa@example.invalid";
 }
 if (name === "guardian" || name === "comment-actions") process.env.ARAB_TEST_SAFETY_REPORTS = "1";
-if(name==="oauth")process.env.ARAB_OAUTH_PROVIDER="1";
+if (name === "oauth") {
+  process.env.ARAB_OAUTH_PROVIDER = "1";
+  await import("./backend-reliability.mts");
+}
 if(name==="turnstile")process.env.ARAB_TEST_TURNSTILE="1";
 const out = verify ? mkdtempSync(join(tmpdir(), "arab-email-test-")) : "";
 if (verify) process.env.ARAB_TEST_EMAIL_OUT = join(out, "message.json");
 const server = spawn(
   process.execPath,
   [
+    ...(name === "oauth" ? ["--trace-deprecation"] : []),
     "--import",
     "./tests/fixtures.mts",
     "node_modules/next/dist/bin/next",
@@ -37,8 +41,16 @@ const server = spawn(
     "--port",
     "3281",
   ],
-  { stdio: ["ignore", "pipe", "inherit"] },
+  { stdio: ["ignore", "pipe", "pipe"] },
 );
+let deprecatedUrl = false;
+let tail = "";
+server.stderr.on("data", chunk => {
+  process.stderr.write(chunk);
+  const text = tail + chunk.toString();
+  if (text.includes("DEP0169")) deprecatedUrl = true;
+  tail = text.slice(-8);
+});
 try {
   let ready = false;
   let startup = "";
@@ -63,3 +75,4 @@ try {
   }
   if (out) rmSync(out, { recursive: true, force: true });
 }
+if (name === "oauth" && deprecatedUrl) throw Error("OAuth triggered deprecated URL parsing");

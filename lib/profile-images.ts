@@ -1,4 +1,5 @@
 import "server-only";
+import { cleanBatches } from "./image-cleanup";
 import sharp from "sharp";
 import { open } from "./auth/crypto";
 import { store } from "./auth/store";
@@ -97,21 +98,23 @@ export async function removeHosted(link: string) {
   return answer.ok && out?.status_code === 200 && !!out.success;
 }
 
-export async function drainImages() {
-  const jobs = await store<{ box: string }[]>({ op: "cleanup" });
-  const results = await Promise.allSettled(
-    jobs.map(async ({ box }) => {
+export function cleanupImages(scheduled: boolean) {
+  return cleanBatches(
+    () => store<{ box: string }[]>({ op: "cleanup" }),
+    async ({ box }) => {
       if (box.startsWith("supabase:")) {
-        const id=box.slice("supabase:".length);
+        const id = box.slice("supabase:".length);
         if (!photoIdPattern.test(id)) throw Error("Invalid queued photo");
         await removePhoto(id);
-      } else if (!(await removeHosted(open<string>(purpose, box)))) {
+      } else if (!await removeLegacyPhoto(box)) {
         throw Error("Pending removal");
       }
-      await store({ op: "cleanup", box });
-    }),
+      if (!await store({ op: "cleanup", box })) throw Error("Removal not acknowledged");
+    },
+    scheduled,
   );
-  const pending = results.filter((x) => x.status === "rejected").length;
-  if (pending) console.warn("Profile image removals pending:", pending);
-  return pending;
+}
+
+export async function drainImages() {
+  return (await cleanupImages(false)).failed;
 }

@@ -73,7 +73,12 @@ export async function POST(req: NextRequest) {
   )
     return json({ error: "origin" }, 403);
   // Authenticate before any body parsing work.
-  const user = await currentUser();
+  let user: Awaited<ReturnType<typeof currentUser>>;
+  try {
+    user = await currentUser();
+  } catch {
+    return json({ error: "service" }, 503, { "Retry-After": "15" });
+  }
   if (!user) return json({ error: "session" }, 401);
   const input = await parse(req).catch(() => null);
   if (!input) return json({ error: "invalid" }, 400);

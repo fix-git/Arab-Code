@@ -4,6 +4,13 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   webpack(config, { isServer, webpack }) {
     if (isServer) {
+      // Limit the WHATWG URL adapter to the pinned library's redirect builders.
+      // All other imports keep the native Node URL module.
+      config.module.rules.push({
+        test: /[\\/]@node-oauth[\\/]oauth2-server[\\/]lib[\\/](?:handlers[\\/]authorize-handler|response-types[\\/]code-response-type)\.js$/,
+        enforce: "pre",
+        loader: join(process.cwd(), "scripts/oauth-url-loader.cjs"),
+      });
       // Embed the pinned classic script in the runner bundle. Serverless
       // deployments need no node_modules filesystem access at request time.
       config.plugins.push(new webpack.DefinePlugin({
