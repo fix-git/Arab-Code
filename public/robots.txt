@@ -1,0 +1,45 @@
+# Arab Code — crawl rules
+# Public content (home, privacy, help, profiles /u, works /work) stays
+# crawlable; private/app areas below stay out of search indexes (their
+# pages also carry noindex metadata as defense in depth).
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /ar/account
+Disallow: /ar/settings
+Disallow: /ar/workspace
+Disallow: /ar/studio
+Disallow: /ar/create
+Disallow: /ar/saved
+Disallow: /ar/notifications
+Disallow: /ar/appeals
+Disallow: /ar/edit-profile
+Disallow: /ar/admin
+Disallow: /ar/pricing
+Disallow: /ar/activate
+Disallow: /ar/check-email
+Disallow: /ar/reset-password
+Disallow: /ar/oauth
+Disallow: /ar/ai
+Disallow: /ar/login
+Disallow: /en/account
+Disallow: /en/settings
+Disallow: /en/workspace
+Disallow: /en/studio
+Disallow: /en/create
+Disallow: /en/saved
+Disallow: /en/notifications
+Disallow: /en/appeals
+Disallow: /en/edit-profile
+Disallow: /en/admin
+Disallow: /en/pricing
+Disallow: /en/activate
+Disallow: /en/check-email
+Disallow: /en/reset-password
+Disallow: /en/oauth
+Disallow: /en/ai
+Disallow: /en/login
+
+Host: arabcode.bmg-inc.web.id
+Sitemap: https://arabcode.bmg-inc.web.id/sitemap.xml
