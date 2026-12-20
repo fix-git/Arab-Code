@@ -2,7 +2,7 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { digest, index, open, seal, verifyPassword } from "./crypto";
-import { issue, json, throttle } from "./session";
+import { issue, json, throttle, sessionDigest } from "./session";
 import { store } from "./store";
 import { siteOrigin } from "../site";
 import { emailVerificationRequired } from "../security-config";
@@ -15,14 +15,43 @@ const lifetime = 30 * 60 * 1000;
 // uid is set only for legacy unverified accounts re-verifying ownership;
 // their row already exists and confirmSignup flips email_verified instead
 // of creating a new account.
-type PendingSignup = { email: string; name: string; hash: string; expires: number; uid?: string };
+type PendingSignup = { email: string; name: string; hash: string; expires: number; uid?: string; signupId?: string };
 
 export function requiresEmailVerification() {
   return emailVerificationRequired();
 }
 
+// A receipt can only check this specific registration. It cannot activate the
+// account or issue a session. Duplicate signups receive a nonmatching UUID.
+const statusPurpose = "signup-status-v1";
+type Receipt = { key: string; id: string; expires: number };
+export function waitingResponse(key: string, id: string = randomUUID(), expires = Date.now() + lifetime) {
+  const receipt = seal(statusPurpose, { key, id, expires });
+  return json({ ok: true, verifyEmail: true, receipt }, 202);
+}
+
+export async function signupStatus(req: NextRequest, input: Record<string, unknown>) {
+  const value = input.receipt;
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{80,512}$/.test(value))
+    return json({ error: "invalid" }, 400);
+  let receipt: Receipt;
+  try {
+    receipt = open<Receipt>(statusPurpose, value);
+  } catch {
+    return json({ error: "invalid" }, 400);
+  }
+  if (!Number.isSafeInteger(receipt.expires) || receipt.expires <= Date.now())
+    return json({ error: "expired" }, 410);
+  if (await throttle(req, "signup-status", 150, digest(value))) return json({ error: "limit" }, 429);
+  const row = await store<{ id: string; email_verified: number } | null>({ op: "lookup", key: receipt.key });
+  if (row?.id !== receipt.id || row.email_verified !== 1) return json({ activated: false });
+  const hash = await sessionDigest();
+  const viewer = hash ? await store<{ id: string } | null>({ op: "session", hash }) : null;
+  return json({ activated: true, signedIn: viewer?.id === receipt.id });
+}
+
 export async function sendSignupVerification(
-  input: Omit<PendingSignup, "expires">,
+  input: Omit<PendingSignup, "expires" | "signupId">,
   lang: unknown,
   localOrigin: string,
 ) {
@@ -30,7 +59,9 @@ export async function sendSignupVerification(
   try {
     const apiKey = process.env.ARAB_RESEND_API_KEY;
     if (!apiKey) throw Error();
-    const token = seal(purpose, { ...input, expires: Date.now() + lifetime });
+    const expires = Date.now() + lifetime;
+    const signupId = input.uid ?? randomUUID();
+    const token = seal(purpose, { ...input, signupId, expires });
     const origin = process.env.VERCEL ? siteOrigin : localOrigin;
     const url = origin + (lang === "en" ? "/en" : "/ar") + "/activate#" + token;
     const response = await fetch("https://api.resend.com/emails", {
@@ -51,7 +82,7 @@ export async function sendSignupVerification(
     await response.body?.cancel().catch(() => {});
     if (!response.ok) throw Error();
     succeeded = true;
-    return json({ ok: true, verifyEmail: true }, 202);
+    return waitingResponse(index("email", input.email), signupId, expires);
   } catch {
     return json({ error: "service" }, 503);
   } finally {
@@ -95,7 +126,7 @@ export async function confirmSignup(req: NextRequest, input: Record<string, unkn
   const user = await store<{ id: string } | null>({
     op: "create",
     provider: "email",
-    id: randomUUID(),
+    id: pending.signupId ?? randomUUID(),
     subject: index("email", pending.email),
     username: index("username", pending.name.toLowerCase()),
     password: pending.hash,

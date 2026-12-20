@@ -1,5 +1,6 @@
 "use client";
 import { supportAddress } from "../../lib/support-mail";
+import Waiting, { rememberSignup } from "./Waiting";
 import LoadingMark from "../LoadingMark";
 import { useEffect, useState, type FormEvent } from "react";
 import { PasswordField } from "./PasswordField";
@@ -18,7 +19,6 @@ type Notice =
   | "unavailable"
   | "username_taken"
   | "service"
-  | "emailSent"
   | "captcha";
 
 export default function LoginForm({
@@ -36,6 +36,7 @@ export default function LoginForm({
 }) {
   const preferences = usePreferences();
   const { lang, en, t } = preferences;
+  const [pending,setPending] = useState<ReturnType<typeof rememberSignup>>(null);
   const [register, setRegister] = useState(startRegistration);
   const [notice, setNotice] = useState<Notice | null>(error ? "oauth" : null);
   const [busy, setBusy] = useState(false);
@@ -72,10 +73,6 @@ export default function LoginForm({
       "لم يكتمل تسجيل الدخول. تأكد من توثيق بريدك لدى المزوّد، ثم حاول مجددًا.",
       "Sign-in was not completed. Check that your provider email is verified and try again.",
     ),
-    emailSent: t(
-      "بعتنا لك رابط تفعيل صالح لمدة ٣٠ دقيقة. افتح بريدك، ولو الرسالة مش ظاهرة شوف الرسائل غير المرغوب فيها.",
-      "Check your inbox for the activation link. It expires after 30 minutes.",
-    ),
     service: t(
       "الخدمة غير متاحة مؤقتًا. حاول لاحقًا.",
       "Service temporarily unavailable. Try again later.",
@@ -102,8 +99,9 @@ export default function LoginForm({
         return;
       }
       if (data.verifyEmail) {
-        setNotice("emailSent");
-        setBusy(false);
+        const fallback = rememberSignup(data.receipt,body.email);
+        if (fallback) setPending(fallback);
+        else window.location.replace("/"+lang+"/check-email");
         return;
       }
       if (action.startsWith("start/")) {
@@ -145,6 +143,7 @@ export default function LoginForm({
       turnstileToken,
     });
   }
+  if (pending) return <Waiting initial={pending} />;
   return (
     <div
       lang={en ? "en" : "ar"}

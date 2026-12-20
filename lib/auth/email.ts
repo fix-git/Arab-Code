@@ -7,7 +7,7 @@ import { isWeakPassword } from "./password-policy";
 import { securityEvent } from "../security-log";
 import { issue, json, throttle } from "./session";
 import { store } from "./store";
-import { requiresEmailVerification, sendSignupVerification } from "./email-verification";
+import { requiresEmailVerification, sendSignupVerification, waitingResponse } from "./email-verification";
 
 type EmailInput = { email?: unknown; username?: unknown; password?: unknown; lang?: unknown; turnstileToken?: unknown };
 export async function emailAuth(
@@ -56,7 +56,7 @@ export async function emailAuth(
       // username may still be reported). No mail is sent to the victim
       // address. The expensive passwordHash above already ran, keeping
       // timing comparable between the two paths.
-      if (emailTaken) return json({ ok: true, verifyEmail: true }, 202);
+      if (emailTaken) return waitingResponse(lookup);
       if (nameTaken) return json({ error: "username_taken" }, 409);
       return sendSignupVerification({ email, name, hash }, data.lang, req.nextUrl.origin);
     }
@@ -91,7 +91,7 @@ export async function emailAuth(
       user.email_verified !== 1
     ) {
       if (await throttle(req, "login-verify-resend", 3, lookup))
-        return json({ ok: true, verifyEmail: true }, 202);
+        return waitingResponse(lookup);
       let knownEmail = email.includes("@") ? email : "";
       let knownName = "";
       try {

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Mark,usePreferences } from "../Preferences";
 import LoadingMark from "../LoadingMark";
 import { PasswordField } from "./PasswordField";
@@ -13,11 +13,26 @@ export default function ResetPasswordForm(){
   const [stage,setStage]=useState<"email"|"code"|"done">("email");
   const [feedback,setFeedback]=useState("");
   const [busy,setBusy]=useState(false);
-  const [cooldown,setCooldown]=useState(0);
+  const [remaining,setRemaining]=useState(0);
+  const [cooldown,setCooldown]=useState({address:"",until:0});
+  const address=email.trim().toLowerCase();
+  const waiting=cooldown.address===address && remaining>0;
+  useEffect(()=>{
+    if (!cooldown.until) return;
+    const tick=()=>{
+      const left=Math.max(0,Math.ceil((cooldown.until-Date.now())/1000));
+      setRemaining(left);
+      if (!left) clearInterval(timer);
+    };
+    const timer=setInterval(tick,500);
+    tick();
+    return ()=>clearInterval(timer);
+  },[cooldown]);
+  const waitLabel=t("إعادة الإرسال بعد "+remaining.toLocaleString("ar-EG")+" ث","Resend in "+remaining+"s");
   const [turnstileToken,setTurnstileToken]=useState("");
   const [challengeRound,nextChallenge]=useState(0);
   async function request(){
-    if(busy)return;
+    if(busy||waiting)return;
     if(turnstileEnabled&&!turnstileToken){setFeedback(t("كمّل التحقق الأول.","Complete verification first."));return;}
     setBusy(true);setFeedback("");
     try {
@@ -25,9 +40,16 @@ export default function ResetPasswordForm(){
       if(r.status===400 && (await r.json().catch(()=>({}))).error==="captcha"){
         setFeedback(t("أعد التحقق وحاول تاني.","Complete verification again and retry."));return;
       }
-      if(r.status!==202)throw Error();
-      setStage("code");setCooldown(Date.now()+300000);
-      setFeedback(t("لو البريد مرتبط بحساب مؤهّل، هيوصلك كود من ٨ أرقام. راجع الرسائل غير المرغوب فيها كمان.","If the address is eligible, an 8-digit code will arrive by email. Check your spam folder too."));
+      if(r.status!==202 && r.status!==429)throw Error();
+      const seconds=Number(r.headers.get("retry-after")) || (r.status===429?900:60);
+      setRemaining(seconds);
+      setCooldown({address,until:Date.now()+seconds*1000});
+      setStage("code");
+      if(r.status===429){
+        setFeedback(t("وصلت لحد طلبات الإرسال. لو عندك كود صالح تقدر تستخدمه دلوقتي.","Request limit reached. You can still use a valid code."));
+        return;
+      }
+      setFeedback(t("الكود للحسابات المفعّلة بالبريد وكلمة المرور فقط. راجع الرسائل غير المرغوب فيها. لو سجلت بجوجل أو GitHub، استخدم نفس الطريقة للدخول.","Only verified email and password accounts receive codes. Check spam. If you joined with Google or GitHub, sign in with that provider."));
     }catch{setFeedback(t("ماقدرناش نكمّل الطلب. راجع البريد وحاول تاني.","We couldn't complete the request. Check the email and try again."));}
     finally{setBusy(false);if(turnstileEnabled){setTurnstileToken("");nextChallenge(n=>n+1);}}
   }
@@ -66,7 +88,7 @@ export default function ResetPasswordForm(){
         <form onSubmit={submit} aria-busy={busy}>
           <div className={styles.field}>
             <label htmlFor="recovery-email">{t("البريد الإلكتروني","Email")}</label>
-            <input id="recovery-email" required type="email" dir="ltr" autoComplete="email" maxLength={254} value={email} readOnly={stage==="code"} onChange={e=>setEmail(e.target.value)}/>
+            <input id="recovery-email" required type="email" dir="ltr" autoComplete="email" maxLength={254} value={email} readOnly={stage==="code"||busy} onChange={e=>setEmail(e.target.value)}/>
           </div>
           {stage==="code"&&<>
             <div className={styles.field}><label htmlFor="recovery-code">{t("كود التحقق","Verification code")}</label>
@@ -76,11 +98,16 @@ export default function ResetPasswordForm(){
             <PasswordField id="recovery-confirm" name="confirm" label={t("تأكيد كلمة المرور","Confirm password")} en={en} register/>
           </>}
           {stage==="email"&&<Turnstile key={challengeRound} action="reset_password" en={en} onToken={setTurnstileToken}/>}
-          <button type="submit" disabled={busy||(stage==="email"&&turnstileEnabled&&!turnstileToken)} className={styles.primary}>{busy?t("جارٍ المتابعة…","Please wait…"):stage==="email"?t("اطلب الكود","Request code"):t("حفظ كلمة المرور","Save password")}</button>
+          <button type="submit" disabled={busy||(stage==="email"&&(waiting||(turnstileEnabled&&!turnstileToken)))} className={styles.primary}>{busy?t("جارٍ المتابعة…","Please wait…"):stage==="email"?(waiting?waitLabel:t("اطلب الكود","Request code")):t("حفظ كلمة المرور","Save password")}</button>
         </form>
         <div role="status" className={styles.notice}>{feedback}</div>
         {stage==="code"&&<div className={styles.switcher}>
-          <button type="button" className={styles.link} disabled={busy} onClick={()=>{if(Date.now()<cooldown){setFeedback(t("استنى ٥ دقايق بين كل طلب والتاني — الكود القديم بيبطل لما يتبعت كود جديد.","Wait 5 minutes between requests — a new code invalidates the previous one."));return;}if(turnstileEnabled){setStage("email");setFeedback(t("أعد التحقق لإرسال كود جديد.","Complete verification to request a new code."));}else void request();}}>{t("إعادة إرسال الكود","Resend code")}</button>{" · "}
+          <button type="button" className={styles.link} disabled={busy||waiting} onClick={()=>{
+            if(turnstileEnabled){
+              setStage("email");
+              setFeedback(t("أعد التحقق لإرسال كود جديد.","Complete verification to request a new code."));
+            }else void request();
+          }}>{waiting?waitLabel:t("إعادة إرسال الكود","Resend code")}</button>{" · "}
           <button type="button" className={styles.link} disabled={busy} onClick={()=>{setStage("email");setFeedback("");}}>{t("تغيير البريد","Change email")}</button>
         </div>}
         <div className={styles.switcher}><Link href={"/"+lang+"/login"} className={styles.link}>{t("رجوع لتسجيل الدخول","Back to login")}</Link></div>
