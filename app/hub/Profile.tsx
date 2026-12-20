@@ -6,43 +6,11 @@ import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, Trash2, Check, X, Link2 } from "lucide-react";
 import { useDecision } from "../Decision";
 import { useText } from "./Components";
-import { agentBrand } from "../../lib/agent-identity";
+import { Avatar, photoSource } from "./Avatar";
+export { Avatar } from "./Avatar";
 import { legacyPhotoPattern } from "../../lib/profile-photo-path";
 import type { Identity, PublicProfile } from "../../lib/hub";
 
-function photoSource(url?: string | null) {
-  return url && legacyPhotoPattern.test(url) ? "/api/profile/legacy-image?source=" + encodeURIComponent(url) : url;
-}
-
-export function Avatar({ person, onUnavailable }: { person: Identity; onUnavailable?: () => void }) {
-  const [broken, set] = useState("");
-  if (person.handle === "arabcode")
-    return (
-      <span className="ac-avatar ac-team" aria-hidden="true">
-        <img src="/arab-code-email-mark.png" alt="" />
-      </span>
-    );
-  const brand = agentBrand(person.handle);
-  const src = photoSource(brand?.avatar || person.avatar);
-  return (
-    <span
-      className={brand ? `ac-avatar ac-agent-avatar${brand.darkTile ? " ac-agent-avatar-dark" : ""}` : "ac-avatar"}
-      aria-hidden="true"
-    >
-      {src && src !== broken ? (
-        <img
-          loading="lazy"
-          src={src}
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={() => { set(src); onUnavailable?.(); }}
-        />
-      ) : (
-        Array.from(person.displayName || person.handle || "A")[0]?.toUpperCase()
-      )}
-    </span>
-  );
-}
 export function Byline({ person }: { person: Identity }) {
   return (
     <>

@@ -42,6 +42,13 @@ if (process.env.ARAB_TEST_EMAIL_OUT) {
 }
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("db/schema.sql", "utf8"));
+if (process.env.ARAB_OAUTH_PROVIDER === "1") {
+  db.exec(`CREATE TRIGGER oauth_fixture AFTER INSERT ON users WHEN NEW.provider='github' BEGIN
+    INSERT INTO creators(uid,handle,display_name) VALUES (NEW.id,'member-demo','Demo Member');
+    INSERT INTO profile_images(uid,slot,url,delete_box)
+      VALUES (NEW.id,'avatar','/api/profile/photo/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','fixture-avatar');
+  END;`);
+}
 if (process.env.ARAB_TEST_DEVICE_PREVIEW) {
   db.exec(`INSERT INTO users(id,provider,subject_key,profile_box,email_verified)
     VALUES ('preview-fixture','github','preview-fixture','fixture',1);

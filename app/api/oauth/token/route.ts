@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import OAuth from "@node-oauth/oauth2-server";
 import { json, throttle } from "../../../../lib/auth/session";
-import { callbackURL, key, oauthEnabled, oauthServer, readOAuthBody } from "../../../../lib/auth/oauth-provider";
+import { callbackURL, oauthCredential, oauthEnabled, oauthServer, readOAuthBody } from "../../../../lib/auth/oauth-provider";
 export const runtime="nodejs";
 export async function POST(req:NextRequest){
  if(!oauthEnabled())return json({error:"not_found"},404);
@@ -11,7 +11,7 @@ export async function POST(req:NextRequest){
   const params=new URLSearchParams(raw);
   if([...params.keys()].some(k=>params.getAll(k).length!==1))return json({error:"invalid_request"},400);
   if(params.get("grant_type")!=="authorization_code")return json({error:"unsupported_grant_type"},400);
-  if(!key.test(params.get("code")??"") || !/^[A-Za-z0-9._~-]{43,128}$/.test(params.get("code_verifier")??"") || !callbackURL(params.get("redirect_uri")??""))
+  if(!oauthCredential.test(params.get("code")??"") || !/^[A-Za-z0-9._~-]{43,128}$/.test(params.get("code_verifier")??"") || !callbackURL(params.get("redirect_uri")??""))
     return json({error:"invalid_request"},400);
   const authorization=req.headers.get("authorization");
   if(authorization && (authorization.length>512 || params.has("client_secret") || params.has("client_id")))return json({error:"invalid_request"},400);

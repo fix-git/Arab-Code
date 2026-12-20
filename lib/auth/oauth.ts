@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { digest, index, random, seal, open } from "./crypto";
 import { origin, flags, throttle, issue, json, noStore } from "./session";
 import { store } from "./store";
+import { oauthEnabled, validatedOAuthRequest } from "./oauth-provider";
 
 type Provider = "github" | "google";
 type Attempt = {
@@ -15,6 +16,7 @@ type Attempt = {
   nonce: string;
   lang: "ar" | "en";
   expires: number;
+  authorization?: Record<string,string>;
 };
 const attemptCookie = "__Host-arab-oauth";
 const jwks = createRemoteJWKSet(
@@ -48,6 +50,7 @@ export async function begin(
   req: NextRequest,
   provider: Provider,
   lang: "ar" | "en",
+  authorization?: unknown,
 ) {
   const settings = config(provider);
   if (!settings.id || !settings.secret) return json({ error: "provider" }, 503);
@@ -60,6 +63,13 @@ export async function begin(
     nonce: random(),
     expires: Date.now() + 600000,
   };
+  // Keep only validated fields in the sealed attempt, never a caller-supplied return URL.
+  if (authorization !== undefined) {
+    if (!oauthEnabled() || typeof authorization !== "string") return json({error:"invalid"},400);
+    const request = await validatedOAuthRequest(new URLSearchParams(authorization));
+    if (!request) return json({error:"invalid"},400);
+    attempt.authorization = request.params;
+  }
   const params = new URLSearchParams({
     client_id: settings.id,
     scope: settings.scope,
@@ -158,8 +168,12 @@ async function identity(attempt: Attempt, code: string) {
 export async function complete(req: NextRequest, provider: Provider) {
   const params = req.nextUrl.searchParams;
   let lang = "ar";
+  let authorization: string | undefined;
   function finish(state: "normal" | "error" | "appeal") {
-    const destination = "/" + lang + (state === "normal" ? "/home" : state === "appeal" ? "/appeals" : "/login?error=oauth");
+    const path = state === "appeal" ? "/appeals"
+      : authorization ? "/oauth/authorize?" + authorization + (state === "error" ? "&error=oauth" : "")
+      : state === "normal" ? "/home" : "/login?error=oauth";
+    const destination = "/" + lang + path;
     const response = NextResponse.redirect(new URL(destination, origin), {
       status: 303,
       headers: noStore,
@@ -173,6 +187,9 @@ export async function complete(req: NextRequest, provider: Provider) {
       req.cookies.get(attemptCookie)?.value || "",
     );
     lang = a.lang === "en" ? "en" : "ar";
+    if (a.authorization && a.provider === provider && a.expires >= Date.now() && params.get("state") === a.state) {
+      authorization = new URLSearchParams(a.authorization).toString();
+    }
     const code = params.get("code");
     if (
       !code ||

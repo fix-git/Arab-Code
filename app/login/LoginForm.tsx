@@ -1,5 +1,6 @@
 "use client";
 import { supportAddress } from "../../lib/support-mail";
+import OAuthAppLogo from "../hub/OAuthAppLogo";
 import Waiting, { rememberSignup } from "./Waiting";
 import LoadingMark from "../LoadingMark";
 import { useEffect, useState, type FormEvent } from "react";
@@ -27,12 +28,14 @@ export default function LoginForm({
   github,
   verifyEmail,
   startRegistration,
+  application,
 }: {
   error: boolean;
   google: boolean;
   github: boolean;
   verifyEmail: boolean;
   startRegistration: boolean;
+  application?: {name:string; logo:string|null; color:string|null; host:string; query:string};
 }) {
   const preferences = usePreferences();
   const { lang, en, t } = preferences;
@@ -86,7 +89,7 @@ export default function LoginForm({
       const res = await fetch("/api/auth/" + action, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, lang }),
+        body: JSON.stringify({ ...body, lang, authorization: action.startsWith("start/") ? application?.query : undefined }),
       });
       const data = await res.json();
       if (res.status === 403 && data.appealOnly === true) {
@@ -99,7 +102,7 @@ export default function LoginForm({
         return;
       }
       if (data.verifyEmail) {
-        const fallback = rememberSignup(data.receipt,body.email);
+        const fallback = rememberSignup(data.receipt,body.email,application?.query);
         if (fallback) setPending(fallback);
         else window.location.replace("/"+lang+"/check-email");
         return;
@@ -118,7 +121,7 @@ export default function LoginForm({
         }
         window.location.assign(target.href);
       }
-      else window.location.replace("/" + lang + "/home");
+      else window.location.replace("/" + lang + (application ? "/oauth/authorize?" + application.query : "/home"));
     } catch {
       setBusy(false);
       setNotice("service");
@@ -148,7 +151,7 @@ export default function LoginForm({
     <div
       lang={en ? "en" : "ar"}
       dir={en ? "ltr" : "rtl"}
-      className={styles.page}
+      className={application ? styles.page + " " + styles.oauth : styles.page}
     >
       <LoadingMark en={lang === "en"} />
       <div className={styles.bar}>
@@ -161,7 +164,14 @@ export default function LoginForm({
         </a>
       </div>
       <main className={styles.card}>
+        {application && <div className={styles.appBadge}>
+          <OAuthAppLogo name={application.name} logo={application.logo} color={application.color}/>
+        </div>}
         <h1>{heading}</h1>
+        {application && <div className={styles.appContext}>
+          {t("للمتابعة إلى", "to continue to")} <strong><bdi>{application.name}</bdi></strong>
+          <small dir="ltr">{application.host}</small>
+        </div>}
         <p className={styles.sub}>
           {register
             ? verifyEmail
@@ -171,8 +181,8 @@ export default function LoginForm({
                   "Enter your details to get started. Your email will remain unverified for now.",
                 )
             : t(
-                "أهلًا بعودتك. أدخل بياناتك للمتابعة.",
-                "Welcome back. Enter your details to continue.",
+                application ? "هتراجع الصلاحيات قبل ما تشارك أي بيانات." : "أهلًا بعودتك. أدخل بياناتك للمتابعة.",
+                application ? "Review permissions before sharing any data." : "Welcome back. Enter your details to continue.",
               )}
         </p>
         <div className={styles.providers}>
@@ -275,7 +285,7 @@ export default function LoginForm({
           </button>
         </form>
         {!register && <div className={styles.switcher}>
-          <a className={styles.link} href={`/${lang}/reset-password`}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>
+          <a className={styles.link} href={`/${lang}/reset-password`} target={application ? "_blank" : undefined} rel="noopener noreferrer">{t("نسيت كلمة المرور؟","Forgot password?")}</a>
         </div>}
         <div role="status" className={styles.notice}>
           {notice && messages[notice]}

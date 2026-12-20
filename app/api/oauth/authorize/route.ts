@@ -21,7 +21,9 @@ export async function POST(req:NextRequest) {
       return send();}
     const request=new OAuth.Request({headers:{"content-type":"application/x-www-form-urlencoded"},method:"POST",query:input.params,body:{}});
     const reply=new OAuth.Response();
-    const issued=await oauthServer(session).authorize(request,reply,{authenticateHandler:{handle:async()=>({id:user.id})}});
+    const picture=p.getAll("picture");
+    if(picture.length>1 || (picture.length && picture[0]!=="share"))return json({error:"invalid_request"},400);
+    const issued=await oauthServer(session,picture[0]==="share").authorize(request,reply,{authenticateHandler:{handle:async()=>({id:user.id})}});
     if(!issued?.authorizationCode)return json({error:"server_error"},503);
     redirect.searchParams.set("code",issued.authorizationCode);redirect.searchParams.set("state",input.params.state);
     return send();

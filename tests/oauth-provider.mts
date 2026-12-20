@@ -7,10 +7,13 @@ const cookie=(r:Response,name="session")=>r.headers.getSetCookie().find(v=>v.sta
 const http=(path:string,init:RequestInit={})=>fetch(base+path,{redirect:"manual",...init});
 const jsonPost=(path:string,c:string,data:object)=>http(path,{method:"POST",headers:{Origin:base,Cookie:c,"Content-Type":"application/json"},body:JSON.stringify(data)});
 async function expect(r:Response,status:number){const data=await r.json();assert.equal(r.status,status,JSON.stringify(data));return data;}
-async function account(provider:string){
- const start=await jsonPost("/api/auth/start/"+provider,"",{lang:"en"});
+async function account(provider:string,authorization?:string){
+ const start=await jsonPost("/api/auth/start/"+provider,"",{lang:"en",authorization});
  const q=new URL((await expect(start,200)).url).searchParams;
  const r=await http("/api/auth/callback/"+provider+"?"+new URLSearchParams({code:q.get("code_challenge")+"."+(q.get("nonce")??""),state:q.get("state")!}),{headers:{Cookie:cookie(start,"oauth")}});
+ const next=new URL(r.headers.get("location")!);
+ assert.equal(next.pathname,authorization?"/en/oauth/authorize":"/en/home");
+ if(authorization)assert.equal(next.searchParams.toString(),authorization);
  assert.ok(cookie(r));return cookie(r);
 }
 const develop=await account("google"), member=await account("github");
@@ -45,8 +48,9 @@ async function consent(q:URLSearchParams,decision="allow",from=base){
  return http("/api/oauth/authorize",{method:"POST",headers:{Origin:from,Cookie:member,"Content-Type":"application/x-www-form-urlencoded"},
  body:new URLSearchParams([...q,["decision",decision]])});
 }
-async function issue(app=first) {
+async function issue(app=first,picture=false) {
  const {q,verifier,state}=query(app);
+ if(picture)q.set("picture","share");
  const res=await consent(q);
  assert.equal(res.status,303,await res.text());
  const loc=new URL(res.headers.get("location")!);
@@ -116,8 +120,18 @@ await expect(await jsonPost(apps,develop,{...changed,redirect:redirect+"/new"}),
 await expect(await jsonPost(apps,develop,changed),200);
 await expect(await redeem(first,oldCallbackCode),400);
 const draft=query(first);
+const guest=await http("/en/oauth/authorize?"+draft.q+"&picture=share");
+const login=await guest.text();
+assert.match(login,/id="login-form"/);assert.match(login,/Renamed fixture/);
+assert.doesNotMatch(login,/name="decision"|name="picture"|Demo Member/);
+assert.ok(!login.includes(first.secret));
+if(process.env.ARAB_TEST_SUPABASE)assert.ok(login.includes(imagePath(storedLogo!)));
+for (const provider of ["google","github"]) await account(provider,draft.q.toString());
+await expect(await jsonPost("/api/auth/start/github","",{authorization:redirect}),400);
 const page=await http("/en/oauth/authorize?"+draft.q,{headers:{Cookie:member}});
 assert.equal(page.status,200);const html=await page.text();assert.match(html,/client\.example\.invalid/);
+assert.match(html,/Demo Member/);assert.match(html,/member-demo/);assert.match(html,/\/api\/profile\/photo\/a{32}/);
+assert.match(html,/name="picture"/);assert.doesNotMatch(html,/id="login-form"|qa@example.invalid/);
 if(process.env.ARAB_TEST_SUPABASE)assert.ok(html.includes(imagePath(storedLogo!)) && html.includes("/arab-code-email-mark.png") && html.includes("#a35840"));
 await expect(await consent(draft.q,"allow","https://unrelated.example.invalid"),403);
 const wrong=new URLSearchParams(draft.q);wrong.set("redirect_uri",redirect+"/different");
@@ -136,11 +150,15 @@ await expect(await redeem(first,ticket),400);
 const info=(token:string)=>http("/api/oauth/userinfo",{headers:{Authorization:`Bearer ${token}`}});
 const who=await expect(await info(creds.access_token),200);assert.match(who.id,/^[\w-]{43}$/);
 assert.deepEqual(Object.keys(who).sort(),["id","name","username"]);
+const shared=await expect(await redeem(first,await issue(first,true)),200);
+assert.deepEqual(await expect(await info(shared.access_token),200),{...who,picture:"https://arabcode.bmg-inc.web.id/api/profile/photo/"+"a".repeat(32)});
+assert.deepEqual(await expect(await info(creds.access_token),200),who);
 const other=await expect(await redeem(second,await issue(second)),200);
 const whoElse=await expect(await info(other.access_token),200);assert.notEqual(who.id,whoElse.id);
 const pending=await issue();
 await expect(await jsonPost(apps,member,{action:"revoke",id:first.id}),200);
 await expect(await info(creds.access_token),401);
+await expect(await info(shared.access_token),401);
 await expect(await redeem(first,pending),400);
 const revised=await expect(await redeem(first,await issue(first)),200);
 assert.equal((await expect(await info(revised.access_token),200)).id,who.id);

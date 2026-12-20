@@ -321,3 +321,14 @@
 .fine { margin-top: 16px; color: var(--sub); font-size: .88rem; text-align: center; }
 .confirmed .stamp { color: #32916c; background: color-mix(in srgb,#32916c 13%,var(--panel)); }
 .confirmed .sub { margin-top:12px; }
+
+.oauth .bar { min-height: 36px; margin-bottom: 12px; }
+.oauth .mark, .oauth .mark svg { width: 34px; height: 34px; }
+.oauth .card { padding-block: 22px; }
+.appBadge { display: flex; justify-content: center; margin-bottom: 12px; }
+.appBadge > span { width: 72px; height: 72px; font-size: 1.75rem; border-color: var(--border); }
+.appContext { text-align: center; font-size: 1.07rem; overflow-wrap: anywhere; }
+.appContext small { display: block; font-size: .8rem; color: var(--sub); }
+.oauth .sub { font-size: .86rem; margin: 8px 0 16px; }
+.oauth .switcher { margin-top: 12px; padding-top: 12px; }
+.oauth form + .switcher { border: 0; padding: 0; font-size: .87rem; }

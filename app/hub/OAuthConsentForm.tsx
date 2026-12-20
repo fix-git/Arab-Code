@@ -22,7 +22,7 @@ export default function OAuthConsentForm({fields,en,host}:{fields:Record<string,
    window.location.assign(target.href);
   }catch{pending.current=false;setError(true);setBusy(false);}
  }
- return <form action="/api/oauth/authorize" method="post" onSubmit={submit} className={styles.buttons} aria-busy={busy}>
+ return <form id="oauth-consent" action="/api/oauth/authorize" method="post" onSubmit={submit} className={styles.buttons} aria-busy={busy}>
   {Object.entries(fields).map(([name,value])=><input key={name} type="hidden" name={name} value={value}/>)}
   <button type="submit" disabled={!ready||busy} className={styles.allow} name="decision" value="allow">{en?"Allow sign-in":"السماح بتسجيل الدخول"}</button>
   <button type="submit" disabled={!ready||busy} className={styles.deny} name="decision" value="deny">{en?"Deny":"رفض"}</button>

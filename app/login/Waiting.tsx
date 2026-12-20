@@ -6,12 +6,12 @@ import { Mark, usePreferences } from "../Preferences";
 import styles from "./login.module.css";
 
 const key = "arab-signup-status";
-type WaitingInfo = { receipt: string; hint: string };
+type WaitingInfo = { receipt: string; hint: string; authorization?: string };
 
-export function rememberSignup(receipt: string, email: string) {
+export function rememberSignup(receipt: string, email: string, authorization?: string) {
   const [local, host] = email.trim().split("@");
   const hint = host ? local.slice(0, 2) + "•••@" + host : "";
-  const info = {receipt,hint};
+  const info = {receipt,hint,authorization};
   try {
     sessionStorage.setItem(key, JSON.stringify(info));
     return null;
@@ -20,7 +20,7 @@ export function rememberSignup(receipt: string, email: string) {
   }
 }
 
-export function Activated({ en, signedIn }: { en: boolean; signedIn: boolean }) {
+export function Activated({ en, signedIn, authorization }: { en: boolean; signedIn: boolean; authorization?: string }) {
   const lang = en ? "en" : "ar";
   return <section role="status" className={styles.confirmed}>
     <div className={styles.stamp} aria-hidden="true"><CircleCheck /></div>
@@ -28,8 +28,8 @@ export function Activated({ en, signedIn }: { en: boolean; signedIn: boolean }) 
     <p className={styles.sub}>{signedIn
       ? (en ? "Your email is verified. Welcome to Arab Code!" : "اتأكدنا من بريدك الإلكتروني. أهلًا بيك في عرب كود!")
       : (en ? "Your email is verified. Sign in to continue on this device." : "اتأكدنا من بريدك الإلكتروني. سجّل دخولك للمتابعة على الجهاز ده.")}</p>
-    <a className={styles.primary} href={"/" + lang + (signedIn ? "/home" : "/login")}>
-      {signedIn ? (en ? "Continue to Arab Code" : "الدخول إلى عرب كود") : (en ? "Sign in" : "تسجيل الدخول")}
+    <a className={styles.primary} href={"/" + lang + (authorization ? "/oauth/authorize?" + authorization : signedIn ? "/home" : "/login")}>
+      {authorization && signedIn ? (en ? "Review permissions" : "مراجعة الصلاحيات") : signedIn ? (en ? "Continue to Arab Code" : "الدخول إلى عرب كود") : (en ? "Sign in" : "تسجيل الدخول")}
     </a>
   </section>;
 }
@@ -38,6 +38,7 @@ export default function Waiting({initial}: {initial?: WaitingInfo}) {
   const {lang,en,t} = usePreferences();
   const [state,setState] = useState<"pending"|"expired"|"missing"|"offline"|"limited"|"active">("pending");
   const [signedIn,setSignedIn] = useState(false);
+  const [authorization,setAuthorization] = useState<string>();
   const [hint,setHint] = useState("");
   const [revision,recheck] = useState(0);
   const [busy,setBusy] = useState(false);
@@ -51,6 +52,7 @@ export default function Waiting({initial}: {initial?: WaitingInfo}) {
       return;
     }
     const receipt = info.receipt;
+    if (typeof info.authorization === "string") setAuthorization(info.authorization);
     if (typeof info.hint === "string") setHint(info.hint);
     let stopped = false, inFlight = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -110,7 +112,7 @@ export default function Waiting({initial}: {initial?: WaitingInfo}) {
       <a href={"/"+lang} className={styles.mark} aria-label={t("الرئيسية","Home")}><Mark /></a>
     </header>
     <main className={styles.card+" "+styles.activationCard}>
-      {state === "active" ? <Activated en={en} signedIn={signedIn} /> : <>
+      {state === "active" ? <Activated en={en} signedIn={signedIn} authorization={authorization} /> : <>
         <div className={styles.stamp} aria-hidden="true">{unavailable ? <MailWarning/> : <Mail/>}</div>
         <h1>{unavailable
           ? (state === "expired" ? t("انتهت مهلة التفعيل","Activation window expired") : t("لا يوجد طلب تفعيل هنا","No pending signup here"))

@@ -7,6 +7,11 @@ import { origin } from "./session";
 import { store } from "./store";
 export const oauthEnabled = () => process.env.ARAB_OAUTH_PROVIDER === "1";
 export const key = /^[A-Za-z0-9_-]{43}$/;
+// A distinct format binds the optional picture permission to this approval only.
+// Store and verify the digest of the entire opaque credential, including its tag.
+// Legacy credentials are exactly 43 characters and never authorize a picture.
+const pictureTag = "pic.";
+export const oauthCredential = /^(?:pic\.)?[A-Za-z0-9_-]{43}$/;
 const statePattern = /^[\x21-\x7e]{16,240}$/;
 const scope = "profile";
 export const callbackURL = (value: string) => {
@@ -71,7 +76,7 @@ export async function readOAuthBody(req:NextRequest,mime:string,max=4096) {
 type CodeRow={client_id:string;uid:string;epoch:string;challenge:string;redirect_uri:string;expires_at:number};
 const clientInfo=(row:Row):OAuth.Client=>({id:row.id,grants:["authorization_code"],redirectUris:[row.redirect_uri]});
 const seconds=(d:Date)=>Math.floor(d.getTime()/1000);
-export function oauthServer(session?:string) {
+export function oauthServer(session?:string, sharePicture=false) {
  const model: OAuth.AuthorizationCodeModel={
   async getClient(id,secret) {
     if(!session && (typeof secret!=="string" || !key.test(secret)))return false;
@@ -82,8 +87,8 @@ export function oauthServer(session?:string) {
     return clientInfo(row);
   },
   async validateScope(_user,_client,wanted){return wanted?.length===1 && wanted[0]===scope ? [scope] : false;},
-  async generateAuthorizationCode(){return random();},
-  async generateAccessToken(){return random();},
+  async generateAuthorizationCode(){return (sharePicture ? pictureTag : "") + random();},
+  async generateAccessToken(_client,user){return (user.sharePicture ? pictureTag : "") + random();},
   async saveAuthorizationCode(code,client,user) {
     if(!session || !code.codeChallenge || code.codeChallengeMethod!=="S256")return false;
     const ok=await store({op:"oauthSaveCode",session,client:client.id,redirect:code.redirectUri,hash:digest(code.authorizationCode),
@@ -91,11 +96,11 @@ export function oauthServer(session?:string) {
     return ok ? {...code,client,user}:false;
   },
   async getAuthorizationCode(code){
-    if(!key.test(code))return false;
+    if(!oauthCredential.test(code))return false;
     const row=await store<CodeRow|null>({op:"oauthCode",hash:digest(code)});
     return row?{authorizationCode:code,expiresAt:new Date(row.expires_at*1000),redirectUri:row.redirect_uri,scope:[scope],
       client:{id:row.client_id,grants:["authorization_code"],redirectUris:[row.redirect_uri]},
-      user:{id:row.uid,epoch:row.epoch},codeChallenge:row.challenge,codeChallengeMethod:"S256"}:false;
+      user:{id:row.uid,epoch:row.epoch,sharePicture:code.startsWith(pictureTag)},codeChallenge:row.challenge,codeChallengeMethod:"S256"}:false;
   },
   async revokeAuthorizationCode(code){return !!(await store({op:"oauthConsumeCode",hash:digest(code.authorizationCode)}));},
   async saveToken(token,client,user){
@@ -108,5 +113,7 @@ export function oauthServer(session?:string) {
  return new OAuth({model,allowEmptyState:false,authorizationCodeLifetime:180,accessTokenLifetime:900,requirePKCE:true});
 }
 export async function oauthIdentity(token:string){
-  return key.test(token)?store<{subject:string;name:string;handle:string}|null>({op:"oauthIdentity",hash:digest(token)}):null;
+  if (!oauthCredential.test(token)) return null;
+  const row = await store<{subject:string;name:string;handle:string}|null>({op:"oauthIdentity",hash:digest(token)});
+  return row && {...row,sharePicture:token.startsWith(pictureTag)};
 }
