@@ -403,11 +403,15 @@ CREATE INDEX IF NOT EXISTS oauth_grants_uid ON oauth_grants(uid,active);
 CREATE TABLE IF NOT EXISTS oauth_codes (
  hash TEXT PRIMARY KEY, client_id TEXT NOT NULL, uid TEXT NOT NULL, epoch TEXT NOT NULL,
  challenge TEXT NOT NULL, expires_at INTEGER NOT NULL,
+ scope TEXT NOT NULL DEFAULT 'profile' CHECK(scope IN ('profile','profile user:email','read:user','read:user user:email','user:email')),
+ share_picture INTEGER NOT NULL DEFAULT 0 CHECK(share_picture IN (0,1)),
  FOREIGN KEY(client_id,uid) REFERENCES oauth_grants(client_id,uid) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS oauth_codes_expires ON oauth_codes(expires_at);
 CREATE TABLE IF NOT EXISTS oauth_tokens (
  hash TEXT PRIMARY KEY, client_id TEXT NOT NULL, uid TEXT NOT NULL, epoch TEXT NOT NULL, expires_at INTEGER NOT NULL,
+ scope TEXT NOT NULL DEFAULT 'profile' CHECK(scope IN ('profile','profile user:email','read:user','read:user user:email','user:email')),
+ share_picture INTEGER NOT NULL DEFAULT 0 CHECK(share_picture IN (0,1)),
  FOREIGN KEY(client_id,uid) REFERENCES oauth_grants(client_id,uid) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS oauth_tokens_expires ON oauth_tokens(expires_at);

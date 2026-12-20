@@ -21,6 +21,8 @@ Recovery requirements and isolated drills: [RECOVERY.md](RECOVERY.md).
 
 ## 2. Release the compatible Worker first
 
+For OAuth read permissions on existing databases, apply [oauth-read-scopes.sql](db/oauth-read-scopes.sql) once before deploying the Worker. Verify that both `oauth_codes` and `oauth_tokens` have `scope` and `share_picture` columns with defaults of `profile` and `0`. Existing credentials cannot read email. Release the Worker before enabling the new authorization page. Keep the columns on rollback.
+
 1. Record the currently serving Worker version and the previously deployed frontend SHA. Read the fresh response from [List Worker Deployments](https://developers.cloudflare.com/api/workers/deployments/methods/list/) for the exact account and `arab-code-store` script. The version must have 100% traffic; do not use "latest" from a list of uploads. Verify it still matches the known version immediately before changing D1 or promoting the Worker:
    ```sh
    node scripts/worker-release.mjs expect-active before.json "$PREVIOUS_WORKER_VERSION"
