@@ -66,7 +66,7 @@ export async function POST(req: NextRequest, ctx: Context) {
       path[0] === "start" &&
       (path[1] === "google" || path[1] === "github")
     )
-      return await begin(req, path[1], data.lang === "en" ? "en" : "ar");
+      return await begin(req, path[1], data.lang === "en" ? "en" : "ar", data.authorization);
     return json({ error: "missing" }, 404);
   } catch {
     return json({ error: "service" }, 503);

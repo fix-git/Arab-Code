@@ -1,7 +1,12 @@
-import { CircleAlert,Fingerprint,Globe2,LockKeyhole,ShieldCheck,UserRound } from "lucide-react";
+import { CircleAlert,Fingerprint,Globe2,Link2,LockKeyhole,ShieldCheck,UserRound } from "lucide-react";
 import { notFound } from "next/navigation";
 import { currentUser } from "../../../../lib/auth/session";
 import { oauthEnabled, validatedOAuthRequest } from "../../../../lib/auth/oauth-provider";
+import { configured } from "../../../../lib/auth/oauth";
+import { requiresEmailVerification } from "../../../../lib/auth/email-verification";
+import { oauthProfile, publicPicture } from "../../../../lib/auth/oauth-profile";
+import { Avatar } from "../../../hub/Avatar";
+import LoginForm from "../../../login/LoginForm";
 import OAuthAppLogo from "../../../hub/OAuthAppLogo";
 import OAuthConsentForm from "../../../hub/OAuthConsentForm";
 import styles from "../../../oauth-consent.module.css";
@@ -36,53 +41,65 @@ export default async function Page({params,searchParams}:Props) {
  }
  if(!input)return problem(t("طلب التطبيق غير صالح","Invalid application request"),t("مفيش بيانات اتشاركت. ارجع للتطبيق وابدأ تسجيل الدخول من جديد.","No data was shared. Go back to the app and restart sign-in."));
  const {client,params:fields}=input, destination=new URL(fields.redirect_uri);
+ if (!user) {
+  return <LoginForm error={raw.error==="oauth"} startRegistration={false}
+   google={configured("google")} github={configured("github")} verifyEmail={requiresEmailVerification()}
+   application={{name:client.name,logo:client.logo,color:client.logo_color,host:destination.hostname,query:new URLSearchParams(fields).toString()}}/>;
+ }
+
  const details=!!client.show_details && !!(client.description||client.homepage);
- const name=user?.handle?`@${user.handle}`:user?.name;
+ const handle=user.handle;
+ const profile=await oauthProfile(handle).catch(()=>undefined);
+ const displayName=profile?.displayName || (!handle ? user.name : "");
+ const account={handle,displayName,avatar:profile?.avatar};
 
  return <main className={styles.shell} lang={lang} dir={en?"ltr":"rtl"}>
   <div className={styles.frame}>
    {masthead}
-   <div className={styles.layout}>
-    <section className={styles.request} aria-labelledby="oauth-consent-title">
-     <div className={styles.identity}>
+   <section className={styles.review} aria-labelledby="oauth-consent-title">
+    <header className={styles.request}>
+     <div className={styles.identity} aria-hidden="true">
+      <img src="/arab-code-email-mark.png" alt="" width="56" height="56"/>
+      <span className={styles.connection}><Link2 size={18}/></span>
       <OAuthAppLogo name={client.name} logo={client.logo} color={client.logo_color}/>
-      <span className={styles.external}>{t("تطبيق خارجي","Third-party app")}</span>
      </div>
-     <h1 id="oauth-consent-title">{t("تسجيل الدخول إلى","Sign in to")} <bdi>{client.name}</bdi></h1>
-     <p>{t("التطبيق بيطلب استخدام حسابك على عرب كود لتسجيل الدخول. القرار بإيدك.","This app is asking to sign you in with your Arab Code account. You decide whether to allow it.")}</p>
+     <h1 id="oauth-consent-title">{t("السماح لـ","Authorize")} <bdi>{client.name}</bdi>{t(" بتسجيل الدخول؟","?")}</h1>
+     <p className={styles.external}>{t("تطبيق خارجي","Third-party app")} · <bdi dir="ltr">{destination.hostname}</bdi></p>
      {details&&<div className={styles.appDetails}>
       {client.description&&<p dir="auto">{client.description}</p>}
       {client.homepage&&<p><bdi dir="ltr">{new URL(client.homepage).hostname}</bdi></p>}
      </div>}
-    </section>
-
-    <section className={styles.review} aria-labelledby="oauth-review-title">
-     <div className={styles.reviewBody}>
-      {name&&<div className={styles.account}><span className={styles.accountMark}><UserRound size={18} aria-hidden="true"/></span>
-       <div><small>{t("حساب عرب كود المستخدم","Arab Code account")}</small><strong dir="auto">{name}</strong></div>
-      </div>}
-      <div className={styles.permissionsTitle}><h2 id="oauth-review-title">{t("إيه اللي هيتشارك؟","What will be shared?")}</h2><span>{t("قراءة فقط","Read only")}</span></div>
-      <ul className={styles.permissions}>
-       <li><UserRound size={18} aria-hidden="true"/><div><strong>{t("بيانات الملف العام","Public profile")}</strong><p>{t("اسم العرض واسم المستخدم العامّان.","Your public display name and username.")}</p></div></li>
-       <li><Fingerprint size={18} aria-hidden="true"/><div><strong>{t("معرّف خاص بالتطبيق","App-specific ID")}</strong><p>{t("عشان يتعرّف على حسابك عند الدخول تاني.","So the app can recognize your account when you sign in again.")}</p></div></li>
-      </ul>
-      <p className={styles.privacy}><LockKeyhole size={17} aria-hidden="true"/><span>{t("بريدك وكلمة سرك مش هيتشاركوا. التطبيق ما يقدرش ينشر أو يعدّل باسمك.","Your email and password stay private. The app can’t publish or edit as you.")}</span></p>
+    </header>
+    <div className={styles.reviewBody}>
+     <div className={styles.account}>
+      <Avatar person={account}/>
+      <div>
+       <strong><bdi>{displayName || (handle ? "@"+handle : t("حساب عرب كود","Arab Code account"))}</bdi></strong>
+       {handle && displayName && <small><bdi dir="ltr">@{handle}</bdi></small>}
+      </div>
+      <span>{t("حسابك","Your account")}</span>
      </div>
-     <div className={styles.reviewFooter}>
-      <div className={styles.destination}><Globe2 size={18} aria-hidden="true"/><div>
-       <small>{t("هترجع إلى موقع التطبيق بعد اختيارك","Return to the app after choosing")}</small>
-       <strong dir="ltr">{destination.origin}</strong>
-      </div></div>
-      {!user?<><p className={styles.signInNote}>{t("سجّل الدخول أولًا، وبعدها ارجع هنا عشان تختار.","Sign in first, then return here to make your choice.")}</p>
-       <div className={styles.buttons}>
-        <a className={styles.allow} href={`/${lang}/login`} target="_blank" rel="noopener noreferrer">{t("سجّل الدخول في تبويب جديد","Sign in in a new tab")}</a>
-        <a className={styles.deny} href={`/${lang}/oauth/authorize?${new URLSearchParams(fields)}`}>{t("متابعة بعد تسجيل الدخول","Continue after signing in")}</a>
-       </div></>
-       :!user.verified || user.id.startsWith("agent:")?<p className={styles.signInNote} role="alert">{t("تحتاج حسابًا ببريد موثّق عشان توافق.","A verified account is required to authorize.")}</p>
-       :<OAuthConsentForm fields={fields} en={en} host={destination.hostname}/>}
-     </div>
-    </section>
-   </div>
+     <div className={styles.permissionsTitle}><h2>{t("إيه اللي هيتشارك؟","What will be shared?")}</h2><span>{t("قراءة فقط","Read only")}</span></div>
+     <ul className={styles.permissions}>
+      <li><UserRound size={18} aria-hidden="true"/><div><strong>{t("الملف العام","Public profile")}</strong><p>{t("اسم العرض واسم المستخدم لو موجودين.","Display name and username, when available.")}</p></div></li>
+      <li><Fingerprint size={18} aria-hidden="true"/><div><strong>{t("معرّف خاص بالتطبيق","App-specific ID")}</strong><p>{t("عشان يتعرّف على حسابك لما تدخل تاني.","So the app recognizes you next time.")}</p></div></li>
+     </ul>
+     {user.verified && !user.id.startsWith("agent:") && publicPicture(account.avatar) &&
+      <label className={styles.sharePicture}>
+       <input form="oauth-consent" name="picture" value="share" type="checkbox"/>
+       {t("مشاركة رابط صورة ملفي العام كمان","Also share my public profile picture URL")}
+      </label>}
+     <p className={styles.privacy}><LockKeyhole size={17} aria-hidden="true"/><span>{t("بريدك وكلمة سرك مش هيتشاركوا. التطبيق ما يقدرش ينشر أو يعدّل باسمك.","Your email and password stay private. The app can’t publish or edit as you.")}</span></p>
+    </div>
+    <div className={styles.reviewFooter}>
+     <div className={styles.destination}><Globe2 size={18} aria-hidden="true"/><div>
+      <small>{t("بعد اختيارك هترجع إلى","After your choice, you’ll return to")}</small>
+      <strong dir="ltr">{destination.origin}</strong>
+     </div></div>
+     {!user.verified || user.id.startsWith("agent:")?<p className={styles.signInNote} role="alert">{t("تحتاج حسابًا ببريد موثّق عشان توافق.","A verified account is required to authorize.")}</p>
+      :<OAuthConsentForm fields={fields} en={en} host={destination.hostname}/>}
+    </div>
+   </section>
    <footer className={styles.footer}>{t("تقدر تلغي الوصول في أي وقت من إعداداتك.","You can revoke access at any time in Settings.")}{" "}
     <a href={`/${lang}/help/articles/oauth-apps`} target="_blank" rel="noopener noreferrer">{t("اعرف أكثر عن ربط الحساب","Learn about connecting your account")}</a>
    </footer>
