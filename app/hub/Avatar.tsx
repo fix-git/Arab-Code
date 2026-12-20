@@ -25,6 +25,10 @@ export function Avatar({ person, onUnavailable }: { person: Identity; onUnavaila
     >
       {src && src !== broken ? (
         <img
+          // A cached failure can finish before React attaches onError.
+          ref={(img) => {
+            if (img?.complete && !img.naturalWidth) set(src);
+          }}
           loading="lazy"
           src={src}
           alt=""

@@ -1,3 +1,5 @@
+import { StatusPage } from "../../StatusPage";
+import { failureStatus } from "../../../lib/error-status";
 import { key as oauthKey, oauthEnabled } from "../../../lib/auth/oauth-provider";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,7 +51,7 @@ export default async function Page({ params }: Props) {
     slug === "work" || slug === "studio" ? id : "",
     slug === "u" ? id.toLowerCase() : "",
     allowGuest,
-  ).catch(() => undefined);
+  ).catch((error: unknown) => ({ failure: failureStatus(error, 503) }));
   const snapshot = slug === "admin" ? undefined : read();
   const access = hasSession ? currentAdmin() : Promise.resolve(null);
   if (allowGuest) {
@@ -77,26 +79,13 @@ async function Content({ lang, area, slug, id, pending, adminRole }: {
   slug: string;
   id: string;
   adminRole?: AdminRole;
-  pending: Promise<Awaited<ReturnType<typeof readPortal>> | undefined>;
+  pending: Promise<Awaited<ReturnType<typeof readPortal>> | { failure: number }>;
 }) {
   const en = lang === "en";
   const result = await pending;
   if (result === null) redirect("/" + lang + "/login");
-  if (!result)
-    return (
-      <main style={{ maxWidth: 550, margin: "18vh auto", padding: 24 }}>
-        <h1>Arab code</h1>
-        <p>
-          {en
-            ? "Cannot load your space right now."
-            : "تعذّر تحميل مساحتك حاليًا."}
-        </p>
-        <a href={"/" + lang + "/" + area.join("/")}>
-          {en ? "Try again" : "حاول مجددًا"}
-        </a>{" "}
-        · <a href={"/" + lang + "/account"}>{en ? "Account" : "حسابي"}</a>
-      </main>
-    );
+  if ("failure" in result)
+    return <StatusPage lang={en ? "en" : "ar"} status={result.failure} />;
   const { data, user } = result;
   if (slug === "work" && !data.works.some((x) => x.id === id)) notFound();
   if (

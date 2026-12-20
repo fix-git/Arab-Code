@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { useState, type FormEvent } from "react";
 import type { Appeal } from "../../lib/appeals";
@@ -19,7 +20,7 @@ function AppealCase({ item, lang, updated }: {item:Appeal; lang:"ar"|"en"; updat
         method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:item.id,message}),
       });
       if (!response.ok) {
-        setFeedback(response.status===409 ? t("القرار ده مش متاح للاستئناف دلوقتي. حدّث الصفحة.","This decision is no longer eligible. Refresh the page.") : t("تعذّر إرسال الاستئناف. جرّب تاني.","Could not send the appeal. Try again."));
+        setFeedback(withStatus(response.status,response.status===409 ? t("القرار ده مش متاح للاستئناف دلوقتي. حدّث الصفحة.","This decision is no longer eligible. Refresh the page.") : t("تعذّر إرسال الاستئناف. جرّب تاني.","Could not send the appeal. Try again.")));
         return;
       }
       updated();
@@ -46,7 +47,7 @@ function AppealCase({ item, lang, updated }: {item:Appeal; lang:"ar"|"en"; updat
     </form>}
   </li>;
 }
-export function MemberAppeals({lang,limited,failure,initial}: {lang:"ar"|"en"; limited:boolean; failure?:boolean; initial:Appeal[]}) {
+export function MemberAppeals({lang,limited,failure,initial}: {lang:"ar"|"en"; limited:boolean; failure?:number; initial:Appeal[]}) {
   const t=(ar:string,en:string)=>lang==="en"?en:ar;
   const [items,setItems]=useState(initial);
   const [feedback,setFeedback]=useState("");
@@ -75,7 +76,7 @@ export function MemberAppeals({lang,limited,failure,initial}: {lang:"ar"|"en"; l
       <p>{t("الاستئناف ورد الإدارة ظاهرين لك وللمشرفين المخوّلين بس.","Only you and authorized staff can see the appeal and reply.")}</p>
       {limited && <p>{t("دي جلسة للاستئناف بس. صلاحيات الحساب العادية مش متاحة. لو الحظر اتشال، سجّل الدخول من جديد.","This session is for appeals only. Normal account access is unavailable. If the ban is lifted, sign in again.")}</p>}
     </header>
-    {failure ? <p role="alert">{t("تعذّر تحميل الاستئنافات. حدّث الصفحة وحاول تاني.","Could not load appeals. Refresh the page to try again.")}</p> : items.length ?
+    {failure ? <p role="alert">{withStatus(failure,t("تعذّر تحميل الاستئنافات. حدّث الصفحة وحاول تاني.","Could not load appeals. Refresh the page to try again."))}</p> : items.length ?
       <ul className="ac-appeal-list">{items.map(item=><AppealCase key={item.id} item={item} lang={lang} updated={()=>void update()} />)}</ul> :
       <p>{t("مفيش قرارات متاحة للاستئناف حاليًا.","There are no decisions available to appeal right now.")}</p>}
     {feedback && <p role="status">{feedback}</p>}

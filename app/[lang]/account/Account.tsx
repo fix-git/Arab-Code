@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../../lib/error-status";
 import LoadingMark from "../../LoadingMark";
 import { useState } from "react";
 import { Mark, usePreferences, forgetChats } from "../../Preferences";
@@ -11,6 +12,7 @@ type Props = {
 };
 export default function Account({ name, email, provider, verified }: Props) {
   const { lang, t } = usePreferences();
+  const [failure,setFailure] = useState<unknown>();
   const [status, setStatus] = useState<"idle" | "pending" | "failed">("idle");
   async function logout() {
     setStatus("pending");
@@ -20,10 +22,11 @@ export default function Account({ name, email, provider, verified }: Props) {
         headers: { "Content-Type": "application/json" },
         body: "{}",
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw res.status;
       forgetChats();
       window.location.replace("/" + lang);
-    } catch {
+    } catch (error) {
+      setFailure(error);
       setStatus("failed");
     }
   }
@@ -75,10 +78,10 @@ export default function Account({ name, email, provider, verified }: Props) {
         </button>
         {status === "failed" && (
           <p role="alert">
-            {t(
+            {withStatus(failure,t(
               "تعذّر تسجيل الخروج. حاول مرة أخرى.",
               "Sign-out failed. Please try again.",
-            )}
+            ))}
           </p>
         )}
       </main>

@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Bell, ChevronLeft, ChevronRight, CodeXml, Eye, Globe2, LockKeyhole, LogOut, Monitor, Plug, ShieldCheck, UserRound } from "lucide-react";
@@ -55,6 +56,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
   const [pending, setPending] = useState<Partial<MemberSettings>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [failure,setFailure] = useState<unknown>();
   const [status, setStatus] = useState<"error" | "saved" | "logout" | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const overviewHeading = useRef<HTMLHeadingElement>(null);
@@ -103,10 +105,10 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
     setStatus(null);
     try {
       const r = await fetch("/api/settings/preferences", { cache: "no-store", signal });
-      if (!r.ok) throw Error();
+      if (!r.ok) throw r.status;
       setSaved(await r.json() as MemberSettings);
-    } catch {
-      if (!signal?.aborted) setStatus("error");
+    } catch (error) {
+      if (!signal?.aborted) {setFailure(error);setStatus("error");}
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -135,14 +137,14 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(pending),
       });
-      if (!r.ok) throw Error();
+      if (!r.ok) throw r.status;
       setSaved(await r.json() as MemberSettings);
       setPending({});
       setStatus("saved");
       // The current page and its navigation get notification counts from the server.
       window.dispatchEvent(new Event("arab-member-settings"));
-    } catch {
-      setStatus("error");
+    } catch (error) {
+      setFailure(error);setStatus("error");
     } finally {
       setBusy(false);
     }
@@ -152,11 +154,11 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
       const r = await fetch("/api/auth/logout", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
       });
-      if (!r.ok) throw Error();
+      if (!r.ok) throw r.status;
       forgetChats();
       location.replace(path(""));
-    } catch {
-      setStatus("logout");
+    } catch (error) {
+      setFailure(error);setStatus("logout");
     }
   }
 
@@ -189,10 +191,10 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
       </div>
       <AccountSecuritySettings provider={account.provider} />
       <div className="ac-pref-footer"><button type="button" className="ac-soft" onClick={logout}><LogOut size={18} /> {t("تسجيل الخروج من الجهاز ده", "Sign out on this device")}</button>
-      {status === "logout" && <small role="alert">{t("تعذّر تسجيل الخروج.", "Sign out failed.")}</small>}</div>
+      {status === "logout" && <small role="alert">{withStatus(failure,t("تعذّر تسجيل الخروج.", "Sign out failed."))}</small>}</div>
     </>;
     if (!saved && section === "notifications") return <p className="ac-pref-note" role="status">
-      {loading ? t("جارٍ تحميل الإعدادات…", "Loading settings…") : t("ما قدرناش نحمّل الإعدادات.", "Could not load settings.")}
+      {loading ? t("جارٍ تحميل الإعدادات…", "Loading settings…") : withStatus(failure,t("ما قدرناش نحمّل الإعدادات.", "Could not load settings."))}
       {!loading && <button type="button" onClick={() => void load()}>{t("جرّب تاني", "Try again")}</button>}
     </p>;
     return <>
@@ -216,7 +218,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
               <option value="followers">{t("المتابعون فقط", "Followers only")}</option>
               <option value="only_me">{t("أنا فقط", "Only me")}</option>
             </select>
-          </Row> : <p className="ac-pref-note" role="status">{loading ? t("جارٍ التحميل…", "Loading…") : t("تعذّر تحميل إعدادات الخصوصية.", "Privacy settings couldn’t load.")} {!loading && <button type="button" onClick={() => void load()}>{t("جرّب تاني", "Try again")}</button>}</p>}
+          </Row> : <p className="ac-pref-note" role="status">{loading ? t("جارٍ التحميل…", "Loading…") : withStatus(failure,t("تعذّر تحميل إعدادات الخصوصية.", "Privacy settings couldn’t load."))} {!loading && <button type="button" onClick={() => void load()}>{t("جرّب تاني", "Try again")}</button>}</p>}
           {saved && <Row title={t("مين يقدر يشوف اللي بتتابعهم؟", "Who can see your following list?")}
             hint={t("ده بيخص القائمة بس. عدد الحسابات اللي بتتابعها يفضل ظاهر.", "This controls the list. The following count stays visible.")}>
             <select value={member.followingVisibility} disabled={busy}
@@ -232,7 +234,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
         <button className="ac-btn" type="button" onClick={() => void save()} disabled={busy || !Object.keys(pending).length}>
           {busy ? t("جارٍ الحفظ…", "Saving…") : t("حفظ التغييرات", "Save changes")}
         </button>
-        <small role="status">{status === "error" ? t("الحفظ ما تمّش. جرّب تاني.", "Could not save. Try again.") :
+        <small role="status">{status === "error" ? withStatus(failure,t("الحفظ ما تمّش. جرّب تاني.", "Could not save. Try again.")) :
           status === "saved" ? t("اتحفظت الإعدادات.", "Settings saved.") : t("محفوظة على حسابك.", "Saved to your account.")}</small>
       </div>}
     </>;

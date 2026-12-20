@@ -71,3 +71,18 @@ assert.equal(leases, 1);
 await cleanBatches(full, async () => {}, false);
 assert.equal(leases, 2);
 console.log("PASS bounded retries, OAuth redirects, media visibility and scheduled cleanup");
+
+const { failureStatus, statusCopy, withStatus } = await import("../lib/error-status.ts");
+for (let status = 400; status <= 599; status++) {
+  assert.equal(failureStatus(new StoreResponseError(status)),status);
+  assert.ok(withStatus(status,"retry").includes(String(status)));
+  for (const en of [true,false]) {
+    const {title,hint} = statusCopy(status,en);
+    assert.ok(title && hint);
+    assert.equal(/[\u0600-\u06ff]/.test(title), !en);
+  }
+}
+assert.equal(failureStatus(new DOMException("timeout","TimeoutError")),504);
+assert.equal(failureStatus({digest:"404",message:"private"}),500);
+for (const value of [undefined,0,200,399,600,401.5,"500",new Error("private")])
+  assert.equal(withStatus(value,"retry"),"retry");

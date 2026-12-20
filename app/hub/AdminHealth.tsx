@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -26,7 +27,7 @@ export function AdminHealth() {
         throw 503;
       if (!ctrl.signal.aborted) setResult({ request: attempt, data });
     }).catch(error => {
-      if (!ctrl.signal.aborted) setResult({ request: attempt, error: typeof error === "number" ? error : 503 });
+      if (!ctrl.signal.aborted) setResult({ request: attempt, error: typeof error === "number" ? error : 0 });
     });
     return () => ctrl.abort();
   }, [attempt]);
@@ -62,9 +63,9 @@ export function AdminHealth() {
     </header>
     <div aria-busy={!current}>
       {!current && <AdminLoading en={en} variant="health" />}
-      {current?.error && <p className="ac-box ac-health-error" role="alert">
-        {current.error === 403 ? t("حالة التشغيل متاحة لفريق الإدارة بس.", "Only staff can view health data.") :
-          t("تعذّر تحميل حالة التشغيل. حاول تحدّث مرة تانية.", "Platform health could not be loaded. Try refreshing.")}
+      {current?.error !== undefined && <p className="ac-box ac-health-error" role="alert">
+        {withStatus(current.error,current.error === 403 ? t("حالة التشغيل متاحة لفريق الإدارة بس.", "Only staff can view health data.") :
+          t("تعذّر تحميل حالة التشغيل. حاول تحدّث مرة تانية.", "Platform health could not be loaded. Try refreshing."))}
       </p>}
       {data && <>
         <div className="ac-health-grid">

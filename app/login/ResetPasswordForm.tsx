@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { Mark,usePreferences } from "../Preferences";
@@ -11,6 +12,7 @@ export default function ResetPasswordForm(){
   const {lang,en,t}=usePreferences();
   const [email,setEmail]=useState("");
   const [stage,setStage]=useState<"email"|"code"|"done">("email");
+  const [status,setStatus]=useState<number>();
   const [feedback,setFeedback]=useState("");
   const [busy,setBusy]=useState(false);
   const [remaining,setRemaining]=useState(0);
@@ -33,10 +35,12 @@ export default function ResetPasswordForm(){
   const [challengeRound,nextChallenge]=useState(0);
   async function request(){
     if(busy||waiting)return;
+    setStatus(undefined);
     if(turnstileEnabled&&!turnstileToken){setFeedback(t("كمّل التحقق الأول.","Complete verification first."));return;}
     setBusy(true);setFeedback("");
     try {
       const r=await fetch("/api/auth/reset-request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,lang,turnstileToken})});
+      if(!r.ok)setStatus(r.status);
       if(r.status===400 && (await r.json().catch(()=>({}))).error==="captcha"){
         setFeedback(t("أعد التحقق وحاول تاني.","Complete verification again and retry."));return;
       }
@@ -57,6 +61,7 @@ export default function ResetPasswordForm(){
     e.preventDefault();
     if(stage==="email"){await request();return;}
     if(busy||stage!=="code")return;
+    setStatus(undefined);
     const fields=new FormData(e.currentTarget);
     const password=fields.get("password");
     if(password!==fields.get("confirm")){
@@ -66,6 +71,7 @@ export default function ResetPasswordForm(){
     setBusy(true);setFeedback("");
     try{
       const r=await fetch("/api/auth/reset-password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,code,password})});
+      if(!r.ok)setStatus(r.status);
       const data=await r.json();
       if(r.ok){setStage("done");return;}
       if(data.error==="limit"){setFeedback(t("محاولات كتير. جرّب تاني بعد ١٥ دقيقة.","Too many attempts. Try again in 15 minutes."));return;}
@@ -100,15 +106,15 @@ export default function ResetPasswordForm(){
           {stage==="email"&&<Turnstile key={challengeRound} action="reset_password" en={en} onToken={setTurnstileToken}/>}
           <button type="submit" disabled={busy||(stage==="email"&&(waiting||(turnstileEnabled&&!turnstileToken)))} className={styles.primary}>{busy?t("جارٍ المتابعة…","Please wait…"):stage==="email"?(waiting?waitLabel:t("اطلب الكود","Request code")):t("حفظ كلمة المرور","Save password")}</button>
         </form>
-        <div role="status" className={styles.notice}>{feedback}</div>
+        <div role="status" className={styles.notice}>{withStatus(status,feedback)}</div>
         {stage==="code"&&<div className={styles.switcher}>
           <button type="button" className={styles.link} disabled={busy||waiting} onClick={()=>{
             if(turnstileEnabled){
-              setStage("email");
+              setStage("email");setStatus(undefined);
               setFeedback(t("أعد التحقق لإرسال كود جديد.","Complete verification to request a new code."));
             }else void request();
           }}>{waiting?waitLabel:t("إعادة إرسال الكود","Resend code")}</button>{" · "}
-          <button type="button" className={styles.link} disabled={busy} onClick={()=>{setStage("email");setFeedback("");}}>{t("تغيير البريد","Change email")}</button>
+          <button type="button" className={styles.link} disabled={busy} onClick={()=>{setStage("email");setStatus(undefined);setFeedback("");}}>{t("تغيير البريد","Change email")}</button>
         </div>}
         <div className={styles.switcher}><Link href={"/"+lang+"/login"} className={styles.link}>{t("رجوع لتسجيل الدخول","Back to login")}</Link></div>
       </>}

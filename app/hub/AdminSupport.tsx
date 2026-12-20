@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Inbox, MailOpen, RefreshCw } from "lucide-react";
@@ -30,6 +31,10 @@ function date(value: Summary["received"]) {
 }
 
 function errorText(code: unknown, en: boolean) {
+  return withStatus(code, supportMessage(code, en));
+}
+
+function supportMessage(code: unknown, en: boolean) {
   if (code === 401 || code === 403) return en ? "Only staff can open the support inbox." : "صندوق الدعم متاح لفريق الإدارة بس.";
   if (code === 404) return en ? "This message is no longer available." : "الرسالة دي مش متاحة دلوقتي.";
   if (code === 409) return en ? "This message has changed. Refresh and try again." : "حالة الرسالة اتغيّرت. حدّثها وحاول تاني.";

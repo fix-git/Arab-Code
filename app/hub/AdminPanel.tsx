@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
@@ -62,7 +63,7 @@ function AdminAccount({ person, actor, access, onChange, onModeration, onDeleted
             ? t("افتح صفحة الإدارة من رابط عرب كود الأساسي وحدّث الصفحة قبل ما تحاول تاني.",
               "Open Admin on the main Arab Code domain and refresh before trying again.")
             : errorMessage(response.status, en);
-        setFeedback({ text, error: true, activationGuide: error === "target_email_unverified" });
+        setFeedback({ text:withStatus(response.status,text), error: true, activationGuide: error === "target_email_unverified" });
         return;
       }
       const data: { ok?: boolean } = await response.json();
@@ -154,7 +155,7 @@ function AdminAccounts() {
     try {
       const response = await fetch("/api/admin/users?" + new URLSearchParams({ q: term }));
       if (!response.ok) {
-        setError(errorMessage(response.status, en));
+        setError(withStatus(response.status,errorMessage(response.status, en)));
         return;
       }
       const data = await response.json();

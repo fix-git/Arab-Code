@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 import { supportAddress } from "../../lib/support-mail";
 import OAuthAppLogo from "../hub/OAuthAppLogo";
 import Waiting, { rememberSignup } from "./Waiting";
@@ -41,7 +42,12 @@ export default function LoginForm({
   const { lang, en, t } = preferences;
   const [pending,setPending] = useState<ReturnType<typeof rememberSignup>>(null);
   const [register, setRegister] = useState(startRegistration);
-  const [notice, setNotice] = useState<Notice | null>(error ? "oauth" : null);
+  const [status,setStatus] = useState<number>();
+  const [notice, showNotice] = useState<Notice | null>(error ? "oauth" : null);
+  function setNotice(next: Notice | null, code?: number) {
+    setStatus(code);
+    showNotice(next);
+  }
   const [busy, setBusy] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [challengeRound,nextChallenge]=useState(0);
@@ -91,13 +97,14 @@ export default function LoginForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...body, lang, authorization: action.startsWith("start/") ? application?.query : undefined }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!data) { setNotice("service",res.status);setBusy(false);return; }
       if (res.status === 403 && data.appealOnly === true) {
         window.location.replace("/" + lang + "/appeals");
         return;
       }
       if (!res.ok) {
-        setNotice(Object.hasOwn(messages, data.error) ? data.error : "service");
+        setNotice(Object.hasOwn(messages, data.error) ? data.error : "service",res.status);
         setBusy(false);
         return;
       }
@@ -288,7 +295,7 @@ export default function LoginForm({
           <a className={styles.link} href={`/${lang}/reset-password`} target={application ? "_blank" : undefined} rel="noopener noreferrer">{t("نسيت كلمة المرور؟","Forgot password?")}</a>
         </div>}
         <div role="status" className={styles.notice}>
-          {notice && messages[notice]}
+          {notice && withStatus(status,messages[notice])}
         </div>
         <div className={styles.switcher}>
           {register

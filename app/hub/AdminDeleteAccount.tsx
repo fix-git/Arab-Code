@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
@@ -22,7 +23,7 @@ export default function AdminDeleteAccount({handle,deleted}: {handle:string; del
     const issue=t("ما قدرناش نكمّل الحذف. حدّث الصفحة وتأكد من حالة الحساب قبل ما تحاول تاني.","Deletion could not be confirmed. Refresh and check the account before trying again.");
     try {
       const response=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({handle})});
-      if (!response.ok) {setError(response.status===403?permission:issue);return;}
+      if (!response.ok) {setError(withStatus(response.status,response.status===403?permission:issue));return;}
       const {proof,count}=await response.json() as {proof?:string;count?:number};
       if (!proof || typeof count!=="number" || !Number.isSafeInteger(count) || count<0) throw Error();
       const n=new Intl.NumberFormat(en?"en":"ar-EG").format(count);
@@ -39,10 +40,10 @@ export default function AdminDeleteAccount({handle,deleted}: {handle:string; del
         body:JSON.stringify({handle,proof,confirmation:"@"+handle})});
       if (!removed.ok) {
         const {error:code}=await removed.json().catch(()=>({}));
-        setError(code==="busy"?
+        setError(withStatus(removed.status,code==="busy"?
           t("في تعديل شغّال على صور الحساب. استنّى دقيقتين وحاول تاني.","This account’s photos are being updated. Wait two minutes and try again.") :
           code==="stale"?t("تأكيد الحذف انتهى. افتح التأكيد من جديد.","The deletion confirmation expired. Open it again.") :
-          removed.status===403?permission:issue);
+          removed.status===403?permission:issue));
         return;
       }
       if ((await removed.json()).ok!==true) throw Error();

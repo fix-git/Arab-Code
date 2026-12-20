@@ -1,3 +1,4 @@
+import { failureStatus } from "../../../lib/error-status";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { appealProof } from "../../../lib/auth/session";
@@ -16,8 +17,8 @@ export default async function AppealsPage({params}:Params) {
   let data: {appeals: Appeal[]; limited: boolean} | null;
   try {
     data = await store({op:"appealMine",...proof});
-  } catch {
-    return <MemberAppeals lang={lang} limited={proof.limited} failure initial={[]} />;
+  } catch (error) {
+    return <MemberAppeals lang={lang} limited={proof.limited} failure={failureStatus(error,503)} initial={[]} />;
   }
   if (!data) redirect("/" + lang + "/login");
   return <MemberAppeals lang={lang} limited={data.limited} initial={data.appeals} />;

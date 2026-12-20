@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -24,9 +25,9 @@ function AdminAppealRow({row,onResolve,scope}:{row: Appeal; onResolve:()=>void; 
       const res=await fetch("/api/admin/appeals?scope="+scope,{
         method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:row.id,reply,decision}),
       });
-      if (!res.ok) throw Error();
+      if (!res.ok) throw res.status;
       onResolve();
-    } catch {setFeedback(t("تعذّر حفظ الرد. ممكن يكون مشرف تاني رد قبلك. حدّث القائمة وحاول تاني.","Could not save the reply. Another reviewer may have already responded. Refresh the list and try again."));}
+    } catch (code) {setFeedback(withStatus(code,t("تعذّر حفظ الرد. ممكن يكون مشرف تاني رد قبلك. حدّث القائمة وحاول تاني.","Could not save the reply. Another reviewer may have already responded. Refresh the list and try again.")));}
     finally {setPending(false);}
   }
   return <li className="ac-box ac-appeal-card">
@@ -55,7 +56,7 @@ function AdminAppealRow({row,onResolve,scope}:{row: Appeal; onResolve:()=>void; 
 export function AdminAppeals({scope}: {scope:AppealScope}) {
   const { t,en }=useText();
   const [rows,setRows]=useState<Appeal[]>([]);
-  const [failure,setFailure]=useState(false);
+  const [failure,setFailure]=useState<unknown>();
   const [pending,setPending]=useState(true);
   const [revision,setRevision]=useState(0);
   const [tab,setTab]=useState<"open"|"resolved">("open");
@@ -63,11 +64,11 @@ export function AdminAppeals({scope}: {scope:AppealScope}) {
   useEffect(()=>{
     const controller=new AbortController();
     fetch("/api/admin/appeals?scope="+scope,{cache:"no-store",signal:controller.signal}).then(async res=>{
-      if(!res.ok) throw Error();
+      if(!res.ok) throw res.status;
       const data=await res.json();
       if(!Array.isArray(data.appeals)) throw Error();
-      if(!controller.signal.aborted) {setRows(data.appeals);setFailure(false);}
-    }).catch(()=>{if(!controller.signal.aborted) setFailure(true);})
+      if(!controller.signal.aborted) {setRows(data.appeals);setFailure(undefined);}
+    }).catch(error=>{if(!controller.signal.aborted) setFailure(error);})
       .finally(()=>{if(!controller.signal.aborted) setPending(false);});
     return ()=>controller.abort();
   },[scope,revision]);
@@ -86,7 +87,7 @@ export function AdminAppeals({scope}: {scope:AppealScope}) {
       <button type="button" className="ac-soft" disabled={pending} onClick={refresh}>{t("تحديث القائمة","Refresh list")}</button>
     </div>
     {feedback && <p role="status">{feedback}</p>}
-    {failure ? <p role="alert">{t("تعذّر تحميل الاستئنافات.","Appeals could not be loaded.")}</p> :
+    {failure ? <p role="alert">{withStatus(failure,t("تعذّر تحميل الاستئنافات.","Appeals could not be loaded."))}</p> :
       pending ? <AdminLoading en={en} variant="appeals"/> :
       shown.length ? <ul className="ac-appeal-list">{shown.map(row=><AdminAppealRow key={row.id} row={row} scope={scope} onResolve={()=>{setFeedback(t("تم حفظ الرد الخاص.","Private reply saved."));refresh();}} />)}</ul> :
       <AdminEmpty icon={FileText} title={t("مفيش استئنافات في القائمة دي.","There are no appeals in this list.")}/>}

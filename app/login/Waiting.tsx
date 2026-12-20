@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useState } from "react";
 import { CircleCheck, Mail, MailWarning, RefreshCw } from "lucide-react";
@@ -36,6 +37,7 @@ export function Activated({ en, signedIn, authorization }: { en: boolean; signed
 
 export default function Waiting({initial}: {initial?: WaitingInfo}) {
   const {lang,en,t} = usePreferences();
+  const [status,setStatus]=useState<number>();
   const [state,setState] = useState<"pending"|"expired"|"missing"|"offline"|"limited"|"active">("pending");
   const [signedIn,setSignedIn] = useState(false);
   const [authorization,setAuthorization] = useState<string>();
@@ -68,12 +70,13 @@ export default function Waiting({initial}: {initial?: WaitingInfo}) {
           headers: {"Content-Type":"application/json"}, body: JSON.stringify({receipt}),
         });
         if (stopped) return;
+        setStatus(response.ok ? undefined : response.status);
         if (response.status === 410 || response.status === 400 || response.status === 429) {
           stopped = true;
           setState(response.status === 429 ? "limited" : response.status === 410 ? "expired" : "missing");
           return;
         }
-        if (!response.ok) throw Error();
+        if (!response.ok) {setState("offline");return;}
         const result = await response.json();
         if (stopped) return;
         if (result.activated === true) {
@@ -82,7 +85,7 @@ export default function Waiting({initial}: {initial?: WaitingInfo}) {
           setState("active");
         } else setState("pending");
       } catch {
-        if (!stopped) setState("offline");
+        if (!stopped) {setStatus(undefined);setState("offline");}
       } finally {
         inFlight = false;
         if (!controller.signal.aborted) setBusy(false);
@@ -114,6 +117,7 @@ export default function Waiting({initial}: {initial?: WaitingInfo}) {
     <main className={styles.card+" "+styles.activationCard}>
       {state === "active" ? <Activated en={en} signedIn={signedIn} authorization={authorization} /> : <>
         <div className={styles.stamp} aria-hidden="true">{unavailable ? <MailWarning/> : <Mail/>}</div>
+        {unavailable && <strong dir="ltr">{status ?? 400}</strong>}
         <h1>{unavailable
           ? (state === "expired" ? t("انتهت مهلة التفعيل","Activation window expired") : t("لا يوجد طلب تفعيل هنا","No pending signup here"))
           : t("راجع بريدك الإلكتروني","Check your email")}</h1>
@@ -123,8 +127,8 @@ export default function Waiting({initial}: {initial?: WaitingInfo}) {
             <p className={styles.sub}>{t("افتح رسالة عرب كود واضغط «تأكيد البريد الإلكتروني»، وبعدين اكتب كلمة المرور اللي اخترتها وقت التسجيل.","Open the Arab Code email, select “Confirm email” and enter the password you chose at signup.")}</p>
             <div role="status" className={styles.progress}>
               <span aria-hidden="true"/>
-              {state === "offline" ? t("تعذّر الاتصال. هنحاول تاني تلقائيًا.","Connection lost. Retrying automatically.")
-                : state === "limited" ? t("محاولات كتير. راجع بريدك أو سجّل دخولك بعد التفعيل.","Too many checks. Sign in after activation.")
+              {state === "offline" ? withStatus(status,t("تعذّر التحقق. هنحاول تاني تلقائيًا.","Could not check activation. Retrying automatically."))
+                : state === "limited" ? withStatus(status,t("محاولات كتير. راجع بريدك أو سجّل دخولك بعد التفعيل.","Too many checks. Sign in after activation."))
                 : t("في انتظار تأكيد البريد","Waiting for confirmation")}
             </div>
             <p className={styles.fine}>{t("الرابط صالح لمدة ٣٠ دقيقة. لو مش لاقي الرسالة، راجع البريد غير المرغوب فيه.","The link lasts 30 minutes. Check your spam folder if you can’t find it.")}</p>

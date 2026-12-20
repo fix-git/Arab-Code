@@ -10,6 +10,6 @@ export default function OAuthAppLogo({ name, logo,color }: { name: string; logo?
     {!show&&<bdi>{Array.from(name.trim())[0]?.toUpperCase() || "↗"}</bdi>}
     {show &&
       /* eslint-disable-next-line @next/next/no-img-element */
-      <img alt="" width={80} height={80} src={`/api/oauth/logo/${encodeURIComponent(logo!)}`} onError={() => setFailed(logo!)}/>}
+      <img ref={img=>{if(img?.complete && !img.naturalWidth)setFailed(logo!);}} alt="" width={80} height={80} src={`/api/oauth/logo/${encodeURIComponent(logo!)}`} onError={() => setFailed(logo!)}/>}
   </span>;
 }

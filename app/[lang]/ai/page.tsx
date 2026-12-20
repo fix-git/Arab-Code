@@ -1,3 +1,5 @@
+import { StatusPage } from "../../StatusPage";
+import { failureStatus } from "../../../lib/error-status";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "../../../lib/auth/session";
@@ -22,7 +24,8 @@ export default async function Assistant({ params,searchParams }: Props) {
   const shared=articleShare(lang,query.article);
   const model=helpAgent(query.agent);
   const article=shared&&model?{slug:shared.slug,draft:shared.agentPrompt,model:model.id}:undefined;
-  const user = await currentUser();
+  const user = await currentUser().catch((error: unknown) => ({ failure: failureStatus(error, 503) }));
+  if (user && "failure" in user) return <StatusPage lang={lang} status={user.failure} />;
   if (!user) {
     if(!shared||!model)redirect("/"+lang+"/login");
     const en=lang==="en";

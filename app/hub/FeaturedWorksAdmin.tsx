@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Search,Star} from "lucide-react";
 import {useText} from "./Components";
@@ -24,10 +25,10 @@ export default function FeaturedWorksAdmin(){
     setLoading(true);setLoadError("");
     try{
       const r=await fetch("/api/admin/featured?"+new URLSearchParams({q:term}),{cache:"no-store"});
-      if(!r.ok)throw Error();
+      if(!r.ok)throw r.status;
       const out=await r.json();
       if(pending===generation.current)setRows(out.works);
-    }catch{if(pending===generation.current)setLoadError(t("تعذّر تحميل الأعمال.","Could not load works."));}
+    }catch(error){if(pending===generation.current)setLoadError(withStatus(error,t("تعذّر تحميل الأعمال.","Could not load works.")));}
     finally{if(pending===generation.current)setLoading(false);}
   }
   useEffect(()=>{void load("");return()=>{++generation.current;};},[]);
@@ -36,10 +37,10 @@ export default function FeaturedWorksAdmin(){
     setBusy(true);setFeedback("");
     try{
       const r=await fetch("/api/admin/featured",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});
-      if(r.status===409){setFeedback(t("الترتيب مستخدم أو العمل لم يعد متاحًا للتثبيت.","That rank is in use or the work is no longer eligible."));return;}
-      if(!r.ok)throw Error();
+      if(r.status===409){setFeedback(withStatus(r.status,t("الترتيب مستخدم أو العمل لم يعد متاحًا للتثبيت.","That rank is in use or the work is no longer eligible.")));return;}
+      if(!r.ok)throw r.status;
       setFeedback(t("تم الحفظ.","Saved."));await load(query);
-    }catch{setFeedback(t("ماقدرناش نحفظ التغيير.","Could not save the change."));}
+    }catch(error){setFeedback(withStatus(error,t("ماقدرناش نحفظ التغيير.","Could not save the change.")));}
     finally{setBusy(false);}
   }
   function schedule(e:FormEvent){e.preventDefault();if(selected)void change({id:selected,rank:Number(rank),expiresAt:Date.now()+Number(days)*86400000});}

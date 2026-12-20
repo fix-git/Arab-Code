@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -638,7 +639,7 @@ export default function Chat({ storageKey, article }: { storageKey: string; arti
                       )}
                       {turn.phase === "error" && (
                         <p className="talk-error" role="alert">
-                          {errorText(turn.error)}
+                          {withStatus(turn.error,errorText(turn.error))}
                         </p>
                       )}
                       {turn.phase === "length" && (
