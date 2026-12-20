@@ -31,6 +31,7 @@ if (verify) process.env.ARAB_TEST_EMAIL_OUT = join(out, "message.json");
 const server = spawn(
   process.execPath,
   [
+    ...(name === "oauth" ? ["--trace-deprecation"] : []),
     "--import",
     "./tests/fixtures.mts",
     "node_modules/next/dist/bin/next",

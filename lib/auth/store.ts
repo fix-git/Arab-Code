@@ -1,6 +1,6 @@
 import "server-only";
-import { recordBackend } from "../backend-metrics";
-import { sendCommand, StoreResponseError } from "./store-transport";
+import { recordBackend } from "../backend-metrics.ts";
+import { sendCommand, StoreResponseError } from "./store-transport.ts";
 import { createPrivateKey, sign } from "node:crypto";
 import type { Command } from "../../db/worker";
 import { securityEvent } from "../security-log.ts";
