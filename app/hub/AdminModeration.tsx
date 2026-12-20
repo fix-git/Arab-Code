@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -39,12 +40,17 @@ export async function readModeration(view: View, q = "", signal?: AbortSignal): 
 }
 
 export function adminError(code: unknown, en: boolean) {
+  return withStatus(code, adminErrorText(code, en));
+}
+
+function adminErrorText(code: unknown, en: boolean) {
   switch (code) {
     case 400: return en ? "Check the details and try again." : "راجع التفاصيل وحاول تاني.";
     case 401:
     case 403: return en ? "You don’t have permission for this action." : "معندكش صلاحية للإجراء ده.";
     case 404: return en ? "This item is no longer available." : "العنصر ده مش موجود دلوقتي.";
     case 409: return en ? "This item has changed. Refresh and try again." : "العنصر اتغيّر. حدّث الصفحة وحاول تاني.";
+    case 422: return en ? "Reduce the number of recipients and try again." : "قلّل عدد المستلمين وحاول تاني.";
     case 429: return en ? "Too many requests. Wait a moment and try again." : "طلبات كتير. استنى شوية وحاول تاني.";
     default: return en ? "Could not complete the request. Try again." : "تعذّر تنفيذ الطلب. حاول تاني.";
   }

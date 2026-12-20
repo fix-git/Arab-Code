@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { ChevronLeft, ChevronRight, Search, SearchX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -50,7 +51,7 @@ export function Explore({ base, sources, send }: { base: Snapshot; sources: stri
         if (!Array.isArray(page.items)) throw 503;
         if (!ctrl.signal.aborted) setResult({ key, page });
       } catch (error) {
-        if (!ctrl.signal.aborted) setResult({ key, error: typeof error === "number" ? error : 503 });
+        if (!ctrl.signal.aborted) setResult({ key, error: typeof error === "number" ? error : 0 });
       }
     }, term && !after ? 260 : 0);
     return () => {
@@ -105,8 +106,8 @@ export function Explore({ base, sources, send }: { base: Snapshot; sources: stri
     <div aria-busy={!current} className="ac-explore-page">
       {!current ? <div className="ac-explore-loading" role="status" aria-label={t("جارٍ تحميل الأعمال", "Loading works")}>
         {Array.from({ length: 6 }, (_, i) => <div key={i} className="ac-box" aria-hidden />)}
-      </div> : current.error ? <div className="ac-box ac-explore-empty">
-        <p role="alert">{error}</p>
+      </div> : current.error !== undefined ? <div className="ac-box ac-explore-empty">
+        <p role="alert">{withStatus(current.error,error)}</p>
         <button className="ac-soft" type="button" onClick={() => retry(n => n + 1)}>{t("حاول مجددًا", "Try again")}</button>
       </div> : !items.length ? <div className="ac-box ac-explore-empty">
         <SearchX aria-hidden />

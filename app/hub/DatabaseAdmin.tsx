@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 import {useEffect,useState} from "react";
 import {Database,RefreshCw} from "lucide-react";
 import {useText} from "./Components";
@@ -10,21 +11,17 @@ export default function DatabaseAdmin(){
   const {t,en}=useText();
   const [step,setStep]=useState(0);
   const [result,setResult]=useState<DatabaseHealth>();
-  const [failure,setFailure]=useState<"unavailable"|"forbidden">();
+  const [failure,setFailure]=useState<number|"unavailable">();
   useEffect(()=>{
     const controller=new AbortController();
     void (async()=>{
       try{
         const r=await fetch("/api/admin/database",{cache:"no-store",signal:controller.signal});
-        if(r.status===403){
-          if(!controller.signal.aborted)setFailure("forbidden");
-          return;
-        }
-        if(!r.ok)throw Error();
+        if(!r.ok)throw r.status;
         const payload=await r.json();
         if(payload.available!==true||!Array.isArray(payload.tables)||!Array.isArray(payload.migrations))throw Error();
         if(!controller.signal.aborted)setResult(payload);
-      }catch{if(!controller.signal.aborted)setFailure("unavailable");}
+      }catch(error){if(!controller.signal.aborted)setFailure(typeof error==="number" ? error : "unavailable");}
     })();
     return ()=>controller.abort();
   },[step]);
@@ -45,7 +42,7 @@ export default function DatabaseAdmin(){
       <button type="button" className="ac-soft" onClick={refresh} disabled={!result&&!failure}><RefreshCw size={15} aria-hidden/> {t("إعادة الفحص","Check again")}</button>
     </div>
     {!result&&!failure&&<AdminLoading en={en} variant="database"/>}
-    {failure&&<p className="ac-box ac-db-error" role="alert">{failure==="forbidden"?t("الفحص متاح لفريق الإدارة بس.","Only staff can view this check."):t("ماقدرناش نكمّل الفحص حاليًا. جرّب تاني.","The database check could not finish. Try again.")}</p>}
+    {failure&&<p className="ac-box ac-db-error" role="alert">{withStatus(failure,failure===403?t("الفحص متاح لفريق الإدارة بس.","Only staff can view this check."):t("ماقدرناش نكمّل الفحص حاليًا. جرّب تاني.","The database check could not finish. Try again."))}</p>}
     {result&&<>
       <div className="ac-db-metrics">
         <div className="ac-box"><small>{t("الاتصال","Connection")}</small><strong>{t("استجاب للفحص","Responded to check")}</strong></div>

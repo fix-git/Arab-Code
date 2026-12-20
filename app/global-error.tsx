@@ -1,14 +1,15 @@
 "use client";
+import { failureStatus } from "../lib/error-status";
+import { StatusPage } from "./StatusPage";
 
-// Last-resort boundary for failures in the root layout itself. Renders its
-// own html/body (required by Next.js for global-error) with both languages.
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ error, reset }: { error: Error; reset: () => void }) {
+  // The root layout and router context may both be unavailable.
+  const en = typeof window !== "undefined" && /^\/en(?:\/|$)/.test(window.location.pathname);
+  const lang = en ? "en" : "ar";
   return (
-    <html lang="ar" dir="rtl">
-      <body style={{ fontFamily: "system-ui, sans-serif", textAlign: "center", padding: 48 }}>
-        <h1>حدث خطأ غير متوقع · Something went wrong</h1>
-        <p>جرّب مرة أخرى من فضلك. · Please try again.</p>
-        <button type="button" onClick={() => reset()}>حاول مرة أخرى · Try again</button>
+    <html lang={lang} dir={en ? "ltr" : "rtl"}>
+      <body style={{ margin: 0 }}>
+        <StatusPage lang={lang} status={failureStatus(error)} reset={reset} />
       </body>
     </html>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { ChevronLeft, ChevronRight, LockKeyhole, Search, X } from "lucide-react";
 import Link from "next/link";
@@ -37,6 +38,7 @@ function ConnectionResults({ handle, kind, viewer, run, term, t, path }: ListPro
 }) {
   const [rows, setRows] = useState<Person[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
+  const [failure,setFailure] = useState<unknown>();
   const [status, setStatus] = useState<"loading" | "ready" | "private" | "error">("loading");
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -58,7 +60,7 @@ function ConnectionResults({ handle, kind, viewer, run, term, t, path }: ListPro
         }
         return;
       }
-      if (!r.ok) throw new Error();
+      if (!r.ok) throw r.status;
       const result: Page = await r.json();
       // Never trust the payload shape: a malformed body must land in the
       // error state, not crash the render tree.
@@ -73,8 +75,8 @@ function ConnectionResults({ handle, kind, viewer, run, term, t, path }: ListPro
         setCursor(result.nextCursor);
         setStatus("ready");
       }
-    } catch {
-      if (!controller.signal.aborted) setStatus("error");
+    } catch (error) {
+      if (!controller.signal.aborted) {setFailure(error);setStatus("error");}
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
@@ -117,7 +119,7 @@ function ConnectionResults({ handle, kind, viewer, run, term, t, path }: ListPro
 
   return <div className="ac-connections-results" aria-busy={busy || status === "loading"}>
     {status === "loading" && <p role="status">{t("جارٍ التحميل…", "Loading…")}</p>}
-    {status === "private" && <p role="status"><LockKeyhole size={19} aria-hidden />{t("صاحب الحساب مخلي قائمة اللي بيتابعهم خاصة.", "This account’s following list is private.")}</p>}
+    {status === "private" && <p role="status"><LockKeyhole size={19} aria-hidden />{withStatus(403,t("صاحب الحساب مخلي قائمة اللي بيتابعهم خاصة.", "This account’s following list is private."))}</p>}
     {!!rows.length && <ul>{rows.map(person => <li key={person.handle}>
       <Link className="ac-person" href={path("u/" + person.handle)} onClick={event => {
         if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) event.currentTarget.closest("dialog")?.close();
@@ -136,7 +138,7 @@ function ConnectionResults({ handle, kind, viewer, run, term, t, path }: ListPro
     </li>)}</ul>}
     {actionError && <p role="alert">{t("المتابعة ما اتغيّرتش. جرّب تاني.", "Couldn’t update the follow. Try again.")}</p>}
     {status === "ready" && !rows.length && <p role="status">{term ? t("مفيش نتائج للبحث ده.", "No matching accounts.") : kind === "followers" ? t("مفيش متابعين لسه.", "No followers yet.") : t("القائمة فاضية.", "This list is empty.")}</p>}
-    {status === "error" && <p role="status">{t("تعذّر تحميل القائمة.", "Couldn’t load the list.")}</p>}
+    {status === "error" && <p role="status">{withStatus(failure,t("تعذّر تحميل القائمة.", "Couldn’t load the list."))}</p>}
     {cursor ? <button className="ac-soft ac-connections-more" type="button" disabled={busy} onClick={more}>
       {busy ? t("جارٍ التحميل…", "Loading…") : status === "error" ? t("جرّب تاني", "Try again") : t("عرض المزيد", "Load more")}
     </button> : status === "error" && <button className="ac-soft ac-connections-more" type="button" onClick={() => {

@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import OAuthApps from "./OAuthApps";
 import { supportAddress } from "../../lib/support-mail";
@@ -201,7 +202,7 @@ export default function Portal({
                         "Check your inputs and file sizes.",
                       )
                     : t("تعذّر الحفظ. أعد المحاولة.", "Could not save. Retry.");
-        notify(err);
+        notify(withStatus(res.status,err));
         return null;
       }
       const value = await res.json();

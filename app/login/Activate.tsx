@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -13,6 +14,7 @@ export default function Activate({ lang }: { lang: "ar" | "en" }) {
   const [token, setToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [status,setStatus] = useState<number>();
   const [outcome, setOutcome] = useState<"registered" | "username" | null>(null);
   const [success,setSuccess] = useState(false);
   const loaded = useRef(false);
@@ -29,6 +31,7 @@ export default function Activate({ lang }: { lang: "ar" | "en" }) {
     const password = new FormData(event.currentTarget).get("password");
     setBusy(true);
     setError("");
+    setStatus(undefined);
     try {
       const res = await fetch("/api/auth/activate", {
         method: "POST",
@@ -45,6 +48,7 @@ export default function Activate({ lang }: { lang: "ar" | "en" }) {
         } catch { /* Other tabs also recheck on focus and a timer. */ }
         return;
       }
+      setStatus(res.status);
       if (res.status === 410) {
         setToken("");
         return;
@@ -83,6 +87,7 @@ export default function Activate({ lang }: { lang: "ar" | "en" }) {
         <div className={styles.activationIcon} aria-hidden="true">
           {invalid ? <MailWarning /> : <MailCheck />}
         </div>
+        {(outcome || invalid) && <strong dir="ltr">{status ?? 400}</strong>}
         <h1>
           {outcome === "registered"
             ? (en ? "This email is already registered" : "البريد ده متسجّل بالفعل")
@@ -127,7 +132,7 @@ export default function Activate({ lang }: { lang: "ar" | "en" }) {
         ) : token === null ? (
           <p className={styles.sub} role="status">{en ? "Checking the link…" : "جارٍ التحقق من الرابط…"}</p>
         ) : null}
-        {error && <p className={styles.notice} role="alert">{error}</p>}
+        {error && <p className={styles.notice} role="alert">{withStatus(status,error)}</p>}
         {outcome !== "registered" && (
           <div className={styles.switcher}>
             <Link href={"/" + lang + "/login"} className={styles.link}>

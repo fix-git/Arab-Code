@@ -1,0 +1,123 @@
+.page {
+  --bg: var(--paper, #faf9f6);
+  --fg: var(--ink, #1a1a17);
+  --soft: var(--sub, #595954);
+  --line: var(--border, #dedad4);
+  --tone: #a64e32;
+  --label: white;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse 42rem 25rem at 50% 35%, #cc785c13, transparent 75%), var(--bg);
+  color: var(--fg);
+  display: grid;
+  place-items: center;
+  padding: 32px 18px;
+  box-sizing: border-box;
+  font-family: "Space Grotesk Variable", "Vazirmatn Variable", system-ui, sans-serif;
+}
+:global(html.dark) .page {
+  --tone: #eea88e;
+  --label: #251611;
+}
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme-preference])) .page {
+    --bg: #10100f;
+    --fg: #faf9f6;
+    --soft: #bebbb4;
+    --line: #423c39;
+    --tone: #eea88e;
+    --label: #251611;
+  }
+}
+.content {
+  width: min(100%, 480px);
+  text-align: center;
+  overflow-wrap: anywhere;
+  padding-block-end: 6vh;
+}
+.brand,
+.actions > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.brand {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+}
+.brand img {
+  border-radius: 8px;
+  background: white;
+}
+.number {
+  margin: 38px auto 16px;
+  font-weight: 700;
+  font-size: clamp(74px, 22vw, 116px);
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--tone);
+}
+.number::before,
+.number::after {
+  display: inline-block;
+  font: 500 0.43em/1 monospace;
+  vertical-align: middle;
+  opacity: 0.5;
+  letter-spacing: -0.08em;
+}
+.number::before {
+  content: "<";
+  margin-inline-end: 0.28em;
+}
+.number::after {
+  content: "/>";
+  margin-inline-start: 0.26em;
+}
+.number[data-status="offline"] {
+  font-size: clamp(42px, 12vw, 68px);
+}
+.content h1 {
+  font-size: clamp(1.45rem, 6vw, 1.95rem);
+  margin: 0;
+  line-height: 1.45;
+}
+.content p {
+  color: var(--soft);
+  line-height: 1.75;
+  margin: 10px 0 25px;
+  font-size: 1rem;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.actions > * {
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.95rem;
+  min-height: 46px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 8px 18px;
+  cursor: pointer;
+  background: var(--bg);
+}
+.actions > :first-child {
+  color: var(--label);
+  background: var(--tone);
+  border-color: transparent;
+}
+.actions svg {
+  width: 18px;
+  height: 18px;
+}
+.actions > *:hover {
+  filter: brightness(0.92);
+}

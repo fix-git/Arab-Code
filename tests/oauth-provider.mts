@@ -130,6 +130,14 @@ const oldCallbackCode=await issue();
 await expect(await jsonPost(apps,develop,{...changed,redirect:redirect+"/new"}),200);
 await expect(await jsonPost(apps,develop,changed),200);
 await expect(await redeem(first,oldCallbackCode),400);
+const invalid = await http("/ar/oauth/authorize?client_id=bad");
+const invalidHtml = await invalid.text();
+assert.match(invalidHtml,/data-status="400"/);
+assert.doesNotMatch(invalidHtml,/name="decision"|name="approval"/);
+for (const lang of ["ar","en"]) {
+  const missing = await http("/"+lang+"/unknown-page");
+  assert.equal(missing.status,404);
+}
 const draft=query(first);
 const guest=await http("/en/oauth/authorize?"+draft.q+"&picture=share");
 const login=await guest.text();
@@ -142,6 +150,9 @@ await expect(await jsonPost("/api/auth/start/github","",{authorization:redirect}
 const page=await http("/en/oauth/authorize?"+draft.q,{headers:{Cookie:member}});
 assert.equal(page.status,200);const html=await page.text();assert.match(html,/client\.example\.invalid/);
 assert.match(html,/Demo Member/);assert.match(html,/member-demo/);assert.match(html,/\/api\/profile\/photo\/a{32}/);
+assert.match(html,/About this external app/);
+assert.match(html,/Your Arab Code account/);
+assert.match(html,/Allow sign-in/);
 assert.match(html,/studio-demo/);assert.match(html,/Fewer than 10 Arab Code users/);
 assert.match(html,/Created less than a day ago/);assert.match(html,/Personal user data/);
 assert.doesNotMatch(html,/Email address/);

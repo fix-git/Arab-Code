@@ -1,4 +1,5 @@
 "use client";
+import { withStatus } from "../../lib/error-status";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Laptop, LockKeyhole, LogOut, RefreshCw } from "lucide-react";
@@ -14,7 +15,7 @@ const moment = (seconds: number, en: boolean) =>
 export default function AccountSecuritySettings({ provider }: { provider: string }) {
   const { t, en } = useText();
   const [devices, setDevices] = useState<Device[] | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>();
   const [refreshing, setRefreshing] = useState(false);
   const [operation, setOperation] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -25,15 +26,15 @@ export default function AccountSecuritySettings({ provider }: { provider: string
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     setRefreshing(true);
-    setLoadError(false);
+    setLoadError(undefined);
     try {
       const response = await fetch(endpoint, { cache: "no-store", signal });
-      if (!response.ok) throw new Error();
+      if (!response.ok) throw response.status;
       const data = await response.json() as { sessions: Device[] };
       if (!Array.isArray(data.sessions)) throw new Error();
       if (!signal?.aborted) setDevices(data.sessions);
-    } catch {
-      if (!signal?.aborted) setLoadError(true);
+    } catch (error) {
+      if (!signal?.aborted) setLoadError(error);
     } finally {
       if (!signal?.aborted) setRefreshing(false);
     }
@@ -61,14 +62,14 @@ export default function AccountSecuritySettings({ provider }: { provider: string
       const { response } = await mutate(action === "others"
         ? { action: "revokeOthers" }
         : { action: "revoke", id: action });
-      if (!response.ok) throw new Error();
+      if (!response.ok) throw response.status;
       setConfirmation("");
       setDeviceStatus(action === "others"
         ? t("تم تسجيل الخروج من الأجهزة التانية.", "Signed out of your other devices.")
         : t("تم تسجيل الخروج من الجلسة.", "Signed out of this session."));
       await refresh();
-    } catch {
-      setDeviceStatus(t("ما قدرناش ننهي الجلسة. حدّث القائمة وجرّب تاني.", "Couldn't end the session. Refresh the list and try again."));
+    } catch (code) {
+      setDeviceStatus(withStatus(code,t("ما قدرناش ننهي الجلسة. حدّث القائمة وجرّب تاني.", "Couldn't end the session. Refresh the list and try again.")));
     } finally {
       setOperation("");
     }
@@ -92,13 +93,13 @@ export default function AccountSecuritySettings({ provider }: { provider: string
         currentPassword: String(fields.get("currentPassword") ?? ""),
       });
       if (!response.ok) {
-        setPasswordStatus(data.error === "credentials"
+        setPasswordStatus(withStatus(response.status,data.error === "credentials"
           ? t("كلمة السر الحالية غير صحيحة.", "The current password is incorrect.")
           : data.error === "password_policy"
             ? t("اختار كلمة سر مختلفة عن الحالية، ١٥ حرفًا على الأقل.", "Choose a different password with at least 15 characters.")
             : data.error === "limit"
               ? t("محاولات كثيرة. جرّب تاني بعد شوية.", "Too many attempts. Try again later.")
-              : t("تعذّر تغيير كلمة السر. جرّب تاني.", "Couldn't change the password. Try again."));
+              : t("تعذّر تغيير كلمة السر. جرّب تاني.", "Couldn't change the password. Try again.")));
         return;
       }
       form.reset();
@@ -159,7 +160,7 @@ export default function AccountSecuritySettings({ provider }: { provider: string
         </button>
       </div>
       {refreshing && !devices && <p className="ac-security-message" role="status">{t("جاري تحميل الأجهزة…", "Loading devices…")}</p>}
-      {loadError && <p className="ac-security-message" role="status">{t("تعذّر تحميل قائمة الأجهزة.", "Couldn't load your devices.")}</p>}
+      {!!loadError && <p className="ac-security-message" role="status">{withStatus(loadError,t("تعذّر تحميل قائمة الأجهزة.", "Couldn't load your devices."))}</p>}
       {devices && (
         <ul className="ac-security-devices" aria-label={t("الجلسات النشطة", "Active sessions")}>
           {devices.map((device) => (
