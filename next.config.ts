@@ -1,5 +1,19 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  webpack(config, { isServer, webpack }) {
+    if (isServer) {
+      // Embed the pinned classic script in the runner bundle. Serverless
+      // deployments need no node_modules filesystem access at request time.
+      config.plugins.push(new webpack.DefinePlugin({
+        __ARAB_THREE_R128_BASE64__: JSON.stringify(
+          readFileSync(join(process.cwd(), "node_modules/three/build/three.min.js"), "base64"),
+        ),
+      }));
+    }
+    return config;
+  },
   devIndicators: false,
   poweredByHeader: false,
   async headers() {
