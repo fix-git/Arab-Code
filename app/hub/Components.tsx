@@ -73,15 +73,31 @@ function CardThumbnail({ id, revision, title }: { id: string; revision: number; 
     observer.observe(anchor.current);
     return () => observer.disconnect();
   }, []);
+  const [markup, setMarkup] = useState("");
+  useEffect(() => {
+    if (!visible) return;
+    const controller = new AbortController();
+    setMarkup("");
+    fetch(`/project-thumbnail?id=${encodeURIComponent(id)}&v=${revision}`, {
+      signal: controller.signal, credentials: "omit", redirect: "error",
+    }).then(async response => {
+      if (response.status !== 200) return;
+      const html = await response.text();
+      if (!controller.signal.aborted && html.startsWith("<!doctype html><html")) {
+        setMarkup(html.replace("<!doctype html>", `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`));
+      }
+    }).catch(() => { /* Keep the project cover on network failure. */ });
+    return () => controller.abort();
+  }, [visible, id, revision]);
   return (
     <div className="ac-card-preview" ref={anchor} aria-hidden="true" inert>
-      {visible && (
+      {markup && (
         <iframe
           title={title}
           tabIndex={-1}
           sandbox=""
           referrerPolicy="no-referrer"
-          src={`/project-thumbnail?id=${encodeURIComponent(id)}&v=${revision}`}
+          srcDoc={markup}
         />
       )}
     </div>
