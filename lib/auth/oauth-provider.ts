@@ -102,7 +102,12 @@ export function oauthServer(session?:string, approved?:Scope, sharePicture=false
       !timingSafeEqual(Buffer.from(digest(secret)),Buffer.from(row.secret_hash))))return null;
     return clientInfo(row);
   },
-  async validateScope(_user,_client,wanted){return approved && wanted?.join(" ")===approved ? wanted : false;},
+  async validateScope(user,_client,wanted){
+    // The library revalidates during exchange. Only the stored code supplies
+    // the approved scope at that point, never fields from the token request.
+    const expected=session ? approved : user.approved;
+    return wanted?.length && wanted.join(" ")===expected ? wanted : false;
+  },
   async generateAuthorizationCode(){return random();},
   async generateAccessToken(){return random();},
   async saveAuthorizationCode(code,client,user) {
