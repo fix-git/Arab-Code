@@ -45,3 +45,7 @@ Do not pass secrets to the checker. It fails closed if provider data cannot prov
 - Promote only the ready Vercel deployment whose Git commit is exactly `$SHA`, after the Worker comparison and D1 checks pass. Confirm the expected production alias points to this deployment.
 - Smoke-check the usual entry points without mutations: landing page, public work, auth/guest routing and protected staff page. A staging account can test signed flows without affecting members. Track the actual production frontend and Worker IDs with the release record.
 - If a safety or compatibility check fails, hold the release. Use the recorded prior deployment and its compatible Worker for rollback; assess any data migration separately instead of automatically rewinding it.
+
+## Account email registry release
+
+Apply only `db/account-email-unique.sql` once before the paired Worker and app update. Verify the added column and both partial indexes. The preceding app remains able to sign into existing accounts on the new Worker, but it cannot create human accounts, so keep the paired frontend cutover short. New human registration is fail-closed while the app indexes encrypted legacy OAuth profiles; signed batches compare the exact encrypted snapshot and return no private values to visitors. Check only aggregate pending counts. Existing duplicates are not merged or removed. Rollback retains the additive schema; rolling back to the old Worker restores its old signup behavior.

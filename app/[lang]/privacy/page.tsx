@@ -79,8 +79,8 @@ export default async function PrivacyPage({ params }: Props) {
           "When you use GitHub, we read your account ID, username and email list to select your verified primary email. We use these details to create your account and recognize you when you return. We do not request access to private repositories.",
         ),
         t(
-          "عند التسجيل بالبريد الإلكتروني، تقدّم اسم مستخدم وعنوان بريد وكلمة مرور. نخزّن قيمة مُجزّأة لكلمة المرور باستخدام scrypt. لا نحفظ كلمة المرور نفسها. لكل طريقة تسجيل حساب مستقل حتى لو استخدمت نفس البريد.",
-          "If you register by email, you provide a username, email address and password. We store a salted scrypt hash of the password and never save the password itself. Different sign-in methods create separate accounts even when you use the same email address.",
+          "عند التسجيل بالبريد الإلكتروني، تقدّم اسم مستخدم وعنوان بريد وكلمة مرور. نخزّن قيمة مُجزّأة لكلمة المرور باستخدام scrypt. لا نحفظ كلمة المرور نفسها. لا يمكن إنشاء حساب جديد بعنوان بريد مرتبط بحساب موجود. لا نربط الحسابات الحالية تلقائيًا.",
+          "If you register by email, you provide a username, email address and password. We store a salted scrypt hash of the password and never save the password itself. An email already associated with an account cannot be used to create another one. Existing accounts are not automatically linked.",
         ),
       ],
     },

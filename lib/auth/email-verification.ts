@@ -9,6 +9,8 @@ import { emailVerificationRequired } from "../security-config";
 import { accountSender, activationMail } from "./account-mail";
 import { recordHealth } from "../record-platform-health";
 
+import { emailKey, registerAccount } from "./account-email";
+
 const purpose = "signup-email-v1";
 const lifetime = 30 * 60 * 1000;
 
@@ -123,17 +125,20 @@ export async function confirmSignup(req: NextRequest, input: Record<string, unkn
       ? issue(req, json({ ok: true }), flipped.id)
       : json({ error: "credentials" }, 401);
   }
-  const user = await store<{ id: string } | null>({
+  const key = emailKey(pending.email);
+  const user = await registerAccount({
     op: "create",
     provider: "email",
     id: pending.signupId ?? randomUUID(),
-    subject: index("email", pending.email),
+    subject: key,
+    emailKey: key,
     username: index("username", pending.name.toLowerCase()),
     password: pending.hash,
     profile: seal("profile", { name: pending.name, email: pending.email }),
     verified: 1,
   });
-  if (!user) {
+  if (!user || !("id" in user)) {
+    if (user?.reason === "email_taken") return json({ error: "already_registered" }, 409);
     // Only after proving possession of the signup token and its password
     // distinguish a used link from a username claimed in the meantime.
     const existing = await store<{ id: string } | null>({

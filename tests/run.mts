@@ -6,6 +6,8 @@ import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 const verify = process.argv.includes("--verify-email");
 const name = process.argv.find(arg => arg.startsWith("--suite="))?.slice(8);
+if (!name && !verify) process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS = "1";
+if (name === "appeals" || name === "comment-actions") process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS = "github";
 const suites = {
   appeals: () => import("./appeals.mts"),
   moderation: () => import("./safety-moderation.mts"),
@@ -22,6 +24,7 @@ if (name) {
 }
 if (name === "guardian" || name === "comment-actions") process.env.ARAB_TEST_SAFETY_REPORTS = "1";
 if (name === "oauth") {
+  process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS = "google";
   process.env.ARAB_OAUTH_PROVIDER = "1";
   await import("./backend-reliability.mts");
 }

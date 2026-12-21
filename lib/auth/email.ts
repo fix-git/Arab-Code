@@ -9,6 +9,8 @@ import { issue, json, throttle } from "./session";
 import { store } from "./store";
 import { requiresEmailVerification, sendSignupVerification, waitingResponse } from "./email-verification";
 
+import { accountEmailTaken, registerAccount } from "./account-email";
+
 type EmailInput = { email?: unknown; username?: unknown; password?: unknown; lang?: unknown; turnstileToken?: unknown };
 export async function emailAuth(
   req: NextRequest,
@@ -45,7 +47,7 @@ export async function emailAuth(
     const hash = await passwordHash(password);
     if (requiresEmailVerification()) {
       const [emailTaken, nameTaken] = await Promise.all([
-        store<{ id: string } | null>({ op: "lookup", key: lookup }),
+        accountEmailTaken(lookup),
         store<{ id: string } | null>({
           op: "lookup",
           key: index("username", name.toLowerCase()),
@@ -60,17 +62,18 @@ export async function emailAuth(
       if (nameTaken) return json({ error: "username_taken" }, 409);
       return sendSignupVerification({ email, name, hash }, data.lang, req.nextUrl.origin);
     }
-    const user = await store<{ id: string } | null>({
+    const user = await registerAccount({
       op: "create",
       provider: "email",
       id: randomUUID(),
       subject: lookup,
+      emailKey: lookup,
       username: index("username", name.toLowerCase()),
       password: hash,
       profile: seal("profile", { name, email }),
       verified: 0,
     });
-    if (!user) return json({ error: "unavailable" }, 409);
+    if (!user || !("id" in user)) return json({ error: "unavailable" }, 409);
     id = user.id;
   } else {
     const user = await store<{ id: string; password_hash: string; provider: string; email_verified: number; profile_box: string } | null>({

@@ -131,7 +131,7 @@ export default function Waiting({initial}: {initial?: WaitingInfo}) {
                 : state === "limited" ? withStatus(status,t("محاولات كتير. راجع بريدك أو سجّل دخولك بعد التفعيل.","Too many checks. Sign in after activation."))
                 : t("في انتظار تأكيد البريد","Waiting for confirmation")}
             </div>
-            <p className={styles.fine}>{t("الرابط صالح لمدة ٣٠ دقيقة. لو مش لاقي الرسالة، راجع البريد غير المرغوب فيه.","The link lasts 30 minutes. Check your spam folder if you can’t find it.")}</p>
+            <p className={styles.fine}>{t("الرابط صالح لمدة ٣٠ دقيقة. لو عندك حساب بالفعل، سجّل الدخول بالطريقة اللي استخدمتها قبل كده.","The link lasts 30 minutes. If you already have an account, sign in with your original sign-in method.")}</p>
             {state !== "limited" && <button className={styles.primary} disabled={busy} type="button" onClick={()=>recheck(n=>n+1)}>
               <RefreshCw aria-hidden="true"/>{busy ? t("بنتحقق…","Checking…") : t("تحقّق من التفعيل","Check activation")}
             </button>}

@@ -83,7 +83,7 @@ export default async function Page({ params, searchParams }: Props) {
   if (!user) {
     return (
       <LoginForm
-        error={raw.error === "oauth"}
+        error={raw.error === "existing" ? "existing" : raw.error === "oauth"}
         startRegistration={false}
         google={configured("google")}
         github={configured("github")}

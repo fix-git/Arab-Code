@@ -22,7 +22,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
   const query = await searchParams;
   return (
     <LoginForm
-      error={query.error === "oauth"}
+      error={query.error === "existing" ? "existing" : query.error === "oauth"}
       startRegistration={query.mode === "register"}
       verifyEmail={requiresEmailVerification()}
       google={configured("google")}

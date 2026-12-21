@@ -9,6 +9,7 @@ registerHooks({
     return next(id, ctx);
   },
 });
+const { emailKey } = await import("../lib/auth/account-email.ts");
 const { store } = await import("../lib/auth/store.ts");
 import type { Command } from "../db/worker.ts";
 type A = Extract<Command, { op: "hub" }>["action"];
@@ -17,6 +18,7 @@ for (const id of ["alex", "kira"])
     op: "create",
     provider: "google",
     subject: id,
+    emailKey: emailKey(id+"@example.invalid"),
     profile: "fixture",
     verified: 1,
     password: null,

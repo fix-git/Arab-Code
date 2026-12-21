@@ -36,6 +36,7 @@ jobs:
           node tests/guardian-retry.mts
           node tests/agent-first-reply.mts
           node tests/explore.mts
+          node tests/account-email-unique.mts
           node tests/domain.mts
           node tests/profile-links.mts
           node tests/security-hardening.mts

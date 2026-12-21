@@ -17,6 +17,7 @@ type Notice =
   | "credentials"
   | "provider"
   | "oauth"
+  | "existing"
   | "limit"
   | "unavailable"
   | "username_taken"
@@ -31,7 +32,7 @@ export default function LoginForm({
   startRegistration,
   application,
 }: {
-  error: boolean;
+  error: boolean | "existing";
   google: boolean;
   github: boolean;
   verifyEmail: boolean;
@@ -43,7 +44,7 @@ export default function LoginForm({
   const [pending,setPending] = useState<ReturnType<typeof rememberSignup>>(null);
   const [register, setRegister] = useState(startRegistration);
   const [status,setStatus] = useState<number>();
-  const [notice, showNotice] = useState<Notice | null>(error ? "oauth" : null);
+  const [notice, showNotice] = useState<Notice | null>(error === "existing" ? "existing" : error ? "oauth" : null);
   function setNotice(next: Notice | null, code?: number) {
     setStatus(code);
     showNotice(next);
@@ -78,6 +79,7 @@ export default function LoginForm({
       "طريقة الدخول هذه غير مفعّلة بعد. يمكنك استخدام البريد الإلكتروني.",
       "This provider is not configured yet. You can use email instead.",
     ),
+    existing: t("البريد ده مرتبط بحساب موجود. سجّل الدخول بالطريقة اللي استخدمتها قبل كده.", "This email already belongs to an account. Sign in with your original sign-in method."),
     oauth: t(
       "لم يكتمل تسجيل الدخول. تأكد من توثيق بريدك لدى المزوّد، ثم حاول مجددًا.",
       "Sign-in was not completed. Check that your provider email is verified and try again.",

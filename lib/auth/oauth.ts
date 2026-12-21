@@ -5,7 +5,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { NextRequest, NextResponse } from "next/server";
 import { digest, index, random, seal, open } from "./crypto";
 import { origin, flags, throttle, issue, json, noStore } from "./session";
-import { store } from "./store";
+import { emailKey, registerAccount } from "./account-email";
 import { oauthEnabled, validatedOAuthRequest } from "./oauth-provider";
 
 type Provider = "github" | "google";
@@ -169,10 +169,10 @@ export async function complete(req: NextRequest, provider: Provider) {
   const params = req.nextUrl.searchParams;
   let lang = "ar";
   let authorization: string | undefined;
-  function finish(state: "normal" | "error" | "appeal") {
+  function finish(state: "normal" | "error" | "appeal" | "duplicate") {
     const path = state === "appeal" ? "/appeals"
-      : authorization ? "/oauth/authorize?" + authorization + (state === "error" ? "&error=oauth" : "")
-      : state === "normal" ? "/home" : "/login?error=oauth";
+      : authorization ? "/oauth/authorize?" + authorization + (state === "duplicate" ? "&error=existing" : state === "error" ? "&error=oauth" : "")
+      : state === "normal" ? "/home" : "/login?error=" + (state === "duplicate" ? "existing" : "oauth");
     const destination = "/" + lang + path;
     const response = NextResponse.redirect(new URL(destination, origin), {
       status: 303,
@@ -201,16 +201,18 @@ export async function complete(req: NextRequest, provider: Provider) {
     )
       return finish("error");
     const { subject, email, name } = await identity(a, code);
-    const user = await store<{ id: string }>({
+    const user = await registerAccount({
       op: "create",
       id: randomUUID(),
       provider,
       subject: index(provider, subject),
+      emailKey: emailKey(email),
       username: null,
       profile: seal("profile", { email, name: name.slice(0, 80) }),
       password: null,
       verified: 1,
     });
+    if (!user || !("id" in user)) return finish(user?.reason === "email_taken" ? "duplicate" : "error");
     return await issue(req, finish("normal"), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined, () => finish("appeal"));
   } catch {
     return finish("error");

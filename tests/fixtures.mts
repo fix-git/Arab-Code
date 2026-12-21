@@ -362,7 +362,7 @@ globalThis.fetch = async (input, init) => {
     const jwt = await new SignJWT({
       nonce,
       email_verified: true,
-      email: "qa@example.invalid",
+      email: ["1","google"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "") ? "qa-google@example.invalid" : "qa@example.invalid",
       name: "Example",
     })
       .setProtectedHeader({ alg: "RS256", kid: "test" })
@@ -378,7 +378,7 @@ globalThis.fetch = async (input, init) => {
     return Response.json({ id: 123456, login: "fixture" });
   if (url === "https://api.github.com/user/emails")
     return Response.json([
-      { email: "qa@example.invalid", primary: true, verified: true },
+      { email: ["1","github"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "") ? "qa-github@example.invalid" : "qa@example.invalid", primary: true, verified: true },
     ]);
   if (
     req.url.startsWith("http://localhost:") ||

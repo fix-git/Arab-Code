@@ -76,3 +76,25 @@ assert.equal(duplicateName.status, 409);
 assert.equal((await duplicateName.json()).error, "username_taken");
 assert.equal((await post("login", user)).status, 200);
 console.log("PASS signup waits for email ownership, confirmation requires original password, and replay cannot create another account.");
+
+async function providerSignIn(provider: "google" | "github") {
+  const start = await post("start/" + provider, { lang:"en" });
+  assert.equal(start.status,200);
+  const fields = new URL((await start.json()).url).searchParams;
+  const proof = fields.get("code_challenge") + "." + (fields.get("nonce") || "");
+  return fetch(base + "/api/auth/callback/" + provider + "?" + new URLSearchParams({
+    code:proof, state:fields.get("state")!,
+  }),{ redirect:"manual",headers:{cookie:start.headers.getSetCookie().find(s=>s.startsWith("__Host-arab-oauth="))!.split(";")[0]} });
+}
+const google = await providerSignIn("google");
+assert.match(google.headers.get("location") ?? "", /\/en\/home$/);
+const previousMail = readFileSync(process.env.ARAB_TEST_EMAIL_OUT!,"utf8");
+const takenGoogle = await post("register",{...user,email:" QA@EXAMPLE.INVALID ",username:"different_google_name"});
+assert.equal(takenGoogle.status,202);
+assert.deepEqual(Object.keys(await takenGoogle.json()).sort(),Object.keys(signup).sort());
+assert.equal(readFileSync(process.env.ARAB_TEST_EMAIL_OUT!,"utf8"),previousMail);
+const github = await providerSignIn("github");
+assert.match(github.headers.get("location") ?? "", /\/en\/login\?error=existing$/);
+assert.ok(!github.headers.getSetCookie().some(s=>s.startsWith("__Host-arab-session=")));
+assert.match((await providerSignIn("google")).headers.get("location") ?? "", /\/en\/home$/);
+console.log("PASS cross-provider duplicate blocked, no activation mail, and original Google login still works");

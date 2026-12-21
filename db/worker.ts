@@ -1,3 +1,4 @@
+import { accountEmailRegistry, createAccount, type EmailRegistryCommand } from "./account-email-unique.ts";
 import {guardianRetry,readGuardianCoverage,type GuardianRetryCommand} from "./guardian-retry.ts";
 import { publicExplorePage, type ExploreCommand } from "./explore.ts";
 import {oauthStore,type OAuthProviderCommand} from "./oauth-provider.ts";
@@ -469,6 +470,7 @@ export type Command =
     }
   | HubCommand
   | { op: "limit"; bucket: string; seconds: number }
+  | EmailRegistryCommand
   | { op: "lookup"; key: string }
   | { op: "verifyEmail"; id: string; password: string }
   | {
@@ -480,6 +482,7 @@ export type Command =
       profile: string;
       password: string | null;
       verified: number;
+      emailKey?: string;
     }
   | { op: "issue"; id: string; hash: string; previous: string; device?: string; expectedPassword?: string; googleOwnerKey?: string }
   | { op: "deviceSessions" | "passwordRecord"; hash: string }
@@ -1331,25 +1334,10 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         cmd.id, cmd.password,
       ).first();
     }
-    case "create": {
-      const insert = `INSERT INTO users(id,provider,subject_key,username_key,profile_box,password_hash,email_verified)
-      VALUES(?,?,?,?,?,?,?)`;
-      // Never match two providers by email. Returning users are identified by the immutable provider id.
-      const conflict =
-        cmd.provider === "email"
-          ? " ON CONFLICT DO NOTHING"
-          : " ON CONFLICT(subject_key) DO UPDATE SET profile_box=excluded.profile_box,email_verified=excluded.email_verified WHERE users.provider=excluded.provider";
-      return sql(
-        insert + conflict + " RETURNING id",
-        cmd.id,
-        cmd.provider,
-        cmd.subject,
-        cmd.username,
-        cmd.profile,
-        cmd.password,
-        cmd.verified,
-      ).first();
-    }
+    case "accountEmailTaken": case "accountEmailBackfillList": case "accountEmailBackfillSet":
+      return accountEmailRegistry(sql, cmd);
+    case "create":
+      return createAccount(sql, cmd);
     case "issue": {
       // Authenticate the password snapshot again at insertion. An in-flight
       // sign-in using a password just replaced cannot create a fresh session.
