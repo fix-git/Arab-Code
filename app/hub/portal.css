@@ -1576,6 +1576,7 @@
     pre,
     hr,
     .ac-bio-table,
+    .ac-bio-important,
     .ac-bio-heading
   ) {
   margin: 0 0 14px;
@@ -1650,6 +1651,7 @@
   height: auto;
   vertical-align: middle;
   margin-block: 3px;
+  margin-inline-end: 4px;
 }
 .ac-bio blockquote {
   color: var(--sub);
@@ -1734,31 +1736,36 @@
 .ac-bio-table tr:nth-child(even) {
   background: var(--paper);
 }
+.ac-bio-table:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}
+.ac-bio-important {
+  --important: #7137aa;
+  border-inline-start: 3px solid var(--important);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--important) 8%, var(--panel));
+  padding: 10px 14px;
+}
+:root.dark .ac-bio-important {
+  --important: #c79afa;
+}
+.ac-bio .ac-bio-important-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--important);
+  font-weight: 680;
+  margin: 0 0 6px;
+}
+.ac-bio-important-title svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
 @container (max-width: 580px) {
-  .ac-bio-table[data-wide] :is(table, tbody, tfoot, tr, td) {
-    display: block;
-  }
-  .ac-bio-table[data-wide] thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .ac-bio-table[data-wide] td {
-    border-inline-end: 0;
-    padding: 10px 12px;
-  }
-  .ac-bio-table[data-wide] tbody:first-of-type tr:first-child td:first-child {
-    border-top: 0;
-  }
-  .ac-bio-table[data-wide] td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    font-weight: 680;
-    margin-bottom: 2px;
-  }
   .ac-bio-table :is(td, th) {
+    min-width: 7.5rem;
     padding: 8px;
     font-size: 13px;
   }

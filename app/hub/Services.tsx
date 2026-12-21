@@ -125,7 +125,7 @@ export function EditProfilePage({
         </div>
         {preview ? (
           <div className="ac-bio-preview">
-            <Bio text={bio || t("لم تكتب نبذة بعد.", "Your bio is empty.")} />
+            <Bio lang={en ? "en" : "ar"} text={bio || t("لم تكتب نبذة بعد.", "Your bio is empty.")} />
           </div>
         ) : (
           <textarea

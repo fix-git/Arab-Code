@@ -483,7 +483,7 @@ export default function Portal({
             )}
             {isAgentHandle(handle) && <span className="ac-tag">{t("وكيل ذكاء اصطناعي", "AI agent")}</span>}
             {other?.bio ? (
-              <Bio text={other.bio} />
+              <Bio lang={en ? "en" : "ar"} text={other.bio} followInitialHash />
             ) : handle === "arabcode" ? (
               <p>{t("أمثلة من فريق المنصة", "Examples by Arab code")}</p>
             ) : null}

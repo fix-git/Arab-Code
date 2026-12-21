@@ -1,54 +1,21 @@
-import { marked } from "marked";
-import { Fragment, useMemo, type ReactNode } from "react";
-import { bioImageOrigins } from "../../lib/bio-images";
+import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
+import { bioMarkdown } from "./bio-markdown";
+import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { bioImageSource } from "../../lib/bio-images";
 
-type ElementNode = {
-  nodeType: number;
-  rawTagName?: string;
-  rawText: string;
-  childNodes: ElementNode[];
-  rawAttributes: Record<string, string | undefined>;
-};
-// Next bundles this inert HTML parser. Use the same parser on the server
-// and client, without attaching the untrusted markup to a browser document.
-const {
-  parse,
-}: {
-  parse(
-    html: string,
-    options: {
-      lowerCaseTagName: boolean;
-      blockTextElements: Record<string, boolean>;
-    },
-  ): ElementNode;
-} = require("next/dist/compiled/node-html-parser");
+type RawNode = DefaultTreeAdapterMap["childNode"];
+type ElementNode = DefaultTreeAdapterMap["element"];
 
-function entities(value: string) {
-  const names: Record<string, string> = {
-    amp: "&",
-    lt: "<",
-    gt: ">",
-    quot: '"',
-    apos: "'",
-    nbsp: "\u00a0",
-  };
-  return value.replace(
-    /&(amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[\da-fA-F]{1,6});/g,
-    (raw, key: string) => {
-      if (key[0] !== "#") return names[key];
-      const code =
-        key[1] === "x" ? parseInt(key.slice(2), 16) : Number(key.slice(1));
-      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
-        ? String.fromCodePoint(code)
-        : raw;
-    },
-  );
+const element = (node: RawNode): node is ElementNode =>
+  "tagName" in node && node.namespaceURI === "http://www.w3.org/1999/xhtml";
+
+function content(node: RawNode): string {
+  if ("value" in node && node.nodeName === "#text") return node.value;
+  return element(node) ? node.childNodes.map(content).join("") : "";
 }
 
 function attr(node: ElementNode, key: string) {
-  const attrs = node.rawAttributes;
-  const value = Object.hasOwn(attrs, key) ? attrs[key] : undefined;
-  return typeof value === "string" ? entities(value) : undefined;
+  return node.attrs.find(({ name, namespace }) => name === key && !namespace)?.value;
 }
 
 function safeURL(raw: string | undefined) {
@@ -65,6 +32,7 @@ function safeURL(raw: string | undefined) {
 }
 function slug(text: string) {
   return text
+    .normalize("NFC")
     .toLowerCase()
     .trim()
     .replace(/[\uFE0E\uFE0F]/g, "")
@@ -77,41 +45,33 @@ function alignment(value?: string) {
     : undefined;
 }
 
-function thumbnail(node: ElementNode, key: number) {
-  const url = safeURL(attr(node, "src"));
-  const alt = attr(node, "alt") || "";
-  if (
-    !url ||
-    !bioImageOrigins.some(
-      (origin) =>
-        url.origin === origin ||
-        (origin.endsWith("/") && url.href.startsWith(origin)),
-    )
-  )
-    return alt;
-  const width = attr(node, "width") || "";
-  const height = attr(node, "height") || "";
-  const size = /^(?:[1-9]\d?|100)%$/.test(width)
+function widthValue(width = "") {
+  return /^(?:[1-9]\d?|100)%$/.test(width)
     ? width
     : /^[1-9]\d{0,3}$/.test(width)
       ? Number(width)
       : undefined;
-  const h = !size && /^[1-9]\d{0,2}$/.test(height) ? Number(height) : undefined;
+}
+
+function thumbnail(node: ElementNode, key: number) {
+  const src = bioImageSource(attr(node, "src"));
+  const alt = attr(node, "alt") || "";
+  if (!src) return alt;
   return (
     <img
       key={key}
-      src={url.href}
+      src={src}
       alt={alt}
       title={attr(node, "title")}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
-      style={{ width: size, height: h }}
+      style={{ width: widthValue(attr(node, "width")) }}
     />
   );
 }
 
-function renderBio(text: string) {
+function renderBio(text: string, importantLabel: string) {
   const ids = new Set<string>();
   const headingId = (label: string) => {
     const base = "bio-" + slug(label);
@@ -123,15 +83,15 @@ function renderBio(text: string) {
   // No HTML strings or user-provided attributes are passed through to React.
   // In particular, never forward handlers, styles, srcset, IDs or arbitrary tags.
   function render(
-    node: ElementNode,
+    node: RawNode,
     i: number,
     depth = 0,
     inLink = false,
   ): ReactNode {
     if (depth > 32) return null;
-    if (node.nodeType === 3) return entities(node.rawText);
-    if (node.nodeType !== 1) return null;
-    const tag = node.rawTagName;
+    if ("value" in node && node.nodeName === "#text") return node.value;
+    if (!element(node)) return null;
+    const tag = node.tagName;
     const children = () =>
       node.childNodes.map((child, index) =>
         render(child, index, depth + 1, inLink || tag === "a"),
@@ -146,6 +106,7 @@ function renderBio(text: string) {
         if (!inLink && href.startsWith("#")) {
           try {
             const hash = slug(decodeURIComponent(href.slice(1)));
+            if (!hash) return <span key={i}>{children()}</span>;
             return (
               <a key={i} href={"#bio-" + hash} title={title}>
                 {children()}
@@ -171,13 +132,12 @@ function renderBio(text: string) {
       }
       case "p":
       case "div":
-      case "center":
         return (
           <div
             key={i}
             className={tag === "p" ? "ac-bio-p" : "ac-bio-group"}
             dir="auto"
-            style={{ textAlign: tag === "center" ? "center" : align }}
+            style={{ textAlign: align }}
           >
             {children()}
           </div>
@@ -197,7 +157,7 @@ function renderBio(text: string) {
             role="heading"
             aria-level={Number(tag[1])}
             tabIndex={-1}
-            id={headingId(entities(node.rawText))}
+            id={headingId(content(node))}
           >
             {children()}
           </div>
@@ -226,15 +186,29 @@ function renderBio(text: string) {
       case "pre":
         return (
           <pre key={i} dir="ltr">
-            <code>{entities(node.rawText).replace(/\n$/, "")}</code>
+            <code>{content(node).replace(/\n$/, "")}</code>
           </pre>
         );
       case "code":
         return (
           <code key={i} dir="ltr">
-            {entities(node.rawText)}
+            {content(node)}
           </code>
         );
+      case "aside":
+        return attr(node, "data-gfm-important") === "true" ? (
+          <aside className="ac-bio-important" key={i} dir="auto">
+            <p className="ac-bio-important-title">
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M8 5.25v3.5" strokeLinecap="round" />
+                <circle cx="8" cy="8" r="6.25" />
+                <circle cx="8" cy="11" r=".65" fill="currentColor" stroke="none" />
+              </svg>
+              {importantLabel}
+            </p>
+            {children()}
+          </aside>
+        ) : null;
       case "blockquote":
         return (
           <blockquote dir="auto" key={i}>
@@ -264,7 +238,7 @@ function renderBio(text: string) {
           <li
             key={i}
             className={
-              node.childNodes.some((c) => c.rawTagName === "input")
+              node.childNodes.some((c) => element(c) && c.tagName === "input")
                 ? "ac-bio-task"
                 : undefined
             }
@@ -283,26 +257,26 @@ function renderBio(text: string) {
           />
         ) : null;
       case "table": {
-        const sections = node.childNodes.filter((n) =>
-          ["thead", "tbody", "tfoot"].includes(n.rawTagName || ""),
+        const sections = node.childNodes.filter(element).filter((n) =>
+          ["thead", "tbody", "tfoot"].includes(n.tagName),
         );
-        const rows = node.childNodes.filter((n) => n.rawTagName === "tr");
+        const rows = node.childNodes.filter(element).filter((n) => n.tagName === "tr");
         const headings =
           sections
-            .find((s) => s.rawTagName === "thead")
-            ?.childNodes.find((n) => n.rawTagName === "tr")
-            ?.childNodes.filter((c) => c.rawTagName === "th") ?? [];
+            .find((s) => s.tagName === "thead")
+            ?.childNodes.filter(element).find((n) => n.tagName === "tr")
+            ?.childNodes.filter(element).filter((c) => c.tagName === "th") ?? [];
         const wide =
-          headings.length >= 3 && headings.every((h) => h.rawText.trim());
-        const renderRows = (nodes: ElementNode[]) =>
-          nodes
-            .filter((n) => n.rawTagName === "tr")
+          headings.length >= 3 && headings.every((h) => content(h).trim());
+        const renderRows = (nodes: RawNode[]) =>
+          nodes.filter(element)
+            .filter((n) => n.tagName === "tr")
             .map((row, r) => (
               <tr key={r}>
-                {row.childNodes
-                  .filter((n) => n.rawTagName === "th" || n.rawTagName === "td")
+                {row.childNodes.filter(element)
+                  .filter((n) => n.tagName === "th" || n.tagName === "td")
                   .map((cell, c) => {
-                    const Cell = cell.rawTagName;
+                    const Cell = cell.tagName;
                     if (Cell !== "td" && Cell !== "th") return null;
                     return (
                       <Cell
@@ -310,12 +284,13 @@ function renderBio(text: string) {
                         dir="auto"
                         data-label={
                           wide && Cell === "td" && headings[c]
-                            ? entities(headings[c].rawText)
+                            ? content(headings[c])
                             : undefined
                         }
                         scope={Cell === "th" ? "col" : undefined}
                         style={{
-                          textAlign: alignment(attr(cell, "align")),
+                          textAlign: alignment(attr(cell, "align") ?? attr(row, "align") ?? attr(node, "align")),
+                          width: widthValue(attr(cell, "width")),
                         }}
                       >
                         {cell.childNodes.map((child, index) =>
@@ -332,13 +307,14 @@ function renderBio(text: string) {
             className="ac-bio-table"
             data-wide={wide || undefined}
             dir="auto"
+            tabIndex={0}
           >
-            <table>
+            <table style={{ width: widthValue(attr(node, "width")) }}>
               {sections.map((s, k) => {
                 const Section =
-                  s.rawTagName === "thead"
+                  s.tagName === "thead"
                     ? "thead"
-                    : s.rawTagName === "tfoot"
+                    : s.tagName === "tfoot"
                       ? "tfoot"
                       : "tbody";
                 return <Section key={k}>{renderRows(s.childNodes)}</Section>;
@@ -364,25 +340,36 @@ function renderBio(text: string) {
     }
   }
   try {
-    const html = marked.parse(text, { gfm: true, async: false });
-    // Some mobile keyboards substitute smart quotes inside README tags.
-    const normalized = html.replace(
-      /<(?:p|div|img|a|h[1-6])\s[^<>]*>/gi,
-      (tag) => tag.replace(/[“”]/g, '"').replace(/[‘’]/g, "'"),
-    );
-    return parse(normalized, {
-      lowerCaseTagName: true,
-      blockTextElements: { script: true, style: true },
-    }).childNodes.map((n, i) => render(n, i));
+    return parseFragment(bioMarkdown(text)).childNodes.map((n, i) => render(n, i));
   } catch {
     return <div className="ac-bio-plain">{text}</div>;
   }
 }
 
-export default function BioContent({ text }: { text: string }) {
-  const body = useMemo(() => renderBio(text), [text]);
+export default function BioContent({ text, lang, followInitialHash = false }: {
+  text: string;
+  lang: "ar" | "en";
+  followInitialHash?: boolean;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const body = useMemo(() => renderBio(text, lang === "ar" ? "مهم" : "Important"), [text, lang]);
+  useEffect(() => {
+    if (!followInitialHash) return;
+    const scroll = () => {
+      if (location.hash.length < 2) return;
+      try {
+        const fragment = decodeURIComponent(location.hash.slice(1));
+        const target = Array.from(root.current?.querySelectorAll(".ac-bio-heading[id]") ?? [])
+          .find((heading) => heading.id === fragment || heading.id === "bio-" + slug(fragment));
+        target?.scrollIntoView({ block: "start" });
+      } catch { /* Ignore malformed fragments. */ }
+    };
+    scroll();
+    window.addEventListener("hashchange", scroll);
+    return () => window.removeEventListener("hashchange", scroll);
+  }, [body, followInitialHash]);
   return (
-    <div className="ac-bio" dir="auto">
+    <div ref={root} className="ac-bio" dir="auto">
       {body}
     </div>
   );
