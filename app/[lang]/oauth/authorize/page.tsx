@@ -99,6 +99,10 @@ export default async function Page({ params, searchParams }: Props) {
     );
   }
 
+  // Affiliation is pinned to the registered OAuth client and callback, never to app-entered names or URLs.
+  const isArabAI =
+    client.id === "8tftwrupA6idGCIZ9Pzenn46_3tvjj15BYTJ6ixum5c" &&
+    fields.redirect_uri === "https://arabai.bmg-inc.web.id/api/auth/arabcode/callback";
   const rights = permissions(fields.scope);
   const details = !!client.show_details && !!(client.description || client.homepage);
   const handle = user.handle;
@@ -150,10 +154,12 @@ export default async function Page({ params, searchParams }: Props) {
             </summary>
             <div>
               <p>
-                {t(
-                  "التطبيق ده مش مملوك لعرب كود ومش تابع ليها.",
-                  "This app is not owned or operated by Arab Code.",
-                )}
+                {isArabAI
+                  ? t("Arab AI منصة تابعة لعرب كود.", "Arab AI is operated by Arab Code.")
+                  : t(
+                      "التطبيق ده مش مملوك لعرب كود ومش تابع ليها.",
+                      "This app is not owned or operated by Arab Code.",
+                    )}
               </p>
               {details && client.description && <p dir="auto">{client.description}</p>}
               {details && client.homepage && (
