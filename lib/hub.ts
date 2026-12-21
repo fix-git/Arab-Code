@@ -83,5 +83,5 @@ export const types = (t: T) => ({
   post: t("منشور", "Post"),
   product: t("منتج", "Product"),
 });
-export const maxBioLength = 5000;
+export const maxBioLength = 8000;
 export const maxBytes = 96000;

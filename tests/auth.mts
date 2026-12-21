@@ -280,7 +280,9 @@ console.log(
 const bio =
   "# Arab code\n\n> A modern platform to create, manage & deploy your apps — without the headache.\n\n![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)\n![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)\n![Made with Love](https://img.shields.io/badge/made%20with-%E2%9D%A4-red?style=for-the-badge)\n![Status](https://img.shields.io/badge/status-active-success?style=for-the-badge)\n\n[🚀 Get Started](#-getting-started) • [✨ Features](#-features) • [📖 Docs](#-documentation) • [💬 Support](#-support)\n\n## 🚀 Getting Started\n\n```bash\nnpm install\nnpm run dev\n```\n\n## ✨ Features\n\n- [x] **Markdown** & *Arabic*\n- [ ] ~~Test~~ [GitHub](https://github.com/)\n- [x] `npm run build`\n\n## 📖 Documentation\n\n| Feature | Status |\n| --- | :---: |\n| Preview | Ready |\n| Public accounts | Supported |\n\n## 💬 Support\n\n[![Docs](https://img.shields.io/badge/docs-read-blue)](https://github.com)\n[عن المشروع](#عن-المشروع)\n\n## عن المشروع\n\nنص تجريبي **بالعربية**.\n\n## عن المشروع\n\n<img src=x onerror=alert(1)>\n\n[unsafe](javascript:alert(1)) ![tracker](https://example.invalid/a.png)";
 assert.equal(await hub({ ...profile, bio }), 200);
-assert.equal(await hub({ ...profile, bio: "a".repeat(5001) }), 400);
+assert.equal(await hub({ ...profile, bio: "ن".repeat(8000) }), 200);
+assert.equal(await hub({ ...profile, bio: "ن".repeat(8001) }), 400);
+assert.equal(await hub({ ...profile, bio }), 200);
 for (const locale of ["en", "ar"]) {
   const response = await get("/" + locale + "/u/qatester");
   assert.equal(response.status, 200);
