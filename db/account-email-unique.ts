@@ -1,13 +1,13 @@
 const keyFormat = /^[A-Za-z0-9_-]{43}$/;
-const mailboxMatch = "((provider='email' AND subject_key=?) OR (provider IN ('google','github') AND account_email_key=?))";
-const pending = "provider IN ('google','github') AND account_email_key IS NULL";
+const mailboxMatch = "((provider='email' AND subject_key=?) OR (provider IN ('google','github','vanitasx') AND account_email_key=?))";
+const pending = "provider IN ('google','github','vanitasx') AND account_email_key IS NULL";
 type Sql = (q: string, ...args: (string | number | null)[]) => {
   first(): Promise<unknown>;
   run(): Promise<unknown>;
 };
 type Create = {
   id: string;
-  provider: "email" | "google" | "github";
+  provider: "email" | "google" | "github" | "vanitasx";
   subject: string;
   username: string | null;
   password: string | null;
@@ -48,7 +48,7 @@ export async function accountEmailRegistry(sql: Sql, cmd: EmailRegistryCommand) 
 
 export async function createAccount(sql: Sql, cmd: Create) {
   const validKey = typeof cmd.emailKey === "string" && keyFormat.test(cmd.emailKey);
-  const external = cmd.provider === "google" || cmd.provider === "github";
+  const external = cmd.provider === "google" || cmd.provider === "github" || cmd.provider === "vanitasx";
   if (external && !validKey) {
     // Rollout compatibility for callers on the old app release: an established
     // identity can still sign in, but cannot create or change a mailbox.

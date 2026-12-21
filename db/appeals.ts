@@ -25,7 +25,7 @@ export async function runAppeals(sql: Sql, cmd: AppealCommand, rights: Rights) {
     const row = await sql(
       `INSERT INTO appeal_sessions(token_hash,uid,expires_at)
        SELECT ?,u.id,unixepoch()+900 FROM users u WHERE u.id=? AND NOT ${rights.notBanned("u.id")}
-       AND ((? IS NULL AND u.provider IN ('google','github') AND u.email_verified=1)
+       AND ((? IS NULL AND u.provider IN ('google','github','vanitasx') AND u.email_verified=1)
           OR (u.provider='email' AND u.password_hash=?))
        RETURNING 1 ok`,
       cmd.hash, cmd.uid, cmd.expectedPassword ?? null, cmd.expectedPassword ?? null,

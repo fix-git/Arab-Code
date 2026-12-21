@@ -8,7 +8,7 @@ import { origin, flags, throttle, issue, json, noStore } from "./session";
 import { emailKey, registerAccount } from "./account-email";
 import { oauthEnabled, validatedOAuthRequest } from "./oauth-provider";
 
-type Provider = "github" | "google";
+type Provider = "github" | "google" | "vanitasx";
 type Attempt = {
   provider: Provider;
   state: string;
@@ -31,13 +31,21 @@ function config(provider: Provider) {
         token: "https://oauth2.googleapis.com/token",
         scope: "openid email profile",
       }
-    : {
-        id: process.env.GITHUB_CLIENT_ID,
-        secret: process.env.GITHUB_CLIENT_SECRET,
-        authorize: "https://github.com/login/oauth/authorize",
-        token: "https://github.com/login/oauth/access_token",
-        scope: "read:user user:email",
-      };
+    : provider === "vanitasx"
+      ? {
+          id: process.env.VANITASX_CLIENT_ID,
+          secret: process.env.VANITASX_CLIENT_SECRET,
+          authorize: "https://vanitasx.com/oauth/authorize",
+          token: "https://vanitasx.com/api/v1/oauth/token",
+          scope: "profile email",
+        }
+      : {
+          id: process.env.GITHUB_CLIENT_ID,
+          secret: process.env.GITHUB_CLIENT_SECRET,
+          authorize: "https://github.com/login/oauth/authorize",
+          token: "https://github.com/login/oauth/access_token",
+          scope: "read:user user:email",
+        };
 }
 function callback(provider: Provider) {
   return origin + "/api/auth/callback/" + provider;
@@ -101,7 +109,7 @@ async function identity(attempt: Attempt, code: string) {
   const { provider, verifier, nonce } = attempt;
   const settings = config(provider);
   if (!settings.secret || !settings.id) throw new Error("Provider disabled");
-  const token = await request<{ access_token?: string; id_token?: string }>(
+  const token = await request<{ access_token?: string; id_token?: string; data?: { access_token?: string } }>(
     settings.token,
     {
       method: "POST",
@@ -140,9 +148,44 @@ async function identity(attempt: Attempt, code: string) {
       name: typeof payload.name === "string" ? payload.name : "Google",
     };
   }
-  if (!token.access_token) throw new Error("Missing provider token");
+  const accessToken = token.access_token ?? token.data?.access_token;
+  if (!accessToken) throw new Error("Missing provider token");
+  if (provider === "vanitasx") {
+    // VanitasX (OAuth 2.0 + PKCE): the token endpoint is standard
+    // form-encoded authorization_code; identity comes from the OAuth
+    // userinfo endpoint, falling back to the session-profile endpoint.
+    const headers = {
+      Authorization: "Bearer " + accessToken,
+      Accept: "application/json",
+      "User-Agent": "Arab-code-auth",
+    };
+    const unwrap = (body: unknown): Record<string, unknown> => {
+      const boxed = body as { data?: unknown; user?: unknown } | null;
+      const value = boxed?.data ?? boxed?.user ?? body;
+      return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+    };
+    let profile: Record<string, unknown>;
+    try {
+      profile = unwrap(await request<unknown>("https://vanitasx.com/api/v1/oauth/userinfo", { headers }));
+    } catch {
+      profile = unwrap(await request<unknown>("https://vanitasx.com/api/v1/auth/me", { headers }));
+    }
+    const subject = profile.id ?? profile.sub;
+    const email = typeof profile.email === "string" ? profile.email : "";
+    const emailVerified = profile.emailVerified ?? profile.email_verified ?? profile.verified;
+    const name = [profile.name, profile.displayName, profile.display_name, profile.username]
+      .find((value): value is string => typeof value === "string" && value.length > 0);
+    if (
+      (typeof subject !== "string" && typeof subject !== "number") ||
+      !String(subject) ||
+      !email.includes("@") ||
+      emailVerified === false ||
+      !name
+    ) throw new Error("Missing verified identity");
+    return { subject: String(subject), email, name };
+  }
   const headers = {
-    Authorization: "Bearer " + token.access_token,
+    Authorization: "Bearer " + accessToken,
     Accept: "application/vnd.github+json",
     "User-Agent": "Arab-code-auth",
   };

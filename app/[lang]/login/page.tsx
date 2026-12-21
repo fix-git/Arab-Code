@@ -27,6 +27,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
       verifyEmail={requiresEmailVerification()}
       google={configured("google")}
       github={configured("github")}
+      vanitasx={configured("vanitasx")}
     />
   );
 }

@@ -32,6 +32,8 @@ Object.assign(process.env, {
   GOOGLE_CLIENT_SECRET: "test-only",
   GITHUB_CLIENT_ID: "github-test",
   GITHUB_CLIENT_SECRET: "test-only",
+  VANITASX_CLIENT_ID: "vanitasx-test",
+  VANITASX_CLIENT_SECRET: "test-only",
 });
 if (process.env.ARAB_TEST_AGENT_PROBE || process.env.ARAB_TEST_AGENT_REQUESTED) {
   process.env.ARAB_AGENT_MANUAL_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -345,6 +347,31 @@ globalThis.fetch = async (input, init) => {
         },
       ],
     });
+  if (url === "https://vanitasx.com/api/v1/oauth/token") {
+    const params = new URLSearchParams(await req.text());
+    assert.equal(params.get("grant_type"), "authorization_code");
+    assert.equal(params.get("client_id"), "vanitasx-test");
+    assert.equal(params.get("client_secret"), "test-only");
+    const [challenge] = params.get("code")!.split(".");
+    assert.equal(
+      createHash("sha256").update(params.get("code_verifier")!).digest("base64url"),
+      challenge,
+    );
+    return Response.json({ access_token: "vanitasx-fixture", token_type: "Bearer", expires_in: 3600 });
+  }
+  if (url === "https://vanitasx.com/api/v1/oauth/userinfo") {
+    assert.equal(req.headers.get("authorization"), "Bearer vanitasx-fixture");
+    return Response.json({
+      ok: true,
+      data: {
+        id: "vx-fixture-1",
+        email: "vanitas-fixture@example.invalid",
+        name: "Vanitas Fixture",
+        username: "vanitasfixture",
+        email_verified: true,
+      },
+    });
+  }
   if (
     url === "https://oauth2.googleapis.com/token" ||
     url === "https://github.com/login/oauth/access_token"

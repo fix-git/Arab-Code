@@ -8,7 +8,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { PasswordField } from "./PasswordField";
 import Turnstile,{turnstileEnabled} from "./Turnstile";
 import { Mark, usePreferences } from "../Preferences";
-import { GitHub, Google } from "./Providers";
+import { GitHub, Google, VanitasX } from "./Providers";
 import styles from "./login.module.css";
 
 type Notice =
@@ -28,6 +28,7 @@ export default function LoginForm({
   error,
   google,
   github,
+  vanitasx,
   verifyEmail,
   startRegistration,
   application,
@@ -35,6 +36,7 @@ export default function LoginForm({
   error: boolean | "existing";
   google: boolean;
   github: boolean;
+  vanitasx: boolean;
   verifyEmail: boolean;
   startRegistration: boolean;
   application?: {name:string; logo:string|null; color:string|null; host:string; query:string};
@@ -117,13 +119,13 @@ export default function LoginForm({
         return;
       }
       if (action.startsWith("start/")) {
-        // Only ever navigate to the two configured OAuth providers.
+        // Only ever navigate to a configured OAuth provider.
         let target: URL | null = null;
         try {
           target = new URL(data.url);
         } catch {}
         if (!target || target.protocol !== "https:" ||
-            !["accounts.google.com", "github.com"].includes(target.hostname)) {
+            !["accounts.google.com", "github.com", "vanitasx.com"].includes(target.hostname)) {
           setNotice("service");
           setBusy(false);
           return;
@@ -218,6 +220,18 @@ export default function LoginForm({
             {register
               ? t("إنشاء حساب باستخدام GitHub", "Sign up with GitHub")
               : t("المتابعة باستخدام GitHub", "Continue with GitHub")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              vanitasx ? send("start/vanitasx", {}) : setNotice("provider")
+            }
+          >
+            <VanitasX />
+            {register
+              ? t("إنشاء حساب باستخدام VanitasX", "Sign up with VanitasX")
+              : t("المتابعة باستخدام VanitasX", "Continue with VanitasX")}
           </button>
         </div>
         <div className={styles.divider}>{t("أو", "or")}</div>

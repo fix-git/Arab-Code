@@ -87,6 +87,7 @@ export default async function Page({ params, searchParams }: Props) {
         startRegistration={false}
         google={configured("google")}
         github={configured("github")}
+        vanitasx={configured("vanitasx")}
         verifyEmail={requiresEmailVerification()}
         application={{
           name: client.name,
