@@ -25,7 +25,7 @@ async function signIn() {
   const { url } = await started.json();
   const authorize = new URL(url);
   assert.equal(authorize.hostname, "vanitasx.com");
-  assert.equal(authorize.pathname, "/oauth/authorize");
+  assert.equal(authorize.pathname, "/oauth/consent");
   assert.equal(authorize.searchParams.get("client_id"), "vanitasx-test");
   assert.equal(authorize.searchParams.get("response_type"), "code");
   assert.equal(authorize.searchParams.get("code_challenge_method"), "S256");

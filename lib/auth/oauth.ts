@@ -35,7 +35,7 @@ function config(provider: Provider) {
       ? {
           id: process.env.VANITASX_CLIENT_ID,
           secret: process.env.VANITASX_CLIENT_SECRET,
-          authorize: "https://vanitasx.com/oauth/authorize",
+          authorize: "https://vanitasx.com/oauth/consent",
           token: "https://vanitasx.com/api/v1/oauth/token",
           scope: "profile email",
         }
@@ -109,7 +109,68 @@ async function identity(attempt: Attempt, code: string) {
   const { provider, verifier, nonce } = attempt;
   const settings = config(provider);
   if (!settings.secret || !settings.id) throw new Error("Provider disabled");
-  const token = await request<{ access_token?: string; id_token?: string; data?: { access_token?: string } }>(
+  if (provider === "vanitasx") {
+    // VanitasX documents a JSON token exchange (dashboard curl example):
+    // { grant_type, client_id, client_secret, code, redirect_uri, code_verifier }
+    // -> { access_token, token_type, expires_in }. Identity is read from
+    // the OAuth userinfo endpoint ({ sub, name, preferred_username, ... }),
+    // falling back to the session-profile endpoint when it lacks an email.
+    const tokenResponse = await fetch(settings.token, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        grant_type: "authorization_code",
+        client_id: settings.id,
+        client_secret: settings.secret,
+        code,
+        redirect_uri: callback(provider),
+        code_verifier: verifier,
+      }),
+      signal: AbortSignal.timeout(8000),
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (!tokenResponse.ok) throw new Error("Provider rejected request");
+    const tokenBody = (await tokenResponse.json()) as { access_token?: string; data?: { access_token?: string } };
+    const accessToken = tokenBody.access_token ?? tokenBody.data?.access_token;
+    if (!accessToken) throw new Error("Missing provider token");
+    const headers = {
+      Authorization: "Bearer " + accessToken,
+      Accept: "application/json",
+      "User-Agent": "Arab-code-auth",
+    };
+    const unwrap = (body: unknown): Record<string, unknown> => {
+      const boxed = body as { data?: unknown; user?: unknown } | null;
+      const value = boxed?.data ?? boxed?.user ?? body;
+      return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+    };
+    const readProfile = async (url: string) => unwrap(await request<unknown>(url, { headers }));
+    let profile: Record<string, unknown> = {};
+    try {
+      profile = await readProfile("https://vanitasx.com/api/v1/oauth/userinfo");
+    } catch {}
+    if (typeof profile.email !== "string" || !profile.email.includes("@")) {
+      try {
+        const mine = await readProfile("https://vanitasx.com/api/v1/auth/me");
+        for (const [field, value] of Object.entries(mine))
+          if (profile[field] === undefined) profile[field] = value;
+      } catch {}
+    }
+    const subject = profile.id ?? profile.sub;
+    const email = typeof profile.email === "string" ? profile.email : "";
+    const emailVerified = profile.emailVerified ?? profile.email_verified ?? profile.verified;
+    const name = [profile.name, profile.displayName, profile.display_name, profile.preferred_username, profile.username]
+      .find((value): value is string => typeof value === "string" && value.length > 0);
+    if (
+      (typeof subject !== "string" && typeof subject !== "number") ||
+      !String(subject) ||
+      !email.includes("@") ||
+      emailVerified === false ||
+      !name
+    ) throw new Error("Missing verified identity");
+    return { subject: String(subject), email, name };
+  }
+  const token = await request<{ access_token?: string; id_token?: string }>(
     settings.token,
     {
       method: "POST",
@@ -148,42 +209,8 @@ async function identity(attempt: Attempt, code: string) {
       name: typeof payload.name === "string" ? payload.name : "Google",
     };
   }
-  const accessToken = token.access_token ?? token.data?.access_token;
+  const accessToken = token.access_token;
   if (!accessToken) throw new Error("Missing provider token");
-  if (provider === "vanitasx") {
-    // VanitasX (OAuth 2.0 + PKCE): the token endpoint is standard
-    // form-encoded authorization_code; identity comes from the OAuth
-    // userinfo endpoint, falling back to the session-profile endpoint.
-    const headers = {
-      Authorization: "Bearer " + accessToken,
-      Accept: "application/json",
-      "User-Agent": "Arab-code-auth",
-    };
-    const unwrap = (body: unknown): Record<string, unknown> => {
-      const boxed = body as { data?: unknown; user?: unknown } | null;
-      const value = boxed?.data ?? boxed?.user ?? body;
-      return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-    };
-    let profile: Record<string, unknown>;
-    try {
-      profile = unwrap(await request<unknown>("https://vanitasx.com/api/v1/oauth/userinfo", { headers }));
-    } catch {
-      profile = unwrap(await request<unknown>("https://vanitasx.com/api/v1/auth/me", { headers }));
-    }
-    const subject = profile.id ?? profile.sub;
-    const email = typeof profile.email === "string" ? profile.email : "";
-    const emailVerified = profile.emailVerified ?? profile.email_verified ?? profile.verified;
-    const name = [profile.name, profile.displayName, profile.display_name, profile.username]
-      .find((value): value is string => typeof value === "string" && value.length > 0);
-    if (
-      (typeof subject !== "string" && typeof subject !== "number") ||
-      !String(subject) ||
-      !email.includes("@") ||
-      emailVerified === false ||
-      !name
-    ) throw new Error("Missing verified identity");
-    return { subject: String(subject), email, name };
-  }
   const headers = {
     Authorization: "Bearer " + accessToken,
     Accept: "application/vnd.github+json",

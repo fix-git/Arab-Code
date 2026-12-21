@@ -348,13 +348,14 @@ globalThis.fetch = async (input, init) => {
       ],
     });
   if (url === "https://vanitasx.com/api/v1/oauth/token") {
-    const params = new URLSearchParams(await req.text());
-    assert.equal(params.get("grant_type"), "authorization_code");
-    assert.equal(params.get("client_id"), "vanitasx-test");
-    assert.equal(params.get("client_secret"), "test-only");
-    const [challenge] = params.get("code")!.split(".");
+    // VanitasX documents a JSON token exchange (not form-encoded).
+    const params = JSON.parse(await req.text()) as Record<string, string>;
+    assert.equal(params.grant_type, "authorization_code");
+    assert.equal(params.client_id, "vanitasx-test");
+    assert.equal(params.client_secret, "test-only");
+    const [challenge] = params.code!.split(".");
     assert.equal(
-      createHash("sha256").update(params.get("code_verifier")!).digest("base64url"),
+      createHash("sha256").update(params.code_verifier!).digest("base64url"),
       challenge,
     );
     return Response.json({ access_token: "vanitasx-fixture", token_type: "Bearer", expires_in: 3600 });
