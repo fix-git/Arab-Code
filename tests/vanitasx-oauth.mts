@@ -49,6 +49,29 @@ async function signIn() {
   return session;
 }
 
+/** Sign in through the direct GET entry link (redirect + sealed cookie). */
+async function signInViaLink() {
+  const started = await fetch(base + "/api/auth/start/vanitasx", {
+    headers: { Cookie: "arab-lang=en", "Sec-Fetch-Site": "same-origin" },
+    redirect: "manual",
+  });
+  assert.equal(started.status, 302);
+  const authorize = new URL(started.headers.get("location") || "");
+  assert.equal(authorize.hostname, "vanitasx.com");
+  assert.equal(authorize.pathname, "/oauth/consent");
+  const challenge = authorize.searchParams.get("code_challenge");
+  assert.ok(challenge);
+  const callback = await fetch(
+    base + "/api/auth/callback/vanitasx?code=" + encodeURIComponent(challenge + ".nonce") +
+      "&state=" + authorize.searchParams.get("state"),
+    { headers: headers(cookieOf(started, "oauth")), redirect: "manual" },
+  );
+  assert.equal(callback.status, 303);
+  const session = cookieOf(callback, "session");
+  assert.ok(session, "session cookie issued via direct link");
+  return session;
+}
+
 try {
   let ready = false;
   app.stdout.on("data", (chunk) => { if (chunk.toString().includes("Ready in")) ready = true; });
@@ -58,8 +81,9 @@ try {
   const first = await signIn();
   assert.equal((await fetch(base + "/en/home", { headers: headers(first), redirect: "manual" })).status, 200);
 
-  // Returning user: same VanitasX subject signs in again instead of erroring.
-  const second = await signIn();
+  // Returning user: same VanitasX subject signs in again (via the direct
+  // GET entry link this time) instead of erroring.
+  const second = await signInViaLink();
   assert.notEqual(second, first);
   assert.equal((await fetch(base + "/en/home", { headers: headers(second), redirect: "manual" })).status, 200);
 

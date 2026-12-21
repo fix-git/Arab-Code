@@ -225,7 +225,9 @@ export default function LoginForm({
             type="button"
             disabled={busy}
             onClick={() =>
-              vanitasx ? send("start/vanitasx", {}) : setNotice("provider")
+              // Direct link entry: the server starts a fresh state/PKCE
+              // attempt and redirects to the VanitasX consent screen.
+              vanitasx ? window.location.assign("/api/auth/start/vanitasx") : setNotice("provider")
             }
           >
             <VanitasX />

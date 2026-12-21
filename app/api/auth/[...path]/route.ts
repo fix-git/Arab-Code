@@ -1,5 +1,5 @@
 import { requestReset, finishReset } from "../../../../lib/auth/password-reset";
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { begin, complete } from "../../../../lib/auth/oauth";
 import { emailAuth } from "../../../../lib/auth/email";
 import { confirmSignup, signupStatus } from "../../../../lib/auth/email-verification";
@@ -9,6 +9,37 @@ export const runtime = "nodejs";
 type Context = { params: Promise<{ path: string[] }> };
 export async function GET(req: NextRequest, ctx: Context) {
   const { path } = await ctx.params;
+  // Direct OAuth entry link (e.g. the VanitasX button): begins the flow and
+  // redirects to the provider consent screen. Cross-site initiations are
+  // rejected so a third-party page cannot start a login flow in a victim's
+  // browser (login CSRF); the sealed state/PKCE cookie is still required
+  // by the callback exactly as with the POST flow.
+  if (
+    path.length === 2 &&
+    path[0] === "start" &&
+    (path[1] === "google" || path[1] === "github" || path[1] === "vanitasx")
+  ) {
+    const lang = req.cookies.get("arab-lang")?.value === "en" ? "en" : "ar";
+    const loginError = () => NextResponse.redirect(new URL(`/${lang}/login?error=oauth`, req.nextUrl.origin), 303);
+    const fetchSite = req.headers.get("sec-fetch-site");
+    if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "same-site") return loginError();
+    const begun = await begin(req, path[1], lang);
+    if (begun.status !== 200) return loginError();
+    const { url } = await begun.json() as { url: string };
+    let target: URL;
+    try {
+      target = new URL(url);
+    } catch {
+      return loginError();
+    }
+    if (target.protocol !== "https:" ||
+        !["accounts.google.com", "github.com", "vanitasx.com"].includes(target.hostname)) {
+      return loginError();
+    }
+    const response = NextResponse.redirect(target, 302);
+    for (const cookie of begun.headers.getSetCookie()) response.headers.append("set-cookie", cookie);
+    return response;
+  }
   if (
     path.length === 2 &&
     path[0] === "callback" &&
