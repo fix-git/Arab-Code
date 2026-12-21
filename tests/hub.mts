@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { registerHooks } from "node:module";
 import "./fixtures.mts";
 registerHooks({
@@ -9,7 +9,6 @@ registerHooks({
     return next(id, ctx);
   },
 });
-const { emailKey } = await import("../lib/auth/account-email.ts");
 const { store } = await import("../lib/auth/store.ts");
 import type { Command } from "../db/worker.ts";
 type A = Extract<Command, { op: "hub" }>["action"];
@@ -18,7 +17,7 @@ for (const id of ["alex", "kira"])
     op: "create",
     provider: "google",
     subject: id,
-    emailKey: emailKey(id+"@example.invalid"),
+    emailKey: randomBytes(32).toString("base64url"),
     profile: "fixture",
     verified: 1,
     password: null,
