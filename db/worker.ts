@@ -476,7 +476,7 @@ export type Command =
   | {
       op: "create";
       id: string;
-      provider: "google" | "github" | "vanitasx" | "email";
+      provider: "google" | "github" | "vanitasx" | "discord" | "email";
       subject: string;
       username: string | null;
       profile: string;

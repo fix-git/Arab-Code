@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, ctx: Context) {
   if (
     path.length === 2 &&
     path[0] === "start" &&
-    (path[1] === "google" || path[1] === "github" || path[1] === "vanitasx")
+    (path[1] === "google" || path[1] === "github" || path[1] === "vanitasx" || path[1] === "discord")
   ) {
     const lang = req.cookies.get("arab-lang")?.value === "en" ? "en" : "ar";
     const loginError = () => NextResponse.redirect(new URL(`/${lang}/login?error=oauth`, req.nextUrl.origin), 303);
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, ctx: Context) {
       return loginError();
     }
     if (target.protocol !== "https:" ||
-        !["accounts.google.com", "github.com", "vanitasx.com"].includes(target.hostname)) {
+        !["accounts.google.com", "github.com", "vanitasx.com", "discord.com"].includes(target.hostname)) {
       return loginError();
     }
     const response = NextResponse.redirect(target, 302);
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, ctx: Context) {
   if (
     path.length === 2 &&
     path[0] === "callback" &&
-    (path[1] === "google" || path[1] === "github" || path[1] === "vanitasx")
+    (path[1] === "google" || path[1] === "github" || path[1] === "vanitasx" || path[1] === "discord")
   ) {
     return complete(req, path[1]);
   }
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest, ctx: Context) {
     if (
       path.length === 2 &&
       path[0] === "start" &&
-      (path[1] === "google" || path[1] === "github" || path[1] === "vanitasx")
+      (path[1] === "google" || path[1] === "github" || path[1] === "vanitasx" || path[1] === "discord")
     )
       return await begin(req, path[1], data.lang === "en" ? "en" : "ar", data.authorization, data.linkVanitas === true);
     return json({ error: "missing" }, 404);

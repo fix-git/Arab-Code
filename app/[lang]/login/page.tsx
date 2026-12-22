@@ -30,6 +30,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
       google={configured("google")}
       github={configured("github")}
       vanitasx={configured("vanitasx")}
+      discord={configured("discord")}
     />
   );
 }

@@ -1,12 +1,13 @@
 import type { NextRequest } from "next/server";
-import { json, origin, sessionDigest } from "../../../../lib/auth/session";
+import { json, origin, sessionDigest, throttle } from "../../../../lib/auth/session";
 import { store } from "../../../../lib/auth/store";
 import { parseMemberSettingsPatch, type MemberSettings } from "../../../../lib/member-settings";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const hash = await sessionDigest();
     if (!hash) return json({ error: "session" }, 401);
+    if (await throttle(req, "preferences-read", 120, hash)) return json({ error: "limit" }, 429);
     const settings = await store<MemberSettings | null>({ op: "memberSettings", hash });
     return settings ? json(settings) : json({ error: "session" }, 401);
   } catch {
@@ -22,6 +23,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const hash = await sessionDigest();
     if (!hash) return json({ error: "session" }, 401);
+    if (await throttle(req, "preferences-write", 60, hash)) return json({ error: "limit" }, 429);
     const reader = req.body?.getReader();
     if (!reader || Number(req.headers.get("content-length")) > 1024)
       return json({ error: "size" }, 413);

@@ -9,7 +9,7 @@ import { origin, flags, throttle, issue, json, noStore } from "./session";
 import { emailKey, registerAccount } from "./account-email";
 import { oauthEnabled, validatedOAuthRequest } from "./oauth-provider";
 
-type Provider = "github" | "google" | "vanitasx";
+type Provider = "github" | "google" | "vanitasx" | "discord";
 type Attempt = {
   provider: Provider;
   state: string;
@@ -41,6 +41,14 @@ function config(provider: Provider) {
           authorize: "https://vanitasx.com/oauth/consent",
           token: "https://vanitasx.com/api/v1/oauth/token",
           scope: "profile email",
+        }
+    : provider === "discord"
+      ? {
+          id: process.env.DISCORD_CLIENT_ID,
+          secret: process.env.DISCORD_CLIENT_SECRET,
+          authorize: "https://discord.com/oauth2/authorize",
+          token: "https://discord.com/api/oauth2/token",
+          scope: "identify email",
         }
       : {
           id: process.env.GITHUB_CLIENT_ID,
@@ -216,6 +224,23 @@ async function identity(attempt: Attempt, code: string) {
   }
   const accessToken = token.access_token;
   if (!accessToken) throw new Error("Missing provider token");
+  if (provider === "discord") {
+    const user = await request<{
+      id?: unknown; username?: unknown; global_name?: unknown;
+      email?: unknown; verified?: unknown;
+    }>("https://discord.com/api/users/@me", {
+      headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" },
+    });
+    const name = [user.global_name, user.username].find(
+      (value): value is string => typeof value === "string" && value.length > 0,
+    );
+    if (
+      typeof user.id !== "string" || !/^\d{10,32}$/.test(user.id) ||
+      typeof user.email !== "string" || !user.email.includes("@") ||
+      user.verified !== true || !name
+    ) throw new Error("Missing verified identity");
+    return { subject: user.id, email: user.email, name };
+  }
   const headers = {
     Authorization: "Bearer " + accessToken,
     Accept: "application/vnd.github+json",

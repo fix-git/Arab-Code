@@ -113,8 +113,9 @@
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card { animation: none; }
-  .mark, .providers button, .primary, .field input { transition: none; }
+  .card, .notice:not(:empty) { animation: none; }
+  .card form[aria-busy="true"] .primary::after { animation: none; }
+  .mark, .providers button, .primary, .field input, .field label { transition: none; }
 }
 .card h1 {
   font-size: clamp(1.4rem, 4.5vw, 1.68rem);
@@ -168,6 +169,21 @@
 .passkey:active {
   transform: translateY(0);
 }
+/* Discord keeps its brand blurple so the newest provider reads instantly. */
+.providers button.discord {
+  background: linear-gradient(180deg, #6a76f5, #5865f2 55%);
+  border-color: #5865f2;
+  color: #fff;
+  box-shadow: 0 8px 20px rgb(88 101 242 / 28%);
+}
+.providers button.discord:hover {
+  background: linear-gradient(180deg, #5865f2, #4752c4);
+  border-color: #4752c4;
+  box-shadow: 0 10px 24px rgb(88 101 242 / 36%);
+}
+.providers button.discord svg {
+  color: #fff;
+}
 .card :is(button, a, input):focus-visible {
   outline: 2px solid var(--accent, #cc785c);
   outline-offset: 2px;
@@ -205,6 +221,10 @@
 .field label {
   font-size: 0.92rem;
   font-weight: 550;
+  transition: color .16s ease;
+}
+.field:focus-within label {
+  color: var(--accent-hover, #b8664b);
 }
 .link {
   text-decoration: underline;
@@ -285,6 +305,20 @@
 .primary:active {
   transform: translateY(0);
 }
+/* Inline spinner next to the label while the form is busy (aria-busy). */
+.card form[aria-busy="true"] .primary::after {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 40%);
+  border-top-color: #fff;
+  animation: loginSpin .7s linear infinite;
+}
+@keyframes loginSpin {
+  to { transform: rotate(360deg); }
+}
 .notice:not(:empty) {
   margin-top: 14px;
   font-size: 0.91rem;
@@ -294,6 +328,11 @@
   border: 1px solid color-mix(in srgb, #c0453e 26%, var(--border));
   border-inline-start: 3px solid #c0453e;
   border-radius: 12px;
+  animation: noticeIn .25s ease both;
+}
+@keyframes noticeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
 }
 /* "Forgot password?" sits directly under the form, aligned to the end */
 .card form + .switcher {

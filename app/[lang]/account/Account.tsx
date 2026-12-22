@@ -53,9 +53,13 @@ export default function Account({ name, email, provider, verified }: Props) {
           <strong>
             {provider === "github"
               ? "GitHub"
-              : provider === "google"
-                ? "Google"
-                : t("البريد وكلمة المرور", "Email and password")}
+              : provider === "discord"
+                ? "Discord"
+                : provider === "vanitasx"
+                  ? "VanitasX"
+                  : provider === "google"
+                    ? "Google"
+                    : t("البريد وكلمة المرور", "Email and password")}
           </strong>
         </div>
         {!verified && (

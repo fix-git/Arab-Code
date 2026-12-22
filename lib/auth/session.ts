@@ -138,7 +138,7 @@ export async function logout(req: NextRequest) {
 }
 export type Row = {
   id: string;
-  provider: "google" | "github" | "vanitasx" | "email";
+  provider: "google" | "github" | "vanitasx" | "discord" | "email";
   profile_box: string;
   email_verified: number;
   handle?: string;

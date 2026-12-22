@@ -34,6 +34,8 @@ Object.assign(process.env, {
   GITHUB_CLIENT_SECRET: "test-only",
   VANITASX_CLIENT_ID: "vanitasx-test",
   VANITASX_CLIENT_SECRET: "test-only",
+  DISCORD_CLIENT_ID: "discord-test",
+  DISCORD_CLIENT_SECRET: "test-only",
 });
 if (process.env.ARAB_TEST_AGENT_PROBE || process.env.ARAB_TEST_AGENT_REQUESTED) {
   process.env.ARAB_AGENT_MANUAL_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -374,8 +376,15 @@ globalThis.fetch = async (input, init) => {
     });
   }
   if (
+    url === "https://discord.com/api/users/@me"
+  ) {
+    assert.equal(req.headers.get("authorization"), "Bearer fixture");
+    return Response.json({ id: "123456789012345678", username: "fixture", global_name: "Fixture", email: ["1","discord"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "") ? "qa-discord@example.invalid" : "qa@example.invalid", verified: true });
+  }
+  if (
     url === "https://oauth2.googleapis.com/token" ||
-    url === "https://github.com/login/oauth/access_token"
+    url === "https://github.com/login/oauth/access_token" ||
+    url === "https://discord.com/api/oauth2/token"
   ) {
     const params = new URLSearchParams(await req.text());
     const [challenge, nonce] = params.get("code")!.split(".");
@@ -385,7 +394,7 @@ globalThis.fetch = async (input, init) => {
         .digest("base64url"),
       challenge,
     );
-    if (url.includes("github.com"))
+    if (url.includes("github.com") || url.includes("discord.com"))
       return Response.json({ access_token: "fixture" });
     const jwt = await new SignJWT({
       nonce,

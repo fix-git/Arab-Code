@@ -8,7 +8,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { PasswordField } from "./PasswordField";
 import Turnstile,{turnstileEnabled} from "./Turnstile";
 import { Mark, usePreferences } from "../Preferences";
-import { GitHub, Google, VanitasX } from "./Providers";
+import { Discord, GitHub, Google, VanitasX } from "./Providers";
 import styles from "./login.module.css";
 
 type Notice =
@@ -30,6 +30,7 @@ export default function LoginForm({
   google,
   github,
   vanitasx,
+  discord,
   verifyEmail,
   startRegistration,
   application,
@@ -39,6 +40,7 @@ export default function LoginForm({
   google: boolean;
   github: boolean;
   vanitasx: boolean;
+  discord: boolean;
   verifyEmail: boolean;
   startRegistration: boolean;
   application?: {name:string; logo:string|null; color:string|null; host:string; query:string};
@@ -129,7 +131,7 @@ export default function LoginForm({
           target = new URL(data.url);
         } catch {}
         if (!target || target.protocol !== "https:" ||
-            !["accounts.google.com", "github.com", "vanitasx.com"].includes(target.hostname)) {
+            !["accounts.google.com", "github.com", "vanitasx.com", "discord.com"].includes(target.hostname)) {
           setNotice("service");
           setBusy(false);
           return;
@@ -231,6 +233,19 @@ export default function LoginForm({
             {register
               ? t("إنشاء حساب باستخدام GitHub", "Sign up with GitHub")
               : t("المتابعة باستخدام GitHub", "Continue with GitHub")}
+          </button>
+          <button
+            type="button"
+            className={styles.discord}
+            disabled={busy}
+            onClick={() =>
+              discord ? send("start/discord", {}) : setNotice("provider")
+            }
+          >
+            <Discord />
+            {register
+              ? t("إنشاء حساب باستخدام Discord", "Sign up with Discord")
+              : t("المتابعة باستخدام Discord", "Continue with Discord")}
           </button>
           {(!linkOffer || register) && <button
             type="button"

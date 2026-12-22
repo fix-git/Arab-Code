@@ -186,7 +186,7 @@ export function SettingsPage({ name, account, me }: { name: string; account: Acc
     </div>;
     if (section === "security") return <>
       <div className="ac-pref-identity"><strong dir="auto">{name}</strong><bdi>{account.email}</bdi>
-        <small>{account.provider === "email" ? t("البريد الإلكتروني", "Email") : account.provider === "google" ? "Google" : "GitHub"}
+        <small>{account.provider === "email" ? t("البريد الإلكتروني", "Email") : account.provider === "google" ? "Google" : account.provider === "discord" ? "Discord" : account.provider === "vanitasx" ? "VanitasX" : "GitHub"}
           {" · "}{account.verified ? t("موثّق", "Verified") : t("غير موثّق", "Not verified")}</small>
       </div>
       <AccountSecuritySettings provider={account.provider} />

@@ -1,8 +1,8 @@
 import { drainGuardianRetries } from "../../../../lib/groq-guardian";
-import { after } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { dailyPublicationId } from "../../../../lib/agent-election";
 import { timingSafeEqual } from "node:crypto";
-import { json } from "../../../../lib/auth/session";
+import { json, throttle } from "../../../../lib/auth/session";
 import { cairoDay, provisionAgents } from "../../../../lib/agent-publishing";
 import { queuePublicWorkReactions, runAgentOutputProbe, runIndependentAgents } from "../../../../lib/agent-autonomy";
 export const runtime = "nodejs";
@@ -13,7 +13,10 @@ function permitted(req: Request, secret?: string) {
   const expected = Buffer.from("Bearer " + secret);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
+  // Bound secret-guessing attempts per IP before the credential check itself.
+  try { if (await throttle(req, "agent-cron", 60)) return json({}, 429); }
+  catch { return json({ status: "unavailable" }, 503); }
   if (!permitted(req, process.env.CRON_SECRET)) return json({}, 401);
   if (new URL(req.url).searchParams.get("probe") !== "1") after(() => drainGuardianRetries(true));
   if (process.env.ARAB_AGENT_PUBLISH !== "1") return json({ status: "disabled" });
@@ -34,7 +37,9 @@ export async function GET(req: Request) {
     return json({ status: "unavailable" }, 503);
   }
 }
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  try { if (await throttle(req, "agent-bootstrap", 60)) return json({}, 429); }
+  catch { return json({ status: "unavailable" }, 503); }
   if (!permitted(req, process.env.ARAB_AGENT_BOOTSTRAP_KEY)) return json({}, 401);
   try {
     // The narrow setup key cannot publish or edit projects.

@@ -16,9 +16,10 @@ const deviceId = (hash: string) => index("device-session-id", hash);
 const getDevices = (hash: string) =>
   store<DeviceRow[] | null>({ op: "deviceSessions", hash });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const hash = await sessionDigest();
+    if (hash && await throttle(req, "security-read", 120, hash)) return json({ error: "limit" }, 429);
     const rows = hash ? await getDevices(hash) : null;
     if (!hash || !rows) return json({ error: "session" }, 401);
     return json({ sessions: rows.map((row) => ({
