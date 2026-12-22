@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import LoginForm from "../../login/LoginForm";
 import { currentUser } from "../../../lib/auth/session";
 import { requiresEmailVerification } from "../../../lib/auth/email-verification";
 import { configured } from "../../../lib/auth/oauth";
 type Props = {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ error?: string; mode?: string }>;
+  searchParams: Promise<{ error?: string; mode?: string; link?: string }>;
 };
 export async function generateMetadata({ params }: Props) {
   return {
@@ -22,6 +23,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
   const query = await searchParams;
   return (
     <LoginForm
+      linkOffer={query.error === "existing" && query.link === "vanitasx" && (await cookies()).has("__Host-arab-vx-pending")}
       error={query.error === "existing" ? "existing" : query.error === "oauth"}
       startRegistration={query.mode === "register"}
       verifyEmail={requiresEmailVerification()}

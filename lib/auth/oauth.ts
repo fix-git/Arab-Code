@@ -1,4 +1,5 @@
 import { googleOwnerProof } from "./admin";
+import { linkedAccount, offerLink, pendingDigest, rememberLink } from "./vanitas-link";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
@@ -17,6 +18,7 @@ type Attempt = {
   lang: "ar" | "en";
   expires: number;
   authorization?: Record<string,string>;
+  linkConsent?: string;
 };
 const attemptCookie = "__Host-arab-oauth";
 const jwks = createRemoteJWKSet(
@@ -33,7 +35,8 @@ function config(provider: Provider) {
       }
     : provider === "vanitasx"
       ? {
-          id: process.env.VANITASX_CLIENT_ID,
+          // The existing Vercel project has a non-renamable sensitive key missing its initial V.
+          id: process.env.VANITASX_CLIENT_ID || process.env.ANITASX_CLIENT_ID,
           secret: process.env.VANITASX_CLIENT_SECRET,
           authorize: "https://vanitasx.com/oauth/consent",
           token: "https://vanitasx.com/api/v1/oauth/token",
@@ -59,6 +62,7 @@ export async function begin(
   provider: Provider,
   lang: "ar" | "en",
   authorization?: unknown,
+  linkVanitas = false,
 ) {
   const settings = config(provider);
   if (!settings.id || !settings.secret) return json({ error: "provider" }, 503);
@@ -68,6 +72,7 @@ export async function begin(
     lang,
     state: random(),
     verifier: random(),
+    linkConsent: linkVanitas && provider !== "vanitasx" && authorization === undefined ? pendingDigest(req) : undefined,
     nonce: random(),
     expires: Date.now() + 600000,
   };
@@ -239,10 +244,11 @@ export async function complete(req: NextRequest, provider: Provider) {
   const params = req.nextUrl.searchParams;
   let lang = "ar";
   let authorization: string | undefined;
-  function finish(state: "normal" | "error" | "appeal" | "duplicate") {
+  function finish(state: "normal" | "error" | "appeal" | "duplicate" | "link") {
     const path = state === "appeal" ? "/appeals"
       : authorization ? "/oauth/authorize?" + authorization + (state === "duplicate" ? "&error=existing" : state === "error" ? "&error=oauth" : "")
-      : state === "normal" ? "/home" : "/login?error=" + (state === "duplicate" ? "existing" : "oauth");
+      : state === "normal" ? "/home" : state === "link" ? "/login?error=existing&link=vanitasx"
+      : "/login?error=" + (state === "duplicate" ? "existing" : "oauth");
     const destination = "/" + lang + path;
     const response = NextResponse.redirect(new URL(destination, origin), {
       status: 303,
@@ -282,8 +288,18 @@ export async function complete(req: NextRequest, provider: Provider) {
       password: null,
       verified: 1,
     });
-    if (!user || !("id" in user)) return finish(user?.reason === "email_taken" ? "duplicate" : "error");
-    return await issue(req, finish("normal"), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined, () => finish("appeal"));
+    if (!user || !("id" in user)) {
+      if (user?.reason !== "email_taken") return finish("error");
+      if (provider !== "vanitasx") return finish("duplicate");
+      const key = index(provider, subject);
+      const mailbox = emailKey(email);
+      const id = linkedAccount(req, key, mailbox);
+      if (id) return await issue(req, finish("normal"), id, undefined, undefined, () => finish("appeal"));
+      if (authorization) return finish("duplicate");
+      return offerLink(finish("link"), key, mailbox);
+    }
+    const response = await issue(req, finish("normal"), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined, () => finish("appeal"));
+    return rememberLink(req, response, a.linkConsent, user.id, emailKey(email));
   } catch {
     return finish("error");
   }

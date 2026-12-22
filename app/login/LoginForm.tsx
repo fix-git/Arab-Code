@@ -25,6 +25,7 @@ type Notice =
   | "captcha";
 
 export default function LoginForm({
+  linkOffer = false,
   error,
   google,
   github,
@@ -33,6 +34,7 @@ export default function LoginForm({
   startRegistration,
   application,
 }: {
+  linkOffer?: boolean;
   error: boolean | "existing";
   google: boolean;
   github: boolean;
@@ -45,8 +47,9 @@ export default function LoginForm({
   const { lang, en, t } = preferences;
   const [pending,setPending] = useState<ReturnType<typeof rememberSignup>>(null);
   const [register, setRegister] = useState(startRegistration);
+  const [linkVanitas, setLinkVanitas] = useState(false);
   const [status,setStatus] = useState<number>();
-  const [notice, showNotice] = useState<Notice | null>(error === "existing" ? "existing" : error ? "oauth" : null);
+  const [notice, showNotice] = useState<Notice | null>(linkOffer ? null : error === "existing" ? "existing" : error ? "oauth" : null);
   function setNotice(next: Notice | null, code?: number) {
     setStatus(code);
     showNotice(next);
@@ -99,7 +102,8 @@ export default function LoginForm({
       const res = await fetch("/api/auth/" + action, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, lang, authorization: action.startsWith("start/") ? application?.query : undefined }),
+        body: JSON.stringify({ ...body, lang, linkVanitas: linkOffer && linkVanitas && !register,
+          authorization: action.startsWith("start/") ? application?.query : undefined }),
       });
       const data = await res.json().catch(() => null);
       if (!data) { setNotice("service",res.status);setBusy(false);return; }
@@ -196,6 +200,13 @@ export default function LoginForm({
                 application ? "Review permissions before sharing any data." : "Welcome back. Enter your details to continue.",
               )}
         </p>
+        {linkOffer && !register && <div className={styles.linkOffer}>
+          <strong>{t("عندك حساب بنفس البريد", "You already have an account with this email")}</strong>
+          <p>{t("اختار الربط ثم سجّل الدخول بالطريقة الأصلية خلال 10 دقائق. استخدم نفس البريد لتفعيل الدخول عبر VanitasX على المتصفح ده.", "Select the option below and sign in with your original method within 10 minutes. Use the same email to enable VanitasX on this browser.")}</p>
+          <label><input type="checkbox" checked={linkVanitas} disabled={busy} onChange={e=>setLinkVanitas(e.target.checked)}/>
+            {t("ربط VanitasX على هذا المتصفح لمدة 30 يومًا، حتى بعد تسجيل الخروج", "Link VanitasX on this browser for 30 days, even after signing out")}
+          </label>
+        </div>}
         <div className={styles.providers}>
           <button
             type="button"
@@ -221,20 +232,18 @@ export default function LoginForm({
               ? t("إنشاء حساب باستخدام GitHub", "Sign up with GitHub")
               : t("المتابعة باستخدام GitHub", "Continue with GitHub")}
           </button>
-          <button
+          {(!linkOffer || register) && <button
             type="button"
             disabled={busy}
             onClick={() =>
-              // Direct link entry: the server starts a fresh state/PKCE
-              // attempt and redirects to the VanitasX consent screen.
-              vanitasx ? window.location.assign("/api/auth/start/vanitasx") : setNotice("provider")
+              vanitasx ? send("start/vanitasx", {}) : setNotice("provider")
             }
           >
             <VanitasX />
             {register
               ? t("إنشاء حساب باستخدام VanitasX", "Sign up with VanitasX")
               : t("المتابعة باستخدام VanitasX", "Continue with VanitasX")}
-          </button>
+          </button>}
         </div>
         <div className={styles.divider}>{t("أو", "or")}</div>
         <form

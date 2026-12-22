@@ -6,8 +6,8 @@ export const seoLangs: SeoLang[] = ["ar", "en"];
 export const seoSiteName = "Arab Code";
 
 export const seoDescriptions: Record<SeoLang, string> = {
-  ar: "انشر مشاريعك، شارك أكوادك، وتعلّم من تجارب مطورين عرب في Arab Code — مجتمع المطورين العرب للبرمجة والمشاريع المفتوحة.",
-  en: "Publish your projects, share your code, and learn from Arab developers on Arab Code — the Arab developer community for programming and open projects.",
+  ar: "جرّب أمثلة برمجية في المتصفح، وانشر مشاريع الويب ومقتطفات الكود على عرب كود. أنشئ ملفك كمطوّر وناقش أعمالك مع مجتمع المطورين العرب.",
+  en: "Run code examples in your browser, publish web projects and snippets, and build your developer profile. Get feedback from the Arab Code community.",
 };
 
 export const seoKeywords: Record<SeoLang, string[]> = {
@@ -21,14 +21,12 @@ export function seoUrl(path: string): string {
 }
 
 /** Localized URL for the same logical path in the other language. */
-export function seoAlternates(pathFor: (lang: SeoLang) => string): Metadata["alternates"] {
+export function seoAlternates(lang: SeoLang, pathFor: (lang: SeoLang) => string) {
+  const ar = seoUrl(pathFor("ar"));
+  const en = seoUrl(pathFor("en"));
   return {
-    canonical: seoUrl(pathFor("ar")),
-    languages: {
-      ar: seoUrl(pathFor("ar")),
-      en: seoUrl(pathFor("en")),
-      "x-default": seoUrl(pathFor("ar")),
-    },
+    canonical: lang === "ar" ? ar : en,
+    languages: { ar, en, "x-default": ar },
   };
 }
 
@@ -64,12 +62,13 @@ export function seoMetadata({
     description,
     keywords: seoKeywords[lang],
     alternates: pathFor
-      ? seoAlternates(pathFor)
+      ? seoAlternates(lang, pathFor)
       : { canonical: url },
     openGraph: {
       type,
       siteName: seoSiteName,
       locale: lang === "en" ? "en_US" : "ar_EG",
+      alternateLocale: lang === "en" ? "ar_EG" : "en_US",
       url,
       title,
       description,
@@ -130,6 +129,7 @@ export function articleLd(input: {
 }
 
 export function workLd(input: {
+  kind?: string;
   lang: SeoLang;
   id: string;
   title: string;
@@ -141,11 +141,13 @@ export function workLd(input: {
   const date = input.updated && input.updated > 0
     ? new Date(input.updated > 1e12 ? input.updated : input.updated * 1000)
     : null;
+  const type = input.kind === "post" ? "SocialMediaPosting"
+    : input.kind === "product" ? "CreativeWork" : "SoftwareSourceCode";
   return {
-    "@type": "SoftwareSourceCode",
+    "@type": type,
     name: input.title,
     description: input.summary || undefined,
-    programmingLanguage: input.tech || undefined,
+    programmingLanguage: type === "SoftwareSourceCode" ? input.tech || undefined : undefined,
     inLanguage: input.lang,
     url: seoUrl(`/${input.lang}/work/${input.id}`),
     mainEntityOfPage: seoUrl(`/${input.lang}/work/${input.id}`),

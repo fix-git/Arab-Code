@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 type Context = { params: Promise<{ path: string[] }> };
 export async function GET(req: NextRequest, ctx: Context) {
   const { path } = await ctx.params;
-  // Direct OAuth entry link (e.g. the VanitasX button): begins the flow and
+  // Direct OAuth entry link: begins the flow and
   // redirects to the provider consent screen. Cross-site initiations are
   // rejected so a third-party page cannot start a login flow in a victim's
   // browser (login CSRF); the sealed state/PKCE cookie is still required
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest, ctx: Context) {
       path[0] === "start" &&
       (path[1] === "google" || path[1] === "github" || path[1] === "vanitasx")
     )
-      return await begin(req, path[1], data.lang === "en" ? "en" : "ar", data.authorization);
+      return await begin(req, path[1], data.lang === "en" ? "en" : "ar", data.authorization, data.linkVanitas === true);
     return json({ error: "missing" }, 404);
   } catch {
     return json({ error: "service" }, 503);

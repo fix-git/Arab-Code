@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { helpGuides, helpPath, type HelpLang } from "../lib/help-content";
 import type { Snapshot } from "../lib/hub";
 import { store } from "../lib/auth/store";
-import { seoLangs, seoUrl } from "../lib/seo";
+import { seoAlternates, seoLangs } from "../lib/seo";
 
 export const revalidate = 3600;
 
@@ -19,34 +19,17 @@ function stamp(seconds?: number): Date | undefined {
 /** Public, indexable URLs. Dynamic works/profiles are best-effort: any
  * store failure degrades to the static set instead of failing the sitemap. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
-  const entries: MetadataRoute.Sitemap = [];
-
-  for (const lang of seoLangs) {
-    const alternates = {
-      languages: Object.fromEntries(
-        seoLangs.map((other) => [other, seoUrl("/" + other)]),
-      ),
-    };
-    entries.push(
-      { url: seoUrl("/" + lang), lastModified: now, changeFrequency: "daily", priority: 1, alternates },
-      { url: seoUrl("/" + lang + "/privacy"), lastModified: now, changeFrequency: "yearly", priority: 0.3, alternates: { languages: Object.fromEntries(seoLangs.map((o) => [o, seoUrl("/" + o + "/privacy")])) } },
-      { url: seoUrl(helpPath(lang)), lastModified: now, changeFrequency: "weekly", priority: 0.7, alternates: { languages: Object.fromEntries(seoLangs.map((o) => [o, seoUrl(helpPath(o))])) } },
-    );
-    for (const guide of helpGuides) {
-      entries.push({
-        url: seoUrl(helpPath(lang, guide.slug)),
-        lastModified: now,
-        changeFrequency: "monthly",
-        priority: 0.6,
-        alternates: {
-          languages: Object.fromEntries(
-            seoLangs.map((o: HelpLang) => [o, seoUrl(helpPath(o, guide.slug))]),
-          ),
-        },
-      });
+  const entries = new Map<string, MetadataRoute.Sitemap[number]>();
+  function add(path: (lang: HelpLang) => string, lastModified?: Date) {
+    for (const lang of seoLangs) {
+      const { canonical: url, languages } = seoAlternates(lang, path);
+      entries.set(url, { url, alternates: { languages }, ...(lastModified ? { lastModified } : {}) });
     }
   }
+  add(lang => "/" + lang);
+  add(lang => "/" + lang + "/privacy");
+  add(lang => helpPath(lang));
+  for (const guide of helpGuides) add(lang => helpPath(lang, guide.slug));
 
   try {
     const snapshot = await store<Snapshot>({
@@ -55,40 +38,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       alias: "",
       action: { type: "list", item: "", person: "" },
     });
-    const works = (snapshot?.works || [])
-      .filter((work) => work.live && KEY.test(work.id))
-      .slice(0, 400);
-    for (const work of works) {
-      entries.push({
-        url: seoUrl("/ar/work/" + work.id),
-        lastModified: stamp(work.updated) || now,
-        changeFrequency: "weekly",
-        priority: 0.6,
-        alternates: {
-          languages: Object.fromEntries(
-            seoLangs.map((o) => [o, seoUrl("/" + o + "/work/" + work.id)]),
-          ),
-        },
-      });
+    for (const work of snapshot.works) {
+      if (work.live && KEY.test(work.id))
+        add(lang => "/" + lang + "/work/" + work.id, stamp(work.updated));
     }
-    const people = (snapshot?.people || [])
-      .filter((person) => HANDLE.test(person.handle))
-      .slice(0, 400);
-    for (const person of people) {
-      entries.push({
-        url: seoUrl("/ar/u/" + person.handle),
-        lastModified: now,
-        changeFrequency: "weekly",
-        priority: 0.5,
-        alternates: {
-          languages: Object.fromEntries(
-            seoLangs.map((o) => [o, seoUrl("/" + o + "/u/" + person.handle)]),
-          ),
-        },
-      });
+    const profiles = snapshot.team ? [...snapshot.people, snapshot.team] : snapshot.people;
+    for (const person of profiles) {
+      if (HANDLE.test(person.handle)) add(lang => "/" + lang + "/u/" + person.handle);
     }
   } catch {
-    // Static entries above still produce a valid sitemap.
+    // Keep public static pages discoverable during store outages.
   }
-  return entries;
+  return [...entries.values()];
 }

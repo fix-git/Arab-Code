@@ -15,7 +15,7 @@ export async function generateMetadata({
   const lang: SeoLang = (await params).lang === "en" ? "en" : "ar";
   return seoMetadata({
     lang,
-    title: lang === "en" ? `${seoSiteName} | Arab developer community` : `${seoSiteName} | مجتمع المطورين العرب`,
+    title: lang === "en" ? `${seoSiteName} | Share Code and Publish Web Projects` : `عرب كود | شارك الأكواد وانشر مشاريع الويب | ${seoSiteName}`,
     description: seoDescriptions[lang],
     path: "/" + lang,
     pathFor: (other) => "/" + other,

@@ -13,14 +13,14 @@ const app = spawn(process.execPath, [
 ], { stdio: ["ignore", "pipe", "inherit"] });
 
 const headers = (cookie = "") => ({ Origin: base, "Content-Type": "application/json", cookie });
-const start = () => fetch(base + "/api/auth/start/vanitasx", {
-  method: "POST", headers: headers(), body: JSON.stringify({ lang: "en" }),
+const start = (lang = "en") => fetch(base + "/api/auth/start/vanitasx", {
+  method: "POST", headers: headers(), body: JSON.stringify({ lang }),
 });
 const cookieOf = (r: Response, name: string) =>
   r.headers.getSetCookie().find((line) => line.startsWith("__Host-arab-" + name + "="))?.split(";")[0] || "";
 
-async function signIn() {
-  const started = await start();
+async function signIn(lang = "en") {
+  const started = await start(lang);
   assert.equal(started.status, 200);
   const { url } = await started.json();
   const authorize = new URL(url);
@@ -43,7 +43,7 @@ async function signIn() {
     { headers: headers(cookieOf(started, "oauth")), redirect: "manual" },
   );
   assert.equal(callback.status, 303);
-  assert.match(callback.headers.get("location") || "", /\/en\/home$/);
+  assert.equal(new URL(callback.headers.get("location")!, base).pathname, "/" + lang + "/home");
   const session = cookieOf(callback, "session");
   assert.ok(session, "session cookie issued");
   return session;
@@ -86,6 +86,9 @@ try {
   const second = await signInViaLink();
   assert.notEqual(second, first);
   assert.equal((await fetch(base + "/en/home", { headers: headers(second), redirect: "manual" })).status, 200);
+
+  const arabic = await signIn("ar");
+  assert.equal((await fetch(base + "/ar/home", { headers: headers(arabic), redirect: "manual" })).status, 200);
 
   // Wrong state is rejected before any token exchange.
   const started = await start();

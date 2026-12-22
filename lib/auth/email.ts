@@ -1,4 +1,5 @@
 import "server-only";
+import { pendingDigest, rememberLink } from "./vanitas-link";
 import type { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { captchaOk } from "./captcha";
@@ -9,9 +10,9 @@ import { issue, json, throttle } from "./session";
 import { store } from "./store";
 import { requiresEmailVerification, sendSignupVerification, waitingResponse } from "./email-verification";
 
-import { accountEmailTaken, registerAccount } from "./account-email";
+import { accountEmailTaken, registerAccount, emailKey } from "./account-email";
 
-type EmailInput = { email?: unknown; username?: unknown; password?: unknown; lang?: unknown; turnstileToken?: unknown };
+type EmailInput = { email?: unknown; username?: unknown; password?: unknown; lang?: unknown; turnstileToken?: unknown; linkVanitas?: unknown };
 export async function emailAuth(
   req: NextRequest,
   data: EmailInput,
@@ -32,6 +33,7 @@ export async function emailAuth(
     return json({ error: "limit" }, 429);
   let id: string;
   let expectedPassword: string | undefined;
+  let mailbox = "";
   if (register) {
     const name = typeof data.username === "string" ? data.username.trim() : "";
     if (
@@ -112,7 +114,10 @@ export async function emailAuth(
     }
     id = user.id;
     expectedPassword = user.password_hash;
+    if (data.linkVanitas === true && user.email_verified === 1)
+      mailbox = emailKey(open<{email:string}>("profile", user.profile_box).email);
   }
-  return issue(req, json({ ok: true }), id, expectedPassword, undefined,
+  const result = await issue(req, json({ ok: true }), id, expectedPassword, undefined,
     register ? undefined : () => json({ error: "account_restricted", appealOnly: true }, 403));
+  return rememberLink(req, result, mailbox ? pendingDigest(req) : undefined, id, mailbox);
 }

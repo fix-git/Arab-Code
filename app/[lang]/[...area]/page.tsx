@@ -4,17 +4,19 @@ import { key as oauthKey, oauthEnabled } from "../../../lib/auth/oauth-provider"
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { notFound, redirect } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { currentUser, sessionDigest } from "../../../lib/auth/session";
 import { currentAdmin, type AdminRole } from "../../../lib/auth/admin";
 import LoadingMark from "../../LoadingMark";
 import { AdminPageLoading } from "../../hub/AdminLoading";
 
 import { keyPattern, readPortal } from "../../../lib/portal";
-import { breadcrumbLd, ldJson, profileLd, seoDescription, seoDescriptions, seoMetadata, workLd, type SeoLang } from "../../../lib/seo";
+import { breadcrumbLd, ldJson, profileLd, seoDescription, seoMetadata, workLd, type SeoLang } from "../../../lib/seo";
 import { kinds } from "../../../lib/hub";
 import Portal from "../../hub/Portal";
 import { pages } from "../../hub/pages";
+// Share the snapshot between metadata and rendering within this request only.
+const loadPortal = cache(readPortal);
 export const viewport = {
   width: "device-width",
   initialScale: 1,
@@ -33,7 +35,7 @@ export async function generateMetadata({ params }: Props) {
   // real titles and descriptions; everything session-gated stays noindex.
   if ((slug === "work" || slug === "u") && id) {
     try {
-      const snapshot = await readPortal(
+      const snapshot = await loadPortal(
         slug === "work" ? id : "",
         slug === "u" ? id.toLowerCase() : "",
         true,
@@ -43,7 +45,9 @@ export async function generateMetadata({ params }: Props) {
         if (work?.live) return seoMetadata({
           lang: seoLang,
           title: `${work.title} | Arab Code`,
-          description: seoDescription(work.summary, seoDescriptions[seoLang]),
+          description: seoDescription(work.summary, en
+            ? `Explore “${work.title}” by @${work.handle} and join the discussion on Arab Code.`
+            : `استكشف «${work.title}» من أعمال @${work.handle} وشارك في النقاش على عرب كود.`),
           path: `/${lang}/work/${id}`,
           pathFor: (other) => `/${other}/work/${id}`,
           type: "article",
@@ -55,7 +59,9 @@ export async function generateMetadata({ params }: Props) {
         if (person) return seoMetadata({
           lang: seoLang,
           title: `${person.displayName || person.handle} (@${person.handle}) | Arab Code`,
-          description: seoDescription(person.bio, seoDescriptions[seoLang]),
+          description: seoDescription(person.bio, en
+            ? `Browse public projects and code shared by @${person.handle} on Arab Code.`
+            : `تصفّح المشاريع والأكواد التي نشرها @${person.handle} على عرب كود.`),
           path: `/${lang}/u/${person.handle}`,
           pathFor: (other) => `/${other}/u/${person.handle}`,
           image: person.avatar || undefined,
@@ -89,7 +95,7 @@ export default async function Page({ params }: Props) {
   const allowGuest = !!id && (slug === "work" || slug === "u");
   const hasSession = !!(await sessionDigest());
   if (!allowGuest && !hasSession) redirect("/" + lang + "/login");
-  const read = () => readPortal(
+  const read = () => loadPortal(
     slug === "work" || slug === "studio" ? id : "",
     slug === "u" ? id.toLowerCase() : "",
     allowGuest,
@@ -171,10 +177,9 @@ async function Content({ lang, area, slug, id, pending, adminRole }: {
     ? {
         "@context": "https://schema.org",
         "@graph": [
-          workLd({ lang: seoLang, id: work.id, title: work.title, summary: work.summary, tech: work.tech, handle: work.handle, updated: work.updated }),
+          workLd({ lang: seoLang, kind: work.kind, id: work.id, title: work.title, summary: work.summary, tech: work.tech, handle: work.handle, updated: work.updated }),
           breadcrumbLd([
             { name: en ? "Home" : "الرئيسية", path: "/" + lang },
-            { name: en ? "Explore" : "استكشف", path: "/" + lang + "/explore" },
             { name: work.title, path: `/${lang}/work/${work.id}` },
           ]),
         ],
