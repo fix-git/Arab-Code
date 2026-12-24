@@ -2,12 +2,11 @@ const keyFormat = /^[A-Za-z0-9_-]{43}$/;
 const mailboxMatch = "((provider='email' AND subject_key=?) OR (provider IN ('google','github','vanitasx','discord','vercel') AND account_email_key=?))";
 const pending = "provider IN ('google','github','vanitasx','discord','vercel') AND account_email_key IS NULL";
 type Statement = {
-  bind(...args: (string | number | null)[]): Statement;
   first(): Promise<Record<string, unknown> | null>;
   run(): Promise<unknown>;
 };
 type Sql = ((q: string, ...args: (string | number | null)[]) => Statement) & {
-  batch?: (statements: Statement[]) => Promise<unknown>;
+  batch?: (statements: unknown[]) => Promise<unknown>;
 };
 type Create = {
   id: string;
