@@ -8,7 +8,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { PasswordField } from "./PasswordField";
 import Turnstile,{turnstileEnabled} from "./Turnstile";
 import { Mark, usePreferences } from "../Preferences";
-import { Discord, GitHub, Google, VanitasX } from "./Providers";
+import { Discord, GitHub, Google, VanitasX, Vercel } from "./Providers";
 import styles from "./login.module.css";
 
 type Notice =
@@ -17,7 +17,7 @@ type Notice =
   | "service" | "captcha";
 
 export default function LoginForm({
-  linkOffer = false, error, google, github, vanitasx, discord,
+  linkOffer = false, error, google, github, vanitasx, discord, vercel,
   verifyEmail, startRegistration, application,
 }: {
   linkOffer?: boolean;
@@ -26,6 +26,7 @@ export default function LoginForm({
   github: boolean;
   vanitasx: boolean;
   discord: boolean;
+  vercel: boolean;
   verifyEmail: boolean;
   startRegistration: boolean;
   application?: {name:string; logo:string|null; color:string|null; host:string; query:string};
@@ -95,7 +96,7 @@ export default function LoginForm({
         let target: URL | null = null;
         try { target = new URL(data.url); } catch {}
         if (!target || target.protocol !== "https:" ||
-            !["accounts.google.com", "github.com", "vanitasx.com", "discord.com"].includes(target.hostname)) {
+            !["accounts.google.com", "github.com", "vanitasx.com", "discord.com", "vercel.com"].includes(target.hostname)) {
           setNotice("service"); setBusy(false); return;
         }
         window.location.assign(target.href);
@@ -146,6 +147,9 @@ export default function LoginForm({
     <button type="button" className={styles.discord} disabled={busy} onClick={() => discord ? send("start/discord", {}) : setNotice("provider")}>
       <Discord /><span dir="auto">{t("المتابعة باستخدام Discord","Continue with Discord")}</span>
     </button>
+    {vercel && <button type="button" disabled={busy} onClick={() => send("start/vercel", {})}>
+      <Vercel /><span dir="auto">{t("المتابعة باستخدام Vercel","Continue with Vercel")}</span>
+    </button>}
     {(!linkOffer || register) && <button type="button" disabled={busy} onClick={() => vanitasx ? send("start/vanitasx", {}) : setNotice("provider")}>
       <VanitasX /><span dir="auto">{t("المتابعة باستخدام VanitasX","Continue with VanitasX")}</span>
     </button>}
