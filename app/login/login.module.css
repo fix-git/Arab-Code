@@ -1344,3 +1344,14 @@
   .authMain { padding-inline: 16px; }
   .authLoginMain { width: min(100%, 320px); }
 }
+
+
+/* Provider icon on the left, while each Arabic/English label keeps its own bidi direction. */
+.authMain .providers button,
+.authLoginMain .providers button {
+  direction: ltr;
+}
+.authMain .providers button > span,
+.authLoginMain .providers button > span {
+  direction: auto;
+}
