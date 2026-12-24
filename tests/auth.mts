@@ -695,7 +695,9 @@ for (const provider of ["github", "google", "discord", "vercel", "vanitasx"]) {
   );
 }
 const previousProviderEmailMode = process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS;
+const previousCollisionMode = process.env.ARAB_TEST_EMAIL_COLLISION;
 process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS = "";
+process.env.ARAB_TEST_EMAIL_COLLISION = "1";
 for (const provider of ["github", "google", "discord", "vercel", "vanitasx"]) {
   const start = await post("start/" + provider, { lang: "en" });
   assert.equal(start.status, 200);
@@ -715,6 +717,8 @@ for (const provider of ["github", "google", "discord", "vercel", "vanitasx"]) {
   );
 }
 process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS = previousProviderEmailMode;
+if (previousCollisionMode === undefined) delete process.env.ARAB_TEST_EMAIL_COLLISION;
+else process.env.ARAB_TEST_EMAIL_COLLISION = previousCollisionMode;
 console.log("PASS same mailbox cannot create a second account through any OAuth provider");
 for (let i = 0; i < 5; i++) {
   const r = await post("register", {
