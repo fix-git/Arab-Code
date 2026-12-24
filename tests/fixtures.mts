@@ -365,7 +365,7 @@ globalThis.fetch = async (input, init) => {
       nonce, email, email_verified: true, name: "Vercel Fixture", preferred_username: "vercelfixture",
     }).setProtectedHeader({ alg: "RS256", kid: "test" })
       .setIssuedAt().setExpirationTime("2m").setAudience("vercel-test")
-      .setIssuer("https://vercel.com").setSubject("vercel-fixture").sign(rsa.privateKey);
+      .setIssuer("https://vercel.com").setSubject(process.env.ARAB_TEST_EMAIL_COLLISION ? "vercel-collision-fixture" : "vercel-fixture").sign(rsa.privateKey);
     return Response.json({ access_token: "vercel-fixture", id_token: jwt, token_type: "Bearer" });
   }
   if (url === "https://api.vercel.com/login/oauth/userinfo") {
