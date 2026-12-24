@@ -111,7 +111,7 @@ export async function begin(
     code_challenge: digest(attempt.verifier),
     code_challenge_method: "S256",
   });
-  if (provider === "google") params.set("nonce", attempt.nonce);
+  if (provider === "google" || provider === "vercel") params.set("nonce", attempt.nonce);
   const result = json({ url: settings.authorize + "?" + params });
   result.cookies.set(attemptCookie, seal("oauth", attempt), {
     ...flags,
