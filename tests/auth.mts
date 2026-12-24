@@ -659,7 +659,7 @@ assert.match(
   /qa_test/,
 );
 console.log("PASS email, validation, session rotation and logout");
-for (const provider of ["github", "google", "discord"]) {
+for (const provider of ["github", "google", "discord", "vercel"]) {
   for (const mode of ["bad-state", "create", "return"]) {
     const start = await post("start/" + provider, { lang: "en" });
     assert.equal(start.status, 200);
@@ -684,7 +684,7 @@ for (const provider of ["github", "google", "discord"]) {
     );
     if (mode !== "bad-state") {
       const profile = await (await get("/en/account", session(cb))).text();
-      assert.match(profile, provider === "github" ? />GitHub</ : provider === "discord" ? />Discord</ : />Google</);
+      assert.match(profile, provider === "github" ? />GitHub</ : provider === "discord" ? />Discord</ : provider === "vercel" ? />Vercel</ : />Google</);
       assert.doesNotMatch(profile, /Your email is unverified/);
     }
   }
