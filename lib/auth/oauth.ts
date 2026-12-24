@@ -30,7 +30,7 @@ const vercelJwks = createRemoteJWKSet(
 function config(provider: Provider) {
   return provider === "vercel"
     ? {
-        id: process.env.NEXT_PUBLIC_VERCEL_APP_CLIENT_ID,
+        id: process.env.VERCEL_APP_CLIENT_ID,
         secret: process.env.VERCEL_APP_CLIENT_SECRET,
         authorize: "https://vercel.com/oauth/authorize",
         token: "https://api.vercel.com/login/oauth/token",
