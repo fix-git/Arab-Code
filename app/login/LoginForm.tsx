@@ -232,7 +232,7 @@ export default function LoginForm({
               <div className={styles.authDivider}>{t("أو","or")}</div>
               <div className={styles.providers}>{providerButtons}</div>
             </>}
-            {emailStep && <a className={styles.forgotLink} href={"/"+lang+"/reset-password"}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
+            {!register && <a className={styles.forgotLink} href={"/"+lang+"/reset-password"}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
           </>
         )}
         <div role="status" className={styles.notice}>{notice && withStatus(status,messages[notice])}</div>
