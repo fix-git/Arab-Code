@@ -1355,3 +1355,150 @@
 .authLoginMain .providers button > span {
   direction: auto;
 }
+
+
+/* Authoritative mobile auth dimensions, calibrated against the supplied Vercel screenshot. */
+@media (max-width: 520px) {
+  .authHeader {
+    min-height: 40px;
+    margin-bottom: 18px;
+  }
+  .authHeader .mark,
+  .authHeader .mark:hover,
+  .authHeader .mark svg {
+    width: 19px;
+    height: 19px;
+  }
+  .authHeaderAction {
+    min-height: 35px;
+    padding-inline: 13px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .authLoginMain {
+    width: min(calc(100% - 72px), 460px);
+    margin: 86px auto auto;
+    padding: 0;
+  }
+  .loginHeading {
+    font-size: 30px;
+    line-height: 38px;
+    letter-spacing: -.03em;
+    font-weight: 600;
+    margin: 0 0 30px;
+  }
+  .authLoginMain .authEmailForm {
+    display: grid;
+    gap: 14px;
+  }
+  .authLoginMain .authEmailForm .field input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 42px;
+    min-height: 42px;
+    padding-inline: 13px;
+    border-radius: 8px;
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .authLoginMain .emailContinue {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    border-radius: 8px;
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+  }
+  .authLoginMain .authDivider {
+    display: block;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    margin: 27px 0 26px;
+    background: var(--border);
+    color: transparent;
+    font-size: 0;
+    line-height: 0;
+  }
+  .authLoginMain .authDivider::before,
+  .authLoginMain .authDivider::after {
+    display: none;
+    content: none;
+  }
+  .authLoginMain .providers {
+    display: grid;
+    gap: 14px;
+  }
+  .authLoginMain .providers button {
+    box-sizing: border-box;
+    width: 100%;
+    height: 42px;
+    min-height: 42px;
+    padding: 0 13px;
+    border-radius: 8px;
+    gap: 10px;
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 500;
+  }
+  .authLoginMain .providers button svg,
+  .authLoginMain .providers button .vanitasLogo {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+  }
+  .authLoginMain .authFooterSwitch {
+    margin-top: 34px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  .authMain {
+    width: min(100%, 360px);
+    padding: 24px 20px 22px;
+  }
+  .authMain h1 {
+    font-size: 22px;
+    line-height: 30px;
+    margin-bottom: 18px;
+  }
+  .authMain .authSubtitle {
+    font-size: 14px;
+    line-height: 21px;
+    margin: 0 auto 22px;
+  }
+  .authMain .providers {
+    display: grid;
+    gap: 12px;
+  }
+  .authMain .providers button {
+    box-sizing: border-box;
+    height: 42px;
+    min-height: 42px;
+    padding: 0 12px;
+    border-radius: 8px;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .authMain .providers button svg,
+  .authMain .providers button .vanitasLogo {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+  }
+  .authMain .emailSwitch {
+    margin-top: 22px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .authMain .legal {
+    margin-top: 20px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+}
