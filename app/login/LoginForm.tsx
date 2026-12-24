@@ -168,29 +168,41 @@ export default function LoginForm({
         {application && <div className={styles.appContext}>{t("للمتابعة إلى","to continue to")} <strong><bdi>{application.name}</bdi></strong><small dir="ltr">{application.host}</small></div>}
         {register ? (
           <>
-            <p className={styles.authSubtitle}>{verifyEmail
-              ? t("هنبعت لك رابط لتأكيد البريد وتفعيل الحساب.","We’ll email you a link to activate your account.")
-              : t("أنشئ حسابك وابدأ رحلتك مع مجتمع Arab Code.","Create your account and join the Arab Code community.")}</p>
-            <div className={styles.providers}>{providerButtons}</div>
-            <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setShowEmailSignup(v=>!v);setNotice(null);}}>
-              {showEmailSignup ? t("العودة إلى خيارات التسجيل","Back to sign-up options") : t("المتابعة باستخدام البريد الإلكتروني","Continue with Email")} <span aria-hidden="true">{showEmailSignup ? "↑" : "→"}</span>
-            </button>
-            {showEmailSignup && <form className={styles.authEmailForm} key="register" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
-              <div className={styles.field}>
-                <label htmlFor="reg-email">{t("البريد الإلكتروني","Email address")}</label>
-                <input required maxLength={254} type="email" id="reg-email" autoComplete="email" placeholder="you@example.com" autoCapitalize="none" spellCheck={false} dir="ltr"/>
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="reg-username">{t("اسم المستخدم","Username")}</label>
-                <input id="reg-username" minLength={3} maxLength={32} required autoComplete="username" autoCapitalize="none" placeholder="coolhandle" spellCheck={false} dir="auto"/>
-              </div>
-              <PasswordField id="reg-password" label={t("كلمة المرور","Password")} en={en} register placeholder={t("١٥ حرفًا على الأقل","At least 15 characters")}/>
-              <PasswordField id="reg-confirm" label={t("تأكيد كلمة المرور","Confirm password")} en={en} register/>
-              <Turnstile key={challengeRound} action="signup" en={en} onToken={setTurnstileToken}/>
-              <button type="submit" disabled={busy||(turnstileEnabled&&!turnstileToken)} className={styles.primary}>
-                {busy ? t("جارٍ المتابعة…","Please wait…") : t("إنشاء حساب","Create account")}
-              </button>
-            </form>}
+            <h1>{/* heading remains the card title in both registration states */}{heading}</h1>
+            {!showEmailSignup ? (
+              <>
+                <p className={styles.authSubtitle}>{verifyEmail
+                  ? t("هنبعت لك رابط لتأكيد البريد وتفعيل الحساب.","We’ll email you a link to activate your account.")
+                  : t("أنشئ حسابك وابدأ رحلتك مع مجتمع Arab Code.","Create your account and join the Arab Code community.")}</p>
+                <div className={styles.providers}>{providerButtons}</div>
+                <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setShowEmailSignup(true);setNotice(null);}}>
+                  {t("المتابعة باستخدام البريد الإلكتروني","Continue with Email")} <span aria-hidden="true">→</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <p className={styles.authSubtitle}>{t("أدخل بياناتك لإنشاء حساب جديد.","Enter your details to create your account.")}</p>
+                <form className={styles.authEmailForm} key="register" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
+                  <div className={styles.field}>
+                    <label htmlFor="reg-email">{t("البريد الإلكتروني","Email address")}</label>
+                    <input required maxLength={254} type="email" id="reg-email" autoComplete="email" placeholder="you@example.com" autoCapitalize="none" spellCheck={false} dir="ltr"/>
+                  </div>
+                  <div className={styles.field}>
+                    <label htmlFor="reg-username">{t("اسم المستخدم","Username")}</label>
+                    <input id="reg-username" minLength={3} maxLength={32} required autoComplete="username" autoCapitalize="none" placeholder="coolhandle" spellCheck={false} dir="auto"/>
+                  </div>
+                  <PasswordField id="reg-password" label={t("كلمة المرور","Password")} en={en} register placeholder={t("١٥ حرفًا على الأقل","At least 15 characters")}/>
+                  <PasswordField id="reg-confirm" label={t("تأكيد كلمة المرور","Confirm password")} en={en} register/>
+                  <Turnstile key={challengeRound} action="signup" en={en} onToken={setTurnstileToken}/>
+                  <button type="submit" disabled={busy||(turnstileEnabled&&!turnstileToken)} className={styles.primary}>
+                    {busy ? t("جارٍ المتابعة…","Please wait…") : t("إنشاء حساب","Create account")}
+                  </button>
+                </form>
+                <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setShowEmailSignup(false);setNotice(null);}}>
+                  {t("العودة إلى خيارات التسجيل","Back to sign-up options")} <span aria-hidden="true">↑</span>
+                </button>
+              </>
+            )}
             <p className={styles.legal}>{t("بالمتابعة، أنت توافق على","By continuing, you agree to our")} <a href={"/"+lang+"/terms"}>{t("شروط الاستخدام","Terms of Service")}</a> {t("و","and")} <a href={"/"+lang+"/privacy"}>{t("سياسة الخصوصية","Privacy Notice")}</a>.</p>
           </>
         ) : (
