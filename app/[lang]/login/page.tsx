@@ -31,6 +31,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
       github={configured("github")}
       vanitasx={configured("vanitasx")}
       discord={configured("discord")}
+      vercel={configured("vercel")}
     />
   );
 }
