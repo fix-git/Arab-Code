@@ -1,6 +1,6 @@
 -- Migration: allow provider='vercel' in the users table.
 --
--- APPLY THIS BEFORE setting NEXT_PUBLIC_VERCEL_APP_CLIENT_ID /
+-- APPLY THIS BEFORE setting VERCEL_APP_CLIENT_ID /
 -- VERCEL_APP_CLIENT_SECRET in production. The Vercel sign-in button remains
 -- hidden until both environment variables are configured.
 --
