@@ -21,19 +21,15 @@ export function Google() {
   );
 }
 export function VanitasX() {
-  // Faceted crystal mark echoing the Vanitas brand gem.
   return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="currentColor"
+    <img
+      src="/logo_vanitasX.svg"
+      width="22"
+      height="22"
+      alt=""
       aria-hidden="true"
-    >
-      <path d="M12 1.8 21 9.2 12 22.2 3 9.2Z" opacity="0.95" />
-      <path d="M12 1.8 16.5 9.2 12 22.2 7.5 9.2Z" opacity="0.55" />
-      <path d="M3 9.2h18L12 1.8Z" opacity="0.8" />
-    </svg>
+      className="vanitasLogo"
+    />
   );
 }
 export function Discord() {
