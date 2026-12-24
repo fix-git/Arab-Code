@@ -15,6 +15,7 @@ const suites = {
   guardian: () => import("./groq-guardian.mts"),
   turnstile: () => import("./turnstile.mts"),
   "comment-actions": () => import("./admin-comment-actions.mts"),
+  "email-collision": () => import("./auth-email-collision.mts"),
 };
 if (name && (!Object.hasOwn(suites,name) || verify || process.env.ARAB_TEST_AGENT_PROBE))
   throw Error("Unknown or incompatible test suite");
@@ -23,6 +24,10 @@ if (name) {
   process.env.ARAB_ADMIN_OWNER_EMAIL = "qa@example.invalid";
 }
 if (name === "guardian" || name === "comment-actions") process.env.ARAB_TEST_SAFETY_REPORTS = "1";
+if (name === "email-collision") {
+  process.env.ARAB_TEST_EMAIL_COLLISION = "1";
+  process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS = "";
+}
 if (name === "oauth") {
   process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS = "google";
   process.env.ARAB_OAUTH_PROVIDER = "1";
