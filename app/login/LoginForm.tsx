@@ -138,16 +138,16 @@ export default function LoginForm({
   if (pending) return <Waiting initial={pending} />;
   const providerButtons = <>
     <button type="button" disabled={busy} onClick={() => google ? send("start/google", {}) : setNotice("provider")}>
-      <Google />{register ? t("المتابعة باستخدام Google","Continue with Google") : t("المتابعة باستخدام Google","Continue with Google")}
+      <Google /><span dir="auto">{t("المتابعة باستخدام Google","Continue with Google")}</span>
     </button>
     <button type="button" disabled={busy} onClick={() => github ? send("start/github", {}) : setNotice("provider")}>
-      <GitHub />{t("المتابعة باستخدام GitHub","Continue with GitHub")}
+      <GitHub /><span dir="auto">{t("المتابعة باستخدام GitHub","Continue with GitHub")}</span>
     </button>
     <button type="button" className={styles.discord} disabled={busy} onClick={() => discord ? send("start/discord", {}) : setNotice("provider")}>
-      <Discord />{t("المتابعة باستخدام Discord","Continue with Discord")}
+      <Discord /><span dir="auto">{t("المتابعة باستخدام Discord","Continue with Discord")}</span>
     </button>
     {(!linkOffer || register) && <button type="button" disabled={busy} onClick={() => vanitasx ? send("start/vanitasx", {}) : setNotice("provider")}>
-      <VanitasX />{t("المتابعة باستخدام VanitasX","Continue with VanitasX")}
+      <VanitasX /><span dir="auto">{t("المتابعة باستخدام VanitasX","Continue with VanitasX")}</span>
     </button>}
   </>;
   return (
