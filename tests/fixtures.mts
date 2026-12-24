@@ -36,6 +36,8 @@ Object.assign(process.env, {
   VANITASX_CLIENT_SECRET: "test-only",
   DISCORD_CLIENT_ID: "discord-test",
   DISCORD_CLIENT_SECRET: "test-only",
+  NEXT_PUBLIC_VERCEL_APP_CLIENT_ID: "vercel-test",
+  VERCEL_APP_CLIENT_SECRET: "test-only",
 });
 if (process.env.ARAB_TEST_AGENT_PROBE || process.env.ARAB_TEST_AGENT_REQUESTED) {
   process.env.ARAB_AGENT_MANUAL_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -339,7 +341,7 @@ globalThis.fetch = async (input, init) => {
     }
     return worker.fetch(req, env);
   }
-  if (url === "https://www.googleapis.com/oauth2/v3/certs")
+  if (url === "https://vercel.com/.well-known/jwks" || url === "https://www.googleapis.com/oauth2/v3/certs")
     return Response.json({
       keys: [
         {
@@ -349,6 +351,34 @@ globalThis.fetch = async (input, init) => {
         },
       ],
     });
+  if (url === "https://api.vercel.com/login/oauth/token") {
+    const params = new URLSearchParams(await req.text());
+    assert.equal(params.get("grant_type"), "authorization_code");
+    assert.equal(params.get("client_id"), "vercel-test");
+    assert.equal(params.get("client_secret"), "test-only");
+    assert.equal(params.get("redirect_uri"), "https://arabcode.bmg-inc.web.id/api/auth/callback/vercel");
+    const [challenge, nonce] = params.get("code")!.split(".");
+    assert.equal(createHash("sha256").update(params.get("code_verifier")!).digest("base64url"), challenge);
+    const email = ["1", "vercel"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "")
+      ? "qa-vercel@example.invalid" : "qa@example.invalid";
+    const jwt = await new SignJWT({
+      nonce, email, email_verified: true, name: "Vercel Fixture", preferred_username: "vercelfixture",
+    }).setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setIssuedAt().setExpirationTime("2m").setAudience("vercel-test")
+      .setIssuer("https://vercel.com").setSubject("vercel-fixture").sign(rsa.privateKey);
+    return Response.json({ access_token: "vercel-fixture", id_token: jwt, token_type: "Bearer" });
+  }
+  if (url === "https://api.vercel.com/login/oauth/userinfo") {
+    assert.equal(req.headers.get("authorization"), "Bearer vercel-fixture");
+    return Response.json({
+      sub: "vercel-fixture",
+      email: ["1", "vercel"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "")
+        ? "qa-vercel@example.invalid" : "qa@example.invalid",
+      email_verified: true,
+      name: "Vercel Fixture",
+      preferred_username: "vercelfixture",
+    });
+  }
   if (url === "https://vanitasx.com/api/v1/oauth/token") {
     // VanitasX documents a JSON token exchange (not form-encoded).
     const params = JSON.parse(await req.text()) as Record<string, string>;
