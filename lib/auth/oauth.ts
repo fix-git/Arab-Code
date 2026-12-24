@@ -189,7 +189,7 @@ async function identity(attempt: Attempt, code: string) {
       (typeof subject !== "string" && typeof subject !== "number") ||
       !String(subject) ||
       !email.includes("@") ||
-      emailVerified === false ||
+      emailVerified !== true ||
       !name
     ) throw new Error("Missing verified identity");
     return { subject: String(subject), email, name };
