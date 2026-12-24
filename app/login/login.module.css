@@ -1009,3 +1009,167 @@
 .authLoginMain .providers button.discord svg {
   color: inherit;
 }
+
+
+/* Pixel-focused auth sizing: one authoritative set of mobile/desktop control metrics. */
+.authHeader {
+  min-height: 40px;
+  margin-bottom: 18px;
+}
+.authHeader .mark,
+.authHeader .mark:hover,
+.authHeader .mark svg {
+  width: 24px;
+  height: 24px;
+}
+.authHeaderAction {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.authLoginMain {
+  width: min(100%, 320px);
+  margin: 28px auto auto;
+}
+.loginHeading {
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: -0.025em;
+  margin-bottom: 24px;
+  font-weight: 600;
+}
+.authLoginMain .authEmailForm {
+  gap: 8px;
+}
+.authLoginMain .authEmailForm .field input {
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.authLoginMain .emailContinue {
+  box-sizing: border-box;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.authLoginMain .authDivider {
+  gap: 12px;
+  margin: 20px 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+.authLoginMain .providers {
+  gap: 8px;
+}
+.authLoginMain .providers button {
+  box-sizing: border-box;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 12px;
+  gap: 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.authLoginMain .providers button svg,
+.authLoginMain .providers button .vanitasLogo {
+  width: 16px;
+  height: 16px;
+}
+.authLoginMain .authFooterSwitch {
+  margin-top: 28px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.authLoginMain .forgotLink {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.authMain {
+  width: min(100%, 360px);
+  padding: 24px;
+  border-radius: 12px;
+}
+.authMain h1 {
+  font-size: 22px;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+.authMain .authSubtitle {
+  margin: 0 auto 20px;
+  font-size: 14px;
+  line-height: 21px;
+}
+.authMain .providers {
+  gap: 8px;
+}
+.authMain .providers button {
+  box-sizing: border-box;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 12px;
+  gap: 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.authMain .providers button svg,
+.authMain .providers button .vanitasLogo {
+  width: 16px;
+  height: 16px;
+}
+.authMain .emailSwitch {
+  margin-top: 18px;
+  padding: 4px 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.authMain .legal {
+  margin-top: 18px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.authMain .authFooterSwitch {
+  margin-top: 20px;
+  font-size: 14px;
+  line-height: 20px;
+}
+@media (max-width: 520px) {
+  .authHeader { margin-bottom: 18px; }
+  .authLoginMain {
+    width: min(100%, 320px);
+    margin-top: 28px;
+    padding: 0;
+  }
+  .loginHeading {
+    font-size: 24px;
+    line-height: 32px;
+    margin-bottom: 24px;
+  }
+  .authMain {
+    width: min(100%, 360px);
+    margin-top: 20px;
+    padding: 22px 20px;
+  }
+}
+@media (max-width: 360px) {
+  .authMain { padding-inline: 16px; }
+  .authLoginMain { width: min(100%, 320px); }
+}
