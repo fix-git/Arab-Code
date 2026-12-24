@@ -398,7 +398,7 @@ globalThis.fetch = async (input, init) => {
       ok: true,
       data: {
         id: "vx-fixture-1",
-        email: "vanitas-fixture@example.invalid",
+        email: ["1","vanitasx"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "") ? "qa-vanitasx@example.invalid" : "qa@example.invalid",
         name: "Vanitas Fixture",
         username: "vanitasfixture",
         email_verified: true,
