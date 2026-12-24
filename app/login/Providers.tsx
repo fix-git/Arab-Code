@@ -58,3 +58,11 @@ export function GitHub() {
     </svg>
   );
 }
+
+export function Vercel() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 128 108" aria-hidden="true">
+      <path fill="currentColor" d="M64 0 128 108H0L64 0Z" />
+    </svg>
+  );
+}
