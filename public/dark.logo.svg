@@ -2,7 +2,7 @@
      width="1536" height="1536"
      viewBox="0 0 1536 1536" role="img"
      aria-label="A">
-  <rect width="1536" height="1536" fill="#0E0E0C"/>
+  <rect width="1536" height="1536" fill="transparent"/>
   <g fill="#FAF9F6"
      transform="translate(768 768) scale(2)">
     <path d="M-355 305 L-92 -305 H92
