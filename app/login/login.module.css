@@ -632,3 +632,139 @@
   .authMain { padding-inline: 15px; }
   .authMain .providers button { font-size: .86rem; gap: 8px; }
 }
+
+
+/* Final structural pass: login is an open column; signup remains a single card. */
+.authHeader {
+  direction: ltr;
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  min-height: 54px;
+  flex: 0 0 auto;
+}
+.authHeader .mark { order: 0; }
+.authHeaderAction { order: 1; }
+.authMain {
+  width: min(100%, 630px);
+  margin: 26px auto 0;
+  padding: 32px 30px 28px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.authMain h1 {
+  text-align: center;
+  margin: 0 0 20px;
+  font-size: clamp(1.6rem, 4.8vw, 2.15rem);
+  line-height: 1.3;
+}
+.authLoginMain {
+  width: min(100%, 560px);
+  margin: clamp(72px, 12vh, 118px) auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.loginHeading {
+  text-align: center;
+  font-size: clamp(1.8rem, 5.3vw, 2.45rem);
+  line-height: 1.2;
+  letter-spacing: -.04em;
+  margin: 0 0 42px;
+  font-weight: 700;
+}
+.authLoginMain .authSubtitle {
+  display: none;
+}
+.authLoginMain .authEmailForm {
+  gap: 12px;
+}
+.authLoginMain .authEmailForm .field {
+  position: relative;
+  gap: 0;
+}
+.authLoginMain .authEmailForm .field label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.authLoginMain .authEmailForm .field input {
+  height: 58px;
+  border-radius: 12px;
+  font-size: 1rem;
+  padding-inline: 16px;
+}
+.authLoginMain .emailContinue {
+  min-height: 58px;
+  border-radius: 11px;
+  font-size: 1.05rem;
+}
+.authLoginMain .authDivider {
+  margin: 27px 0 25px;
+}
+.authLoginMain .providers {
+  gap: 12px;
+}
+.authLoginMain .providers button {
+  min-height: 58px;
+  border-radius: 12px;
+  font-size: 1rem;
+}
+.authLoginMain .authFooterSwitch {
+  margin-top: 42px;
+}
+.authLoginMain .forgotLink {
+  margin-top: 18px;
+}
+.authLoginMain .notice:not(:empty) {
+  margin-top: 16px;
+}
+.authMain .authSubtitle {
+  margin: -3px auto 24px;
+}
+.authMain .providers {
+  gap: 12px;
+}
+.authMain .providers button {
+  min-height: 58px;
+}
+.authMain .emailSwitch {
+  margin-top: 25px;
+}
+.authMain .legal {
+  margin-top: 24px;
+}
+@media (max-width: 520px) {
+  .authHeader { margin-bottom: 22px; }
+  .authMain {
+    margin-top: 22px;
+    padding: 27px 20px 24px;
+  }
+  .authLoginMain {
+    margin-top: clamp(72px, 12vh, 105px);
+    padding: 0;
+  }
+  .loginHeading {
+    font-size: clamp(1.75rem, 7vw, 2.15rem);
+    margin-bottom: 36px;
+  }
+  .authLoginMain .providers button,
+  .authMain .providers button {
+    min-height: 56px;
+    font-size: .94rem;
+  }
+  .authLoginMain .authFooterSwitch { margin-top: 38px; }
+}
+@media (max-width: 360px) {
+  .authMain { padding-inline: 15px; }
+  .authLoginMain { padding-inline: 0; }
+}
