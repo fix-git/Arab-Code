@@ -36,7 +36,7 @@ Object.assign(process.env, {
   VANITASX_CLIENT_SECRET: "test-only",
   DISCORD_CLIENT_ID: "discord-test",
   DISCORD_CLIENT_SECRET: "test-only",
-  NEXT_PUBLIC_VERCEL_APP_CLIENT_ID: "vercel-test",
+  VERCEL_APP_CLIENT_ID: "vercel-test",
   VERCEL_APP_CLIENT_SECRET: "test-only",
 });
 if (process.env.ARAB_TEST_AGENT_PROBE || process.env.ARAB_TEST_AGENT_REQUESTED) {
