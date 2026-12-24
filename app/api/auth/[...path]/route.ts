@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, ctx: Context) {
       return loginError();
     }
     if (target.protocol !== "https:" ||
-        !["accounts.google.com", "github.com", "vanitasx.com", "discord.com"].includes(target.hostname)) {
+        !["accounts.google.com", "github.com", "vanitasx.com", "discord.com", "vercel.com"].includes(target.hostname)) {
       return loginError();
     }
     const response = NextResponse.redirect(target, 302);
