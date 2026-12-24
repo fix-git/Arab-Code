@@ -988,3 +988,24 @@
   .authLoginMain { width: min(calc(100% - 40px), 460px); }
   .authMain { padding-inline: 14px; }
 }
+
+
+/* Final provider consistency: Discord follows the same neutral button surface. */
+.authMain .providers button.discord,
+.authLoginMain .providers button.discord {
+  background: color-mix(in srgb, var(--panel) 90%, var(--hover));
+  border-color: var(--border);
+  color: var(--ink);
+  box-shadow: none;
+}
+.authMain .providers button.discord:hover,
+.authLoginMain .providers button.discord:hover {
+  background: var(--hover);
+  border-color: var(--border-strong);
+  color: var(--ink);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 9%);
+}
+.authMain .providers button.discord svg,
+.authLoginMain .providers button.discord svg {
+  color: inherit;
+}
