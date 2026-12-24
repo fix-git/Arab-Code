@@ -700,7 +700,7 @@ for (const provider of ["github", "google", "discord", "vercel", "vanitasx"]) {
   const start = await post("start/" + provider, { lang: "en" });
   assert.equal(start.status, 200);
   const params = new URL((await start.json()).url).searchParams;
-  const code = params.get("code")!;
+  const code = params.get("code_challenge") + "." + (params.get("nonce") || "");
   const cb = await get(
     "/api/auth/callback/" + provider + "?code=" + encodeURIComponent(code) +
       "&state=" + encodeURIComponent(params.get("state")!),
