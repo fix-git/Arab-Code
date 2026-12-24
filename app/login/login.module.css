@@ -864,7 +864,7 @@
   box-sizing: border-box;
   width: min(100%, 360px);
   margin: 22px auto auto;
-  padding: 24px 20px 22px;
+  padding: 24px 15px 22px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--panel);
@@ -878,6 +878,7 @@
   letter-spacing: -.02em;
   font-weight: 600;
 }
+.authMain .providers { gap: 12px; }
 .authMain .authSubtitle {
   margin: 0 auto 22px;
   color: var(--sub);
@@ -937,11 +938,11 @@
   .authMain {
     width: min(100%, 360px);
     margin-top: 22px;
-    padding: 24px 20px 22px;
+    padding: 24px 15px 22px;
   }
 }
 @media (max-width: 360px) {
-  .authMain { padding-inline: 16px; }
+  .authMain { padding-inline: 15px; }
   .authLoginMain { width: 100%; }
 }
 
