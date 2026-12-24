@@ -944,3 +944,17 @@
   .authMain { padding-inline: 16px; }
   .authLoginMain { width: 100%; }
 }
+
+
+/* Preserve Arab Code orange primary action on the login page. */
+.authLoginMain .emailContinue {
+  background: var(--accent, #cc785c);
+  border-color: var(--accent, #cc785c);
+  color: #fff;
+  box-shadow: var(--accent-shadow, 0 6px 18px rgb(204 120 92 / 24%));
+}
+.authLoginMain .emailContinue:hover {
+  background: var(--accent-hover, #b8664b);
+  border-color: var(--accent-hover, #b8664b);
+  filter: none;
+}
