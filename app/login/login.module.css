@@ -855,3 +855,136 @@
     margin-top: clamp(30px, 7vh, 72px);
   }
 }
+
+
+/* Final mobile proportion pass based on Vercel's login/signup layout. */
+.authHeader {
+  width: min(100%, 1120px);
+  min-height: 42px;
+}
+.authHeader .mark,
+.authHeader .mark:hover {
+  width: 26px;
+  height: 26px;
+}
+.authHeader .mark svg {
+  width: 26px;
+  height: 26px;
+}
+.authHeaderAction {
+  min-height: 35px;
+  padding-inline: 14px;
+  border-radius: 8px;
+  font-size: .875rem;
+}
+.authLoginMain {
+  width: min(calc(100% - 72px), 460px);
+  margin-top: clamp(24px, 4vh, 48px);
+}
+.loginHeading {
+  font-size: clamp(1.65rem, 5vw, 2rem);
+  line-height: 1.25;
+  margin-bottom: 28px;
+}
+.authLoginMain .authEmailForm {
+  gap: 10px;
+}
+.authLoginMain .authEmailForm .field input {
+  height: 42px;
+  border-radius: 8px;
+  padding-inline: 13px;
+  font-size: .95rem;
+}
+.authLoginMain .emailContinue {
+  min-height: 40px;
+  border-radius: 8px;
+  font-size: .98rem;
+}
+.authLoginMain .authDivider {
+  margin: 20px 0;
+}
+.authLoginMain .providers {
+  gap: 12px;
+}
+.authLoginMain .providers button {
+  min-height: 42px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: .94rem;
+  gap: 10px;
+}
+.authLoginMain .providers button svg,
+.authLoginMain .providers button .vanitasLogo {
+  width: 19px;
+  height: 19px;
+}
+.authLoginMain .authFooterSwitch {
+  margin-top: 28px;
+}
+.authMain {
+  width: min(100%, 360px);
+  padding: 25px 16px 22px;
+  border-radius: 16px;
+}
+.authMain h1 {
+  font-size: clamp(1.45rem, 5vw, 1.8rem);
+  margin-bottom: 16px;
+}
+.authMain .authSubtitle {
+  font-size: .9rem;
+  margin: 0 auto 20px;
+}
+.authMain .providers {
+  gap: 10px;
+}
+.authMain .providers button {
+  min-height: 42px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: .9rem;
+  gap: 9px;
+}
+.authMain .providers button svg,
+.authMain .providers button .vanitasLogo {
+  width: 19px;
+  height: 19px;
+}
+.authMain .emailSwitch {
+  margin-top: 20px;
+  font-size: .92rem;
+}
+.authMain .legal {
+  margin-top: 20px;
+  font-size: .78rem;
+}
+.authMain .authFooterSwitch {
+  margin-top: 22px;
+}
+@media (max-width: 520px) {
+  .authHeader { margin-bottom: 18px; }
+  .authHeader .mark,
+  .authHeader .mark svg { width: 26px; height: 26px; }
+  .authLoginMain {
+    width: min(calc(100% - 72px), 460px);
+    margin-top: clamp(24px, 4vh, 48px);
+    padding: 0;
+  }
+  .loginHeading {
+    font-size: clamp(1.65rem, 6.4vw, 2rem);
+    margin-bottom: 26px;
+  }
+  .authLoginMain .providers button,
+  .authMain .providers button {
+    min-height: 42px;
+    font-size: .9rem;
+  }
+  .authMain {
+    width: min(100%, 360px);
+    margin-top: 20px;
+    padding: 24px 16px 21px;
+  }
+}
+@media (max-width: 360px) {
+  .authLoginMain { width: min(calc(100% - 40px), 460px); }
+  .authMain { padding-inline: 14px; }
+}
