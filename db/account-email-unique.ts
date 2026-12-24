@@ -3,7 +3,7 @@ const mailboxMatch = "((provider='email' AND subject_key=?) OR (provider IN ('go
 const pending = "provider IN ('google','github','vanitasx','discord','vercel') AND account_email_key IS NULL";
 type Statement = {
   bind(...args: (string | number | null)[]): Statement;
-  first(): Promise<unknown>;
+  first(): Promise<Record<string, unknown> | null>;
   run(): Promise<unknown>;
 };
 type Sql = ((q: string, ...args: (string | number | null)[]) => Statement) & {
