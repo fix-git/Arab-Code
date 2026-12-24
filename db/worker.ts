@@ -495,8 +495,10 @@ const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const response = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
-  const sql = (q: string, ...args: (string | number | null)[]) =>
-    db.prepare(q).bind(...args);
+  const sql = Object.assign(
+    (q: string, ...args: (string | number | null)[]) => db.prepare(q).bind(...args),
+    { batch: (statements: unknown[]) => db.batch(statements as Statement[]) },
+  );
   switch (cmd.op) {
     case "oauthApps": case "oauthCreate": case "oauthCreateV2": case "oauthDelete": case "oauthRevokeGrant":
     case "oauthClient": case "oauthSaveCode": case "oauthCode": case "oauthConsumeCode":

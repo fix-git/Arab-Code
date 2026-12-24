@@ -659,7 +659,7 @@ assert.match(
   /qa_test/,
 );
 console.log("PASS email, validation, session rotation and logout");
-for (const provider of ["github", "google", "discord", "vercel"]) {
+for (const provider of ["github", "google", "discord", "vercel", "vanitasx"]) {
   for (const mode of ["bad-state", "create", "return"]) {
     const start = await post("start/" + provider, { lang: "en" });
     assert.equal(start.status, 200);
@@ -684,7 +684,7 @@ for (const provider of ["github", "google", "discord", "vercel"]) {
     );
     if (mode !== "bad-state") {
       const profile = await (await get("/en/account", session(cb))).text();
-      assert.match(profile, provider === "github" ? />GitHub</ : provider === "discord" ? />Discord</ : provider === "vercel" ? />Vercel</ : />Google</);
+      assert.match(profile, provider === "github" ? />GitHub</ : provider === "discord" ? />Discord</ : provider === "vercel" ? />Vercel</ : provider === "vanitasx" ? />VanitasX</ : />Google</);
       assert.doesNotMatch(profile, /Your email is unverified/);
     }
   }
@@ -694,6 +694,32 @@ for (const provider of ["github", "google", "discord", "vercel"]) {
       " simulated signup, sign-in, invalid state and provider isolation",
   );
 }
+const previousProviderEmailMode = process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS;
+const previousCollisionMode = process.env.ARAB_TEST_EMAIL_COLLISION;
+process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS = "";
+process.env.ARAB_TEST_EMAIL_COLLISION = "1";
+for (const provider of ["github", "google", "discord", "vercel", "vanitasx"]) {
+  const start = await post("start/" + provider, { lang: "en" });
+  assert.equal(start.status, 200);
+  const params = new URL((await start.json()).url).searchParams;
+  const code = params.get("code_challenge") + "." + (params.get("nonce") || "");
+  const cb = await get(
+    "/api/auth/callback/" + provider + "?code=" + encodeURIComponent(code) +
+      "&state=" + encodeURIComponent(params.get("state")!),
+    session(start, "oauth"),
+  );
+  assert.equal(cb.status, 303);
+  assert.equal(
+    cb.headers.get("location"),
+    provider === "vanitasx"
+      ? "https://arabcode.bmg-inc.web.id/en/login?error=existing&link=vanitasx"
+      : "https://arabcode.bmg-inc.web.id/en/login?error=existing",
+  );
+}
+process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS = previousProviderEmailMode;
+if (previousCollisionMode === undefined) delete process.env.ARAB_TEST_EMAIL_COLLISION;
+else process.env.ARAB_TEST_EMAIL_COLLISION = previousCollisionMode;
+console.log("PASS same mailbox cannot create a second account through any OAuth provider");
 for (let i = 0; i < 5; i++) {
   const r = await post("register", {
     ...credentials,

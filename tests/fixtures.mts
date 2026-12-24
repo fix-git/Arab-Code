@@ -365,13 +365,13 @@ globalThis.fetch = async (input, init) => {
       nonce, email, email_verified: true, name: "Vercel Fixture", preferred_username: "vercelfixture",
     }).setProtectedHeader({ alg: "RS256", kid: "test" })
       .setIssuedAt().setExpirationTime("2m").setAudience("vercel-test")
-      .setIssuer("https://vercel.com").setSubject("vercel-fixture").sign(rsa.privateKey);
+      .setIssuer("https://vercel.com").setSubject(process.env.ARAB_TEST_EMAIL_COLLISION ? "vercel-collision-fixture" : "vercel-fixture").sign(rsa.privateKey);
     return Response.json({ access_token: "vercel-fixture", id_token: jwt, token_type: "Bearer" });
   }
   if (url === "https://api.vercel.com/login/oauth/userinfo") {
     assert.equal(req.headers.get("authorization"), "Bearer vercel-fixture");
     return Response.json({
-      sub: "vercel-fixture",
+      sub: process.env.ARAB_TEST_EMAIL_COLLISION ? "vercel-collision-fixture" : "vercel-fixture",
       email: ["1", "vercel"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "")
         ? "qa-vercel@example.invalid" : "qa@example.invalid",
       email_verified: true,
@@ -397,8 +397,8 @@ globalThis.fetch = async (input, init) => {
     return Response.json({
       ok: true,
       data: {
-        id: "vx-fixture-1",
-        email: "vanitas-fixture@example.invalid",
+        id: process.env.ARAB_TEST_EMAIL_COLLISION ? "vx-collision-fixture" : "vx-fixture-1",
+        email: ["1","vanitasx"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "") ? "qa-vanitasx@example.invalid" : "qa@example.invalid",
         name: "Vanitas Fixture",
         username: "vanitasfixture",
         email_verified: true,
@@ -409,7 +409,7 @@ globalThis.fetch = async (input, init) => {
     url === "https://discord.com/api/users/@me"
   ) {
     assert.equal(req.headers.get("authorization"), "Bearer fixture");
-    return Response.json({ id: "123456789012345678", username: "fixture", global_name: "Fixture", email: ["1","discord"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "") ? "qa-discord@example.invalid" : "qa@example.invalid", verified: true });
+    return Response.json({ id: process.env.ARAB_TEST_EMAIL_COLLISION ? "223456789012345678" : "123456789012345678", username: "fixture", global_name: "Fixture", email: ["1","discord"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "") ? "qa-discord@example.invalid" : "qa@example.invalid", verified: true });
   }
   if (
     url === "https://oauth2.googleapis.com/token" ||
@@ -437,12 +437,12 @@ globalThis.fetch = async (input, init) => {
       .setExpirationTime("2m")
       .setAudience("google-test")
       .setIssuer("https://accounts.google.com")
-      .setSubject("fixture")
+      .setSubject(process.env.ARAB_TEST_EMAIL_COLLISION ? "google-collision-fixture" : "fixture")
       .sign(rsa.privateKey);
     return Response.json({ id_token: jwt });
   }
   if (url === "https://api.github.com/user")
-    return Response.json({ id: 123456, login: "fixture" });
+    return Response.json({ id: process.env.ARAB_TEST_EMAIL_COLLISION ? 223456 : 123456, login: "fixture" });
   if (url === "https://api.github.com/user/emails")
     return Response.json([
       { email: ["1","github"].includes(process.env.ARAB_TEST_SEPARATE_PROVIDER_EMAILS ?? "") ? "qa-github@example.invalid" : "qa@example.invalid", primary: true, verified: true },
