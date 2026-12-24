@@ -153,19 +153,18 @@ export default function LoginForm({
   return (
     <div lang={en ? "en" : "ar"} dir={en ? "ltr" : "rtl"} className={application ? styles.page + " " + styles.oauth : styles.page}>
       <LoadingMark en={lang === "en"} />
-      <header className={styles.authHeader}>
+      <header className={styles.authHeader} dir="ltr">
         <a href={"/" + lang} aria-label={t("الرئيسية","Home")} className={styles.mark}><Mark /></a>
         <a className={styles.authHeaderAction} href={"/"+lang+"/login"+(register ? "" : "?mode=register")} onClick={e=>{e.preventDefault();switchMode(!register);}}>
           {register ? t("تسجيل الدخول","Log in") : t("إنشاء حساب","Sign up")}
         </a>
       </header>
       <main className={[
-        styles.authMain,
-        register ? styles.signupLayout : styles.loginLayout,
+        register ? styles.authMain : styles.authLoginMain,
         application ? styles.oauth : "",
       ].filter(Boolean).join(" ")}>
         {application && <div className={styles.appBadge}><OAuthAppLogo name={application.name} logo={application.logo} color={application.color}/></div>}
-        <h1>{heading}</h1>
+        {register && <h1>{heading}</h1>}
         {application && <div className={styles.appContext}>{t("للمتابعة إلى","to continue to")} <strong><bdi>{application.name}</bdi></strong><small dir="ltr">{application.host}</small></div>}
         {register ? (
           <>
@@ -196,6 +195,7 @@ export default function LoginForm({
           </>
         ) : (
           <>
+            <h1 className={styles.loginHeading}>{heading}</h1>
             <p className={styles.authSubtitle}>{application ? t("هتراجع الصلاحيات قبل ما تشارك أي بيانات.","Review permissions before sharing any data.") : t("أهلًا بعودتك. أدخل بياناتك للمتابعة.","Welcome back. Sign in to continue.")}</p>
             {linkOffer && <div className={styles.linkOffer}>
               <strong>{t("عندك حساب بنفس البريد","You already have an account with this email")}</strong>
