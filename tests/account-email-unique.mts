@@ -9,7 +9,7 @@ const sql = (q:string,...args:(string|number|null)[]) => ({
   async first() { return db.prepare(q).get(...args) ?? null; },
   async run() { return {results:db.prepare(q).all(...args)}; },
 });
-const first = "a".repeat(43), second = "b".repeat(43), third = "c".repeat(43), fourth = "d".repeat(43);
+const first = "a".repeat(43), second = "b".repeat(43), third = "c".repeat(43), fourth = "d".repeat(43), fifth = "e".repeat(43);
 const request = (provider:"email"|"google"|"github"|"vercel",key:string,id:string) => ({
   provider,id,subject:provider==="email"?key:provider+":"+id,
   username:provider==="email"?id:null,profile:"opaque",
@@ -32,7 +32,7 @@ db.prepare("DELETE FROM users WHERE id='legacy-g'").run();
 
 // With the ambiguity removed, the global index rejects every cross-provider
 // duplicate and allows exactly one winner when registrations race.
-db.prepare("INSERT INTO users(id,provider,subject_key,profile_box,email_verified,account_email_key) VALUES('legacy-existing','google','google:legacy-existing','old-box',1,?)").run(fourth);
+db.prepare("INSERT INTO users(id,provider,subject_key,profile_box,email_verified,account_email_key) VALUES('legacy-existing','google','google:legacy-existing','old-box',1,?)").run(fifth);
 assert.equal((await createAccount(sql,request("github",first,"blocked-github")) as {reason:string}).reason,"email_taken");
 assert.equal((await createAccount(sql,request("email",first,"blocked-email")) as {reason:string}).reason,"email_taken");
 assert.equal((await createAccount(sql,request("github",second,"new-github")) as {id:string}).id,"new-github");
@@ -42,7 +42,7 @@ const results=await Promise.all([createAccount(sql,request("google",third,"race-
 assert.equal(results.filter(x=>x && "id" in (x as object)).length,1);
 assert.equal(results.filter(x=>x && "reason" in (x as object)).length,1);
 assert.equal(await createAccount(sql,{...request("email",second,"legacy-caller"),emailKey:undefined}),null);
-assert.equal((await createAccount(sql,{...request("google",fourth,"legacy-existing"),emailKey:undefined}) as {id:string}).id,"legacy-existing");
+assert.equal((await createAccount(sql,{...request("google",fifth,"legacy-existing"),emailKey:undefined}) as {id:string}).id,"legacy-existing");
 assert.equal((await createAccount(sql,request("vercel",second,"blocked-vercel")) as {reason:string}).reason,"email_taken");
 assert.equal((await createAccount(sql,request("vercel",fourth,"new-vercel")) as {id:string}).id,"new-vercel");
 assert.equal((await createAccount(sql,{...request("vercel",fourth,"new-vercel"),profile:"updated-box"}) as {id:string}).id,"new-vercel");
