@@ -44,7 +44,11 @@ export async function accountEmailRegistry(sql: Sql, cmd: EmailRegistryCommand) 
         SELECT json_extract(value,'$.id') AS id,json_extract(value,'$.profile') AS profile,
           json_extract(value,'$.key') AS key FROM json_each(?)
       ) UPDATE users SET account_email_key=keys.key FROM keys
-      WHERE users.id=keys.id AND users.profile_box=keys.profile AND ${pending}`,
+      WHERE users.id=keys.id AND users.profile_box=keys.profile AND ${pending}
+        AND NOT EXISTS(SELECT 1 FROM users other WHERE other.id<>users.id AND (
+          (other.provider='email' AND other.subject_key=keys.key) OR
+          (other.provider IN ('google','github','vanitasx','discord','vercel') AND other.account_email_key=keys.key)
+        ))`,
       JSON.stringify(cmd.rows)).run();
       return {ok:true};
   }
