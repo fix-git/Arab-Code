@@ -841,3 +841,17 @@
     height: 48px;
   }
 }
+
+
+/* Match the compact Vercel-style login column on narrow screens. */
+.authLoginMain {
+  width: min(calc(100% - 38px), 560px);
+  margin: clamp(32px, 7vh, 76px) auto auto;
+}
+
+@media (max-width: 520px) {
+  .authLoginMain {
+    width: min(calc(100% - 38px), 560px);
+    margin-top: clamp(30px, 7vh, 72px);
+  }
+}
