@@ -484,3 +484,151 @@
 .oauth .sub { font-size: .86rem; margin: 8px 0 16px; }
 .oauth .switcher { margin-top: 12px; padding-top: 12px; }
 .oauth form + .switcher { border: 0; padding: 0; font-size: .87rem; }
+
+
+/* Vercel-inspired authentication composition; Arab Code visual tokens remain authoritative. */
+.authHeader {
+  width: min(100%, 1040px);
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 auto clamp(34px, 7vh, 76px);
+}
+.authHeader .mark { width: 48px; height: 48px; border-radius: 15px; }
+.authHeader .mark svg { width: 31px; height: 31px; }
+.authHeaderAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: .92rem;
+  font-weight: 600;
+  text-decoration: none;
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+}
+.authHeaderAction:hover { background: var(--hover); }
+.authMain {
+  width: min(100%, 630px);
+  margin: 0 auto auto;
+  padding: clamp(24px, 5vw, 42px);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  box-shadow: var(--shadow);
+}
+.authMain h1 {
+  font-family: inherit !important;
+  font-size: clamp(1.65rem, 5vw, 2.2rem);
+  line-height: 1.28;
+  letter-spacing: -.035em;
+  margin: 0 0 24px;
+}
+.authSubtitle {
+  text-align: center;
+  color: var(--sub);
+  font-size: .98rem;
+  line-height: 1.65;
+  margin: -8px auto 25px;
+  max-width: 42ch;
+}
+.authEmailForm { display: grid; gap: 12px; }
+.authEmailForm .field { margin: 0; }
+.authEmailForm .field input { height: 54px; border-radius: 12px; }
+.emailContinue {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 11px;
+  border: 1px solid var(--accent, #cc785c);
+  background: var(--accent, #cc785c);
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter .16s ease, transform .16s ease;
+}
+.emailContinue:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.authDivider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--sub);
+  margin: 25px 0;
+  font-size: .9rem;
+}
+.authDivider::before,.authDivider::after {
+  content: "";
+  height: 1px;
+  background: var(--border);
+  flex: 1;
+}
+.authMain .providers { gap: 12px; }
+.authMain .providers button {
+  min-height: 58px;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: .98rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--panel) 90%, var(--hover));
+}
+.authMain .providers button.discord {
+  background: linear-gradient(180deg, #6a76f5, #5865f2 55%);
+  border-color: #5865f2;
+  color: white;
+}
+.authMain .providers button svg { width: 21px; height: 21px; flex: none; }
+.emailSwitch {
+  display: block;
+  margin: 24px auto 0;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--accent-hover, var(--accent));
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.authEmailForm + .emailSwitch { margin-top: 4px; }
+.legal {
+  margin: 24px 0 0;
+  text-align: center;
+  color: var(--sub);
+  font-size: .84rem;
+  line-height: 1.7;
+}
+.legal a,.authFooterSwitch a {
+  color: var(--accent-hover, var(--accent));
+  text-underline-offset: 3px;
+}
+.authFooterSwitch {
+  margin-top: 28px;
+  text-align: center;
+  color: var(--sub);
+  font-size: .94rem;
+}
+.forgotLink {
+  display: block;
+  margin-top: 15px;
+  text-align: end;
+  color: var(--ink);
+  font-size: .9rem;
+  text-underline-offset: 3px;
+}
+.authMain .notice:not(:empty) { margin-top: 18px; }
+.authMain .linkOffer { margin-bottom: 18px; }
+@media (max-width: 520px) {
+  .authHeader { margin-bottom: 22px; min-height: 48px; }
+  .authHeader .mark { width: 44px; height: 44px; }
+  .authMain { width: 100%; padding: 25px 20px 24px; border-radius: 20px; }
+  .authMain h1 { margin-bottom: 20px; }
+  .authMain .providers button { min-height: 55px; font-size: .92rem; }
+  .authSubtitle { margin-bottom: 21px; }
+}
+@media (max-width: 360px) {
+  .authMain { padding-inline: 15px; }
+  .authMain .providers button { font-size: .86rem; gap: 8px; }
+}
