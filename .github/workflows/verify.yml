@@ -44,6 +44,7 @@ jobs:
           node tests/hub.mts
           npm run test:auth
           npm run test:auth -- --verify-email
+          npm run test:auth -- --suite=email-collision
           for suite in appeals moderation oauth guardian comment-actions turnstile; do
             npm run test:auth -- "--suite=$suite"
           done
