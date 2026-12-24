@@ -59,7 +59,9 @@ export default function Account({ name, email, provider, verified }: Props) {
                   ? "VanitasX"
                   : provider === "google"
                     ? "Google"
-                    : t("البريد وكلمة المرور", "Email and password")}
+                    : provider === "vercel"
+                      ? "Vercel"
+                      : t("البريد وكلمة المرور", "Email and password")}
           </strong>
         </div>
         {!verified && (
