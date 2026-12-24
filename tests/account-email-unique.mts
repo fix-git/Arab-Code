@@ -9,8 +9,8 @@ const sql = (q:string,...args:(string|number|null)[]) => ({
   async first() { return db.prepare(q).get(...args) ?? null; },
   async run() { return {results:db.prepare(q).all(...args)}; },
 });
-const first = "a".repeat(43), second = "b".repeat(43), third = "c".repeat(43);
-const request = (provider:"email"|"google"|"github",key:string,id:string) => ({
+const first = "a".repeat(43), second = "b".repeat(43), third = "c".repeat(43), fourth = "d".repeat(43);
+const request = (provider:"email"|"google"|"github"|"vercel",key:string,id:string) => ({
   provider,id,subject:provider==="email"?key:provider+":"+id,
   username:provider==="email"?id:null,profile:"opaque",
   password:provider==="email"?"test-fixture":null,verified:1,emailKey:key,
@@ -35,5 +35,10 @@ assert.equal(results.filter(x=>x && "id" in (x as object)).length,1);
 assert.equal(results.filter(x=>x && "reason" in (x as object)).length,1);
 assert.equal(await createAccount(sql,{...request("email",second,"legacy-caller"),emailKey:undefined}),null);
 assert.equal((await createAccount(sql,{...request("google",first,"legacy-g"),emailKey:undefined}) as {id:string}).id,"legacy-g");
+assert.deepEqual(await createAccount(sql,request("vercel",second,"blocked-vercel")),{reason:"email_taken"});
+assert.equal((await createAccount(sql,request("vercel",fourth,"new-vercel")) as {id:string}).id,"new-vercel");
+assert.equal((await createAccount(sql,{...request("vercel",fourth,"new-vercel"),profile:"updated-box"}) as {id:string}).id,"new-vercel");
+assert.equal(db.prepare("SELECT profile_box FROM users WHERE id='new-vercel'").get()?.profile_box,"updated-box");
+assert.deepEqual(await createAccount(sql,request("github",fourth,"blocked-github-2")),{reason:"email_taken"});
 db.close();
 console.log("PASS legacy backfill, cross-provider collisions, atomic same-email creation, established sign-ins");
