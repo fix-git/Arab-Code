@@ -398,7 +398,7 @@ globalThis.fetch = async (input, init) => {
       ok: true,
       data: {
         id: "vx-fixture-1",
-        email: "vanitas-fixture@example.invalid",
+        email: process.env.ARAB_TEST_EMAIL_COLLISION ? "qa@example.invalid" : "vanitas-fixture@example.invalid",
         name: "Vanitas Fixture",
         username: "vanitasfixture",
         email_verified: true,
