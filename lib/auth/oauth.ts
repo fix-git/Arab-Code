@@ -349,6 +349,7 @@ export async function complete(req: NextRequest, provider: Provider) {
       a.expires < Date.now() ||
       provider !== a.provider ||
       params.get("state") !== a.state ||
+      (params.has("iss") && params.get("iss") !== "https://vercel.com") ||
       params.has("error")
     )
       return finish("error");
