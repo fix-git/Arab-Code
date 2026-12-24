@@ -168,7 +168,6 @@ export default function LoginForm({
         {application && <div className={styles.appContext}>{t("للمتابعة إلى","to continue to")} <strong><bdi>{application.name}</bdi></strong><small dir="ltr">{application.host}</small></div>}
         {register ? (
           <>
-            <h1>{/* heading remains the card title in both registration states */}{heading}</h1>
             {!showEmailSignup ? (
               <>
                 <p className={styles.authSubtitle}>{verifyEmail
