@@ -497,7 +497,7 @@ const response = (data: unknown, status = 200) =>
 async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
   const sql = Object.assign(
     (q: string, ...args: (string | number | null)[]) => db.prepare(q).bind(...args),
-    { batch: (statements: Statement[]) => db.batch(statements) },
+    { batch: (statements: unknown[]) => db.batch(statements as Statement[]) },
   );
   switch (cmd.op) {
     case "oauthApps": case "oauthCreate": case "oauthCreateV2": case "oauthDelete": case "oauthRevokeGrant":
