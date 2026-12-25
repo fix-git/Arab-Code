@@ -10,7 +10,8 @@
 --
 -- Existing rows are copied verbatim. No accounts are merged or deleted.
 -- PRAGMA foreign_keys is disabled during the SQLite table rebuild so related
--- sessions and user data are not cascade-deleted.
+-- sessions and user data are not cascade-deleted. User-table triggers are
+-- recreated below because DROP TABLE removes them.
 
 PRAGMA foreign_keys = OFF;
 
@@ -37,7 +38,15 @@ DROP TABLE users;
 ALTER TABLE users_new RENAME TO users;
 
 CREATE INDEX IF NOT EXISTS users_oauth_email_key ON users(account_email_key) WHERE provider IN ('google','github','vanitasx','discord','vercel');
-CREATE INDEX IF NOT EXISTS users_pending_oauth_email_key ON users(id) WHERE provider IN ('google','github','vanitasx','discord','vercel') AND account_email_key IS NULL;
+CREATE INDEX IF NOT EXISTS users_pending_oauth_email_key ON users(id) WHERE provider IN ('google','github','vanitasx','discord','vercel');
+
+-- Preserve password-reset invalidation after password changes.
+CREATE TRIGGER IF NOT EXISTS reset_invalidate_on_password_change
+AFTER UPDATE OF password_hash ON users
+WHEN OLD.password_hash IS NOT NEW.password_hash
+BEGIN
+  DELETE FROM password_resets WHERE uid=NEW.id;
+END;
 
 COMMIT;
 
