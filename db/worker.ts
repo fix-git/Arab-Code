@@ -471,6 +471,7 @@ export type Command =
   | HubCommand
   | { op: "limit"; bucket: string; seconds: number }
   | EmailRegistryCommand
+  | { op: "sitemapIndex" }
   | { op: "lookup"; key: string }
   | { op: "verifyEmail"; id: string; password: string }
   | {
@@ -492,6 +493,24 @@ export type Command =
 ;
 
 const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const textEncoder = new TextEncoder();
+// Re-importing the ECDSA verify key on every request is wasted work in a warm
+// isolate; cache the import, keyed by the raw binding value so rotation applies.
+let cachedVerifyRaw: string | undefined;
+let cachedVerifyKey: Promise<CryptoKey> | undefined;
+function importVerifyKey(raw: string) {
+  if (raw !== cachedVerifyRaw) {
+    cachedVerifyRaw = raw;
+    cachedVerifyKey = crypto.subtle.importKey(
+      "spki",
+      decode(raw) as BufferSource,
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"],
+    );
+  }
+  return cachedVerifyKey!;
+}
 const response = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
@@ -1318,6 +1337,18 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           AND expires>unixepoch() AND attempts<5 AND replacement IS NULL
         RETURNING replacement IS NOT NULL ok`,cmd.proof,cmd.password,cmd.subject).first();
     }
+    case "sitemapIndex": {
+      // Dedicated sitemap feed: the hub "list" snapshot caps works/people at
+      // 100, which silently truncates the sitemap. Capped well under the
+      // 50,000-URL-per-file sitemap protocol limit.
+      const [works, people] = await db.batch([
+        sql(`SELECT w.id,w.updated FROM works w WHERE w.live=1
+          AND NOT EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=w.id AND r.state='deleted')
+          ORDER BY w.updated DESC LIMIT 10000`),
+        sql("SELECT handle FROM creators ORDER BY handle LIMIT 10000"),
+      ]) as { results: Record<string, unknown>[] }[];
+      return { works: works.results, people: people.results };
+    }
     case "lookup":
       return sql(
         "SELECT id,password_hash,provider,email_verified,profile_box FROM users WHERE provider='email' AND (subject_key=? OR username_key=?)",
@@ -1461,20 +1492,14 @@ export default {
     try {
       const text = await request.text();
       stage = "import_verify_key";
-      const key = await crypto.subtle.importKey(
-        "spki",
-        decode(env.VERIFY_KEY),
-        { name: "ECDSA", namedCurve: "P-256" },
-        false,
-        ["verify"],
-      );
+      const key = await importVerifyKey(env.VERIFY_KEY);
       stage = "verify_signature";
       if (
         !(await crypto.subtle.verify(
           { name: "ECDSA", hash: "SHA-256" },
           key,
           decode(signature),
-          new TextEncoder().encode(time + "." + text),
+          textEncoder.encode(time + "." + text),
         ))
       )
         return response(null, 403);

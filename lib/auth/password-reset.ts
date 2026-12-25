@@ -11,7 +11,10 @@ import { accountSender, recoveryMail } from "./account-mail";
 
 function readEmail(input:unknown){
   if(typeof input!=="string") return null;
-  const value=input.trim().toLowerCase();
+  // NFC-normalize exactly like registration (lib/auth/email.ts) and
+  // emailKey(): without it a decomposed-form address would index to a
+  // different subject and the reset code would never be prepared.
+  const value=input.trim().normalize("NFC").toLowerCase();
   return value.length<=254 && /^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/u.test(value) ? value : null;
 }
 const proofFor=(subject:string,code:string)=>index("password-reset:v1",subject+":"+code);

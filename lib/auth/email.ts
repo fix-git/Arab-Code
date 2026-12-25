@@ -35,7 +35,10 @@ export async function emailAuth(
   let expectedPassword: string | undefined;
   let mailbox = "";
   if (register) {
-    const name = typeof data.username === "string" ? data.username.trim() : "";
+    // NFC-normalize like the email above and the login lookup: without it the
+    // same display name in decomposed form would index to a different
+    // username_key and could never sign in by username.
+    const name = typeof data.username === "string" ? data.username.trim().normalize("NFC") : "";
     if (
       !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/u.test(email) ||
       !/^[\p{L}\p{N}_-]{3,32}$/u.test(name) ||
@@ -46,7 +49,6 @@ export async function emailAuth(
       return json({ error: "invalid" }, 400);
     if (!(await captchaOk(req, data.turnstileToken,"signup")))
       return json({ error: "captcha" }, 400);
-    const hash = await passwordHash(password);
     if (requiresEmailVerification()) {
       const [emailTaken, nameTaken] = await Promise.all([
         accountEmailTaken(lookup),
@@ -55,15 +57,20 @@ export async function emailAuth(
           key: index("username", name.toLowerCase()),
         }),
       ]);
+      // Handles are public, so a taken username whose email is free can be
+      // reported without paying for the expensive password hash. Every
+      // other path hashes first (below) so timing stays comparable.
+      if (nameTaken && !emailTaken) return json({ error: "username_taken" }, 409);
+      const hash = await passwordHash(password);
       // Anti-enumeration: an already-registered email gets the exact same
-      // response shape as a fresh signup (handles are public, so a taken
-      // username may still be reported). No mail is sent to the victim
-      // address. The expensive passwordHash above already ran, keeping
-      // timing comparable between the two paths.
+      // response shape as a fresh signup. No mail is sent to the victim
+      // address. The passwordHash above already ran, keeping timing
+      // comparable between the taken and fresh paths.
       if (emailTaken) return waitingResponse(lookup);
       if (nameTaken) return json({ error: "username_taken" }, 409);
       return sendSignupVerification({ email, name, hash }, data.lang, req.nextUrl.origin);
     }
+    const hash = await passwordHash(password);
     const user = await registerAccount({
       op: "create",
       provider: "email",

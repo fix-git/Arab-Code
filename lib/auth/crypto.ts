@@ -16,8 +16,43 @@ function deriveKey(purpose: string, raw: string | undefined) {
     .update("Arab code:v1:" + purpose)
     .digest();
 }
+// Derived purpose keys are recomputed (base64 decode + HMAC) on every call —
+// index() alone runs several times per login/register request. Cache them,
+// keyed by the raw env value so key rotation takes effect immediately.
+let cachedAuthRaw: string | undefined;
+const cachedAuthKeys = new Map<string, Buffer>();
 function key(purpose: string) {
-  return deriveKey(purpose, process.env.ARAB_AUTH_KEY);
+  const raw = process.env.ARAB_AUTH_KEY;
+  if (raw !== cachedAuthRaw) {
+    cachedAuthRaw = raw;
+    cachedAuthKeys.clear();
+  }
+  let derived = cachedAuthKeys.get(purpose);
+  if (!derived) {
+    derived = deriveKey(purpose, raw);
+    cachedAuthKeys.set(purpose, derived);
+  }
+  return derived;
+}
+let cachedPrevRaw: string | undefined;
+let cachedPrevLoaded = false;
+const cachedPrevKeys = new Map<string, Buffer | null>();
+function cachedPreviousKey(purpose: string): Buffer | null {
+  const raw = process.env.ARAB_AUTH_KEY_PREVIOUS;
+  if (!cachedPrevLoaded || raw !== cachedPrevRaw) {
+    cachedPrevLoaded = true;
+    cachedPrevRaw = raw;
+    cachedPrevKeys.clear();
+  }
+  if (!cachedPrevKeys.has(purpose)) {
+    cachedPrevKeys.set(
+      purpose,
+      raw && Buffer.from(raw, "base64").length === 32
+        ? deriveKey(purpose, raw)
+        : null,
+    );
+  }
+  return cachedPrevKeys.get(purpose) ?? null;
 }
 /** Previous master key during a rotation window (unset in steady state).
  * seal() always uses the current key; open()/verifyPassword() fall back to
@@ -25,9 +60,7 @@ function key(purpose: string) {
  * until they are naturally re-sealed/re-hashed. index() values are stored in
  * the DB and cannot be dual-read without a reindex — see the report. */
 function previousKey(purpose: string): Buffer | null {
-  const raw = process.env.ARAB_AUTH_KEY_PREVIOUS;
-  if (!raw || Buffer.from(raw, "base64").length !== 32) return null;
-  return deriveKey(purpose, raw);
+  return cachedPreviousKey(purpose);
 }
 export function index(purpose: string, value: string) {
   return createHmac("sha256", key(purpose)).update(value).digest("base64url");
@@ -88,19 +121,17 @@ export async function passwordHash(password: string) {
 }
 export async function verifyPassword(password: string, hash?: string) {
   const [version, salt, expected] = (hash || "").split(".");
+  const target = expected ? Buffer.from(expected, "base64url") : Buffer.alloc(0);
+  const wellFormed = version === "s1" && !!salt && target.length === 64;
   // Perform the same expensive work for unknown email addresses.
   const matches = async (pepperKey: Buffer | null) => {
     const derived = await derive(password, salt || random(), pepperKey);
-    const target = expected
-      ? Buffer.from(expected, "base64url")
-      : Buffer.alloc(64);
-    return (
-      target.length === derived.length &&
-      timingSafeEqual(derived, target) &&
-      version === "s1"
-    );
+    return wellFormed && timingSafeEqual(derived, target);
   };
   if (await matches(null)) return true;
+  // Unknown/malformed hashes can never match under the previous pepper
+  // either; skip the second expensive derivation.
+  if (!wellFormed) return false;
   // Rotation window: hashes created under the previous pepper still verify.
   const prev = previousKey("password");
   return prev ? matches(prev) : false;

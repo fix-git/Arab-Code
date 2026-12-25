@@ -115,13 +115,13 @@ async function main() {
     "Cloudflare did not return a new candidate version ID.");
 
   const readback = await api(versionPath + "/" + candidateId + "?include=modules");
-  const module = readback?.modules?.find(m => m.name === manifest.main_module);
+  const workerModule = readback?.modules?.find(m => m.name === manifest.main_module);
   assert(readback.id === candidateId && readback.main_module === manifest.main_module &&
     readback.compatibility_date === manifest.compatibility_date &&
     JSON.stringify(readback.compatibility_flags ?? []) === JSON.stringify(manifest.compatibility_flags) &&
-    module?.content_type === manifest.module_type &&
-    typeof module.content_base64 === "string" &&
-    digest(Buffer.from(module.content_base64, "base64")) === manifest.module_sha256 &&
+    workerModule?.content_type === manifest.module_type &&
+    typeof workerModule.content_base64 === "string" &&
+    digest(Buffer.from(workerModule.content_base64, "base64")) === manifest.module_sha256 &&
     readback.bindings?.length === 2 &&
     readback.bindings.some(b => b.name === "DB" && b.type === "d1" &&
       (b.database_id ?? b.id) === DATABASE) &&

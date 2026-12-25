@@ -12,12 +12,29 @@ const storeUrl = "https://arab-code-store.arab-code-bmg.workers.dev/v1";
 const RETRYABLE = new Set([
   "lookup", "session", "view", "deviceSessions", "passwordRecord",
   "storedPhotoExists", "adminAccess", "featuredFeed", "followList",
+  "sitemapIndex",
 ]);
 
 // Minimal warm-instance circuit breaker: after repeated worker failures,
 // fail fast for a short window instead of piling up timeouts.
 let consecutiveFailures = 0;
 let circuitOpenUntil = 0;
+
+// Parsing the DER signing key on every command is wasted work on warm
+// instances; cache it, keyed by the raw env value so rotation still applies.
+let cachedSigningRaw: string | undefined;
+let cachedSigningKey: ReturnType<typeof createPrivateKey> | undefined;
+function signingKey(raw: string) {
+  if (raw !== cachedSigningRaw) {
+    cachedSigningRaw = raw;
+    cachedSigningKey = createPrivateKey({
+      key: Buffer.from(raw, "base64"),
+      format: "der",
+      type: "pkcs8",
+    });
+  }
+  return cachedSigningKey!;
+}
 
 async function attempt(body: string, time: string, signature: string, signal: AbortSignal) {
   const result = await fetch(storeUrl, {
@@ -47,11 +64,7 @@ export async function store<T>(cmd: Command): Promise<T> {
     recordBackend(start, {service: "store", op: cmd.op, outcome: "open", attempts: 0});
     throw new Error("Database unavailable");
   }
-  const key = createPrivateKey({
-    key: Buffer.from(raw, "base64"),
-    format: "der",
-    type: "pkcs8",
-  });
+  const key = signingKey(raw);
   const body = JSON.stringify(cmd);
   let attempts = 0;
   try {

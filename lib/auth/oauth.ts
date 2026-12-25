@@ -317,12 +317,14 @@ export async function complete(req: NextRequest, provider: Provider) {
     )
       return finish("error");
     const { subject, email, name } = await identity(a, code);
+    const key = index(provider, subject);
+    const mailbox = emailKey(email);
     const user = await registerAccount({
       op: "create",
       id: randomUUID(),
       provider,
-      subject: index(provider, subject),
-      emailKey: emailKey(email),
+      subject: key,
+      emailKey: mailbox,
       username: null,
       profile: seal("profile", { email, name: name.slice(0, 80) }),
       password: null,
@@ -331,15 +333,13 @@ export async function complete(req: NextRequest, provider: Provider) {
     if (!user || !("id" in user)) {
       if (user?.reason !== "email_taken") return finish("error");
       if (provider !== "vanitasx") return finish("duplicate");
-      const key = index(provider, subject);
-      const mailbox = emailKey(email);
       const id = linkedAccount(req, key, mailbox);
       if (id) return await issue(req, finish("normal"), id, undefined, undefined, () => finish("appeal"));
       if (authorization) return finish("duplicate");
       return offerLink(finish("link"), key, mailbox);
     }
     const response = await issue(req, finish("normal"), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined, () => finish("appeal"));
-    return rememberLink(req, response, a.linkConsent, user.id, emailKey(email));
+    return rememberLink(req, response, a.linkConsent, user.id, mailbox);
   } catch {
     return finish("error");
   }

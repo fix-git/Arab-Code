@@ -2,10 +2,12 @@
   "name": "arab-code",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev --webpack",
     "build": "node scripts/groq-guardian-probe.mts && next build --webpack",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint app lib db proxy.ts next.config.ts tests scripts",
     "test:auth": "node tests/run.mts"
   },
   "dependencies": {
@@ -27,6 +29,9 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "esbuild": "0.27.3",
+    "eslint": "^9.39.4",
+    "eslint-config-next": "^16.5.3",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "typescript": "^5.9.3"
   }
 }

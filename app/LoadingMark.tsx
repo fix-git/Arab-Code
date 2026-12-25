@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Mark } from "./Preferences";
 export default function LoadingMark({
   en,
@@ -9,9 +9,11 @@ export default function LoadingMark({
   pending?: boolean;
 }) {
   const [ready, setReady] = useState(false);
-  useEffect(() => {
+  const [wasPending, setWasPending] = useState(pending);
+  if (pending !== wasPending) {
+    setWasPending(pending);
     if (!pending) setReady(true);
-  }, [pending]);
+  }
   if (ready) return null;
   return (
     <div

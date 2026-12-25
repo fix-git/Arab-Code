@@ -128,9 +128,12 @@ export async function issue(
 }
 export async function logout(req: NextRequest) {
   const token = req.cookies.get(sessionName)?.value;
-  if (token) await store({ op: "revoke", hash: digest(token) });
   const appeal = req.cookies.get(appealSessionName)?.value;
-  if (appeal) await store({ op: "appealRevoke", hash: digest(appeal) });
+  // The two revokes are independent; run them in one round trip.
+  await Promise.all([
+    token ? store({ op: "revoke", hash: digest(token) }) : null,
+    appeal ? store({ op: "appealRevoke", hash: digest(appeal) }) : null,
+  ]);
   const response = json({ ok: true });
   response.cookies.set(appealSessionName, "", { ...flags, maxAge: 0 });
   response.cookies.set(sessionName, "", { ...flags, maxAge: 0 });

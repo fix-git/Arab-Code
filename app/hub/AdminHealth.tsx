@@ -3,7 +3,7 @@ import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Activity, Bot, Image, MailCheck, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, Bot, Image as ImageIcon, MailCheck, RefreshCw, ShieldCheck } from "lucide-react";
 import { useText } from "./Components";
 import type { HealthActivity, HealthResponse } from "../../lib/platform-health";
 import "./admin-health.css";
@@ -103,7 +103,7 @@ export function AdminHealth() {
             <small>{t("دي عدادات تشغيل، مش نسبة تغطية. الشات الخاص مش بيتخزّن لإعادة الفحص. البلاغات للمراجعة البشرية.","These are operational counts, not a coverage percentage. Private chat is never retained for retry. Reports require human review.")}</small>
           </article>}
           <article className="ac-box ac-health-card">
-            <div className="ac-health-card-head"><Image aria-hidden /><h3>{t("صور الملفات الشخصية", "Profile media")}</h3></div>
+            <div className="ac-health-card-head"><ImageIcon aria-hidden /><h3>{t("صور الملفات الشخصية", "Profile media")}</h3></div>
             {data.configured.media === "incomplete" && <p className="ac-health-error">{t("إعداد تخزين الصور ناقص.", "Media storage configuration is incomplete.")}</p>}
             {activity(data.recent.profile_media)}
             <small>{t("البيانات تخصّ عمليات رفع وإزالة الصور، مش عرض كل صورة.", "This covers photo uploads and removals, not every image load.")}</small>

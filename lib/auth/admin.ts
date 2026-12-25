@@ -13,14 +13,14 @@ export type AdminPerson = {
 export type AdminMutation = { role: "moderator" | "member" } | { verification: Verification };
 
 function configuredOwnerEmail() {
-  const email = process.env.ARAB_ADMIN_OWNER_EMAIL?.trim().toLowerCase();
+  const email = process.env.ARAB_ADMIN_OWNER_EMAIL?.trim().normalize("NFC").toLowerCase();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
   return email;
 }
 
 // Only call with a fresh email assertion verified by the Google OAuth handler.
 export function googleOwnerProof(email: string) {
-  const normalized = email.trim().toLowerCase();
+  const normalized = email.trim().normalize("NFC").toLowerCase();
   return normalized === configuredOwnerEmail() ? index("email", normalized) : "";
 }
 

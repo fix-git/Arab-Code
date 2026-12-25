@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   CHECK ((provider = 'email' AND password_hash IS NOT NULL AND username_key IS NOT NULL)
       OR (provider <> 'email' AND password_hash IS NULL AND username_key IS NULL))
 );
+CREATE INDEX IF NOT EXISTS users_created_at ON users(created_at);
 CREATE INDEX IF NOT EXISTS users_oauth_email_key ON users(account_email_key) WHERE provider IN ('google','github');
 CREATE INDEX IF NOT EXISTS users_pending_oauth_email_key ON users(id) WHERE provider IN ('google','github') AND account_email_key IS NULL;
 CREATE TABLE IF NOT EXISTS sessions (
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS session_devices (
   device TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS sessions_user_expiry ON sessions(user_id,expires_at);
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
 CREATE TABLE IF NOT EXISTS request_limits (
   bucket TEXT PRIMARY KEY NOT NULL,
@@ -164,9 +166,12 @@ CREATE TABLE IF NOT EXISTS private_warnings(id INTEGER PRIMARY KEY, uid TEXT NOT
 CREATE INDEX IF NOT EXISTS warnings_uid ON private_warnings(uid,created);
 CREATE TABLE IF NOT EXISTS safety_config(singleton INTEGER PRIMARY KEY CHECK(singleton=1), premoderation INTEGER NOT NULL CHECK(premoderation IN (0,1)));
 CREATE TABLE IF NOT EXISTS work_reviews(item TEXT PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE, state TEXT NOT NULL CHECK(state IN ('pending','hidden','deleted','approved')), notice TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS work_reviews_state ON work_reviews(state);
 CREATE TABLE IF NOT EXISTS comment_reviews(id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE, parent TEXT NOT NULL, message TEXT NOT NULL, created INTEGER NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','approved')));
+CREATE INDEX IF NOT EXISTS comment_reviews_state_created ON comment_reviews(state,created);
 CREATE TABLE IF NOT EXISTS safety_reports(id TEXT PRIMARY KEY, item TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE, comment TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('open','closed')), created INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS safety_report_open ON safety_reports(item,comment) WHERE state='open';
+CREATE INDEX IF NOT EXISTS safety_reports_state_created ON safety_reports(state,created DESC);
 
 CREATE TRIGGER IF NOT EXISTS safety_work_new AFTER INSERT ON works
 WHEN NEW.live=1 AND (SELECT premoderation FROM safety_config WHERE singleton=1)=1

@@ -31,23 +31,45 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   add(lang => helpPath(lang));
   for (const guide of helpGuides) add(lang => helpPath(lang, guide.slug));
 
+  // Prefer the dedicated sitemap feed (the hub snapshot caps works/people
+  // at 100). Falls back to the snapshot while an older worker is deployed,
+  // and to the static set during store outages.
+  let indexed = false;
   try {
-    const snapshot = await store<Snapshot>({
-      op: "hub",
-      uid: "",
-      alias: "",
-      action: { type: "list", item: "", person: "" },
-    });
-    for (const work of snapshot.works) {
-      if (work.live && KEY.test(work.id))
-        add(lang => "/" + lang + "/work/" + work.id, stamp(work.updated));
+    const data = await store<{
+      works?: Array<{ id: string; updated?: number }>;
+      people?: Array<{ handle: string }>;
+    } | null>({ op: "sitemapIndex" });
+    if (Array.isArray(data?.works) && Array.isArray(data?.people)) {
+      indexed = true;
+      for (const work of data.works) {
+        if (KEY.test(work.id))
+          add(lang => "/" + lang + "/work/" + work.id, stamp(work.updated));
+      }
+      for (const person of data.people) {
+        if (HANDLE.test(person.handle)) add(lang => "/" + lang + "/u/" + person.handle);
+      }
     }
-    const profiles = snapshot.team ? [...snapshot.people, snapshot.team] : snapshot.people;
-    for (const person of profiles) {
-      if (HANDLE.test(person.handle)) add(lang => "/" + lang + "/u/" + person.handle);
+  } catch {}
+  if (!indexed) {
+    try {
+      const snapshot = await store<Snapshot>({
+        op: "hub",
+        uid: "",
+        alias: "",
+        action: { type: "list", item: "", person: "" },
+      });
+      for (const work of snapshot.works) {
+        if (work.live && KEY.test(work.id))
+          add(lang => "/" + lang + "/work/" + work.id, stamp(work.updated));
+      }
+      const profiles = snapshot.team ? [...snapshot.people, snapshot.team] : snapshot.people;
+      for (const person of profiles) {
+        if (HANDLE.test(person.handle)) add(lang => "/" + lang + "/u/" + person.handle);
+      }
+    } catch {
+      // Keep public static pages discoverable during store outages.
     }
-  } catch {
-    // Keep public static pages discoverable during store outages.
   }
   return [...entries.values()];
 }

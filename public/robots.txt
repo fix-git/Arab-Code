@@ -6,6 +6,10 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /preview-runner
+Disallow: /project-thumbnail
+Disallow: /ar/help/markdown/
+Disallow: /en/help/markdown/
 Disallow: /ar/account
 Disallow: /ar/settings
 Disallow: /ar/workspace

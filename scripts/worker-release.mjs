@@ -71,10 +71,10 @@ export function compareVersion(manifest,response,expectedVersion,databaseId) {
     version.compatibility_date === manifest.compatibility_date &&
     same(flags,manifest.compatibility_flags), "Worker version or runtime settings differ");
   const modules = version.modules;
-  const module = modules?.[0];
-  check(Array.isArray(modules) && modules.length === 1 && module?.name === manifest.main_module &&
-    module.content_type === manifest.module_type && typeof module.content_base64 === "string" &&
-    sha(Buffer.from(module.content_base64,"base64")) === manifest.module_sha256,
+  const workerModule = modules?.[0];
+  check(Array.isArray(modules) && modules.length === 1 && workerModule?.name === manifest.main_module &&
+    workerModule.content_type === manifest.module_type && typeof workerModule.content_base64 === "string" &&
+    sha(Buffer.from(workerModule.content_base64,"base64")) === manifest.module_sha256,
     "Worker deployed module differs from verified upload artifact");
   const bindings = version.bindings;
   check(Array.isArray(bindings) && bindings.length === 2 &&

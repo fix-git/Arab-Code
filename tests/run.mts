@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -34,6 +34,10 @@ if (name === "oauth") {
   await import("./backend-reliability.mts");
 }
 if(name==="turnstile")process.env.ARAB_TEST_TURNSTILE="1";
+if (!existsSync(".next/BUILD_ID"))
+  throw Error(
+    "No production build found. Run `npm run build` before `npm run test:auth`.",
+  );
 const out = verify ? mkdtempSync(join(tmpdir(), "arab-email-test-")) : "";
 if (verify) {
   process.env.ARAB_TEST_EMAIL_OUT = join(out, "message.json");

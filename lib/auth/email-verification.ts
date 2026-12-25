@@ -59,6 +59,13 @@ export async function sendSignupVerification(
 ) {
   let succeeded = false;
   try {
+    // Normalize at this single choke point: one caller passes the fresh
+    // signup name, the other passes a name read back from a legacy profile.
+    input = {
+      ...input,
+      name: input.name.normalize("NFC"),
+      email: input.email.trim().normalize("NFC").toLowerCase(),
+    };
     const apiKey = process.env.ARAB_RESEND_API_KEY;
     if (!apiKey) throw Error();
     const expires = Date.now() + lifetime;
