@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/deploy-worker.yml"
+      - "scripts/deploy-worker.mjs"
 
 permissions:
   actions: read
