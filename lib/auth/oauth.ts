@@ -3,6 +3,7 @@ import { linkedAccount, offerLink, pendingDigest, rememberLink } from "./vanitas
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { vercelConfig, vercelIdentity } from "./vercel";
 import { NextRequest, NextResponse } from "next/server";
 import { digest, index, random, seal, open } from "./crypto";
 import { origin, flags, throttle, issue, json, noStore } from "./session";
@@ -24,18 +25,9 @@ const attemptCookie = "__Host-arab-oauth";
 const jwks = createRemoteJWKSet(
   new URL("https://www.googleapis.com/oauth2/v3/certs"),
 );
-const vercelJwks = createRemoteJWKSet(
-  new URL("https://vercel.com/.well-known/jwks"),
-);
 function config(provider: Provider) {
   return provider === "vercel"
-    ? {
-        id: process.env.VERCEL_APP_CLIENT_ID,
-        secret: process.env.VERCEL_APP_CLIENT_SECRET,
-        authorize: "https://vercel.com/oauth/authorize",
-        token: "https://api.vercel.com/login/oauth/token",
-        scope: "openid email profile",
-      }
+    ? vercelConfig()
     : provider === "google"
     ? {
         id: process.env.GOOGLE_CLIENT_ID,
@@ -195,44 +187,15 @@ async function identity(attempt: Attempt, code: string) {
     return { subject: String(subject), email, name };
   }
   if (provider === "vercel") {
-    const token = await request<{ access_token?: string; id_token?: string }>(
-      settings.token,
-      {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          grant_type: "authorization_code",
-          client_id: settings.id,
-          client_secret: settings.secret,
-          code,
-          redirect_uri: callback(provider),
-          code_verifier: verifier,
-        }),
-      },
-    );
-    if (!token.id_token || !token.access_token) throw new Error("Missing Vercel identity token");
-    const { payload } = await jwtVerify(token.id_token, vercelJwks, {
-      algorithms: ["RS256"],
-      issuer: "https://vercel.com",
-      audience: settings.id,
-      requiredClaims: ["exp", "iat", "sub", "nonce"],
-      maxTokenAge: "10m",
+    if (!settings.id || !settings.secret) throw new Error("Vercel provider disabled");
+    return vercelIdentity({
+      clientId: settings.id,
+      clientSecret: settings.secret,
+      code,
+      codeVerifier: verifier,
+      nonce,
+      redirectUri: callback(provider),
     });
-    if (!payload.sub || payload.nonce !== nonce) throw new Error("Invalid Vercel identity token");
-    const profile = await request<{
-      sub?: unknown; email?: unknown; email_verified?: unknown;
-      name?: unknown; preferred_username?: unknown;
-    }>("https://api.vercel.com/login/oauth/userinfo", {
-      headers: { Authorization: "Bearer " + token.access_token, Accept: "application/json" },
-    });
-    const name = [profile.name, profile.preferred_username, payload.preferred_username]
-      .find((value): value is string => typeof value === "string" && value.trim().length > 0);
-    if (
-      profile.sub !== payload.sub ||
-      typeof profile.email !== "string" || !profile.email.includes("@") ||
-      profile.email_verified !== true || !name
-    ) throw new Error("Missing verified Vercel identity");
-    return { subject: String(payload.sub), email: profile.email, name };
   }
   const token = await request<{ access_token?: string; id_token?: string }>(
     settings.token,
