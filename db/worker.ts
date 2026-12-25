@@ -575,7 +575,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       const checked=await sql(`${cte} SELECT role FROM actor`,ownerKey,hash).first();
       if (!checked) return null;
       const {results}=await sql(`${cte}
-        SELECT u.id,u.provider,u.profile_box,u.email_verified,c.handle
+        SELECT u.id,COALESCE(u.provider_hint,u.provider) AS provider,u.profile_box,u.email_verified,c.handle
         FROM actor CROSS JOIN users u LEFT JOIN creators c ON u.id=c.uid
         WHERE u.email_verified=1 AND u.id NOT LIKE 'agent:%'
           AND (?='all' OR c.handle IN (SELECT value FROM json_each(?)))
