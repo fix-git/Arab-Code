@@ -97,7 +97,7 @@ async function main() {
       { type: "inherit", name: "VERIFY_KEY", version_id: OLD_VERSION },
     ],
   };
-  // The resource-oriented Workers Versions API accepts JSON with base64 modules.
+  // Upload an immutable candidate through the JSON-based Workers Versions API.
   const versionPayload = {
     ...metadata,
     modules: [{
