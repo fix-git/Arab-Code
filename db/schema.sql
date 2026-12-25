@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY NOT NULL,
-  provider TEXT NOT NULL CHECK(provider IN ('email','google','github','vanitasx','discord','vercel')),
+  provider TEXT NOT NULL CHECK(provider IN ('email','google','github')),
+  provider_hint TEXT CHECK(provider_hint IN ('discord','vanitasx','vercel')),
   subject_key TEXT NOT NULL UNIQUE,
   username_key TEXT UNIQUE,
   profile_box TEXT NOT NULL,
@@ -11,8 +12,8 @@ CREATE TABLE IF NOT EXISTS users (
   CHECK ((provider = 'email' AND password_hash IS NOT NULL AND username_key IS NOT NULL)
       OR (provider <> 'email' AND password_hash IS NULL AND username_key IS NULL))
 );
-CREATE INDEX IF NOT EXISTS users_oauth_email_key ON users(account_email_key) WHERE provider IN ('google','github','vanitasx','discord','vercel');
-CREATE INDEX IF NOT EXISTS users_pending_oauth_email_key ON users(id) WHERE provider IN ('google','github','vanitasx','discord','vercel') AND account_email_key IS NULL;
+CREATE INDEX IF NOT EXISTS users_oauth_email_key ON users(account_email_key) WHERE provider IN ('google','github');
+CREATE INDEX IF NOT EXISTS users_pending_oauth_email_key ON users(id) WHERE provider IN ('google','github') AND account_email_key IS NULL;
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
