@@ -1,6 +1,6 @@
 const keyFormat = /^[A-Za-z0-9_-]{43}$/;
-const mailboxMatch = "((provider='email' AND subject_key=?) OR (provider IN ('google','github','vanitasx','discord','vercel') AND account_email_key=?))";
-const pending = "provider IN ('google','github','vanitasx','discord','vercel') AND account_email_key IS NULL";
+const mailboxMatch = "((provider='email' AND subject_key=?) OR (provider IN ('google','github') AND account_email_key=?))";
+const pending = "provider IN ('google','github') AND account_email_key IS NULL";
 type Sql = (q: string, ...args: (string | number | null)[]) => {
   first(): Promise<unknown>;
   run(): Promise<unknown>;
@@ -52,7 +52,7 @@ export async function createAccount(sql: Sql, cmd: Create) {
   if (external && !validKey) {
     // Rollout compatibility for callers on the old app release: an established
     // identity can still sign in, but cannot create or change a mailbox.
-    return sql("SELECT id FROM users WHERE provider=? AND subject_key=?",cmd.provider,cmd.subject).first();
+    return sql("SELECT id FROM users WHERE COALESCE(provider_hint,provider)=? AND subject_key=?",cmd.provider,cmd.subject).first();
   }
   if (!validKey) {
     // Non-human worker accounts have no mailbox or usable password.
@@ -63,28 +63,32 @@ export async function createAccount(sql: Sql, cmd: Create) {
       cmd.id,cmd.provider,cmd.subject,cmd.username,cmd.profile,cmd.password,cmd.verified).first();
   }
   const key = cmd.emailKey!;
+  // The deployed D1 constraint permits only email/google/github in provider.
+  // Store newer OAuth identities in provider_hint while retaining a compatible base value.
+  const storedProvider = cmd.provider === "discord" || cmd.provider === "vanitasx" || cmd.provider === "vercel" ? "github" : cmd.provider;
+  const providerHint = storedProvider === cmd.provider ? null : cmd.provider;
   if (cmd.provider === "email" && cmd.subject !== key) return null;
   if (external) {
     // Returning accounts are authenticated by the immutable provider subject.
     // The mailbox is never used to bind identities or to merge legacy rows.
     const existing = await sql(`UPDATE users SET account_email_key=?,profile_box=?,email_verified=?
-      WHERE provider=? AND subject_key=? RETURNING id`,
+      WHERE COALESCE(provider_hint,provider)=? AND subject_key=? RETURNING id`,
       key,cmd.profile,cmd.verified,cmd.provider,cmd.subject).first();
     if (existing) return existing;
   }
   // Selection and insertion execute as one D1 write, so concurrent registrations
   // cannot both pass the same-email guard. New signups fail closed until historic
   // provider mailboxes have been indexed.
-  const row = await sql(`INSERT INTO users(id,provider,subject_key,username_key,profile_box,password_hash,email_verified,account_email_key)
-    SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM users WHERE ${mailboxMatch})
+  const row = await sql(`INSERT INTO users(id,provider,provider_hint,subject_key,username_key,profile_box,password_hash,email_verified,account_email_key)
+    SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM users WHERE ${mailboxMatch})
     AND NOT EXISTS(SELECT 1 FROM users WHERE ${pending})
     ON CONFLICT DO NOTHING RETURNING id`,
-    cmd.id,cmd.provider,cmd.subject,cmd.username,cmd.profile,cmd.password,cmd.verified,
+    cmd.id,storedProvider,providerHint,cmd.subject,cmd.username,cmd.profile,cmd.password,cmd.verified,
     external ? key : null,key,key).first();
   if (row) return row;
   if (external) {
     // Same subject could have completed a concurrent callback.
-    const existing = await sql("SELECT id FROM users WHERE provider=? AND subject_key=?",cmd.provider,cmd.subject).first();
+    const existing = await sql("SELECT id FROM users WHERE COALESCE(provider_hint,provider)=? AND subject_key=?",cmd.provider,cmd.subject).first();
     if (existing) return existing;
   }
   const state = await accountEmailRegistry(sql,{op:"accountEmailTaken",key}) as {taken:number;pending:number};
