@@ -1457,8 +1457,10 @@ export default {
       Math.abs(Date.now() - Number(time)) > 30000
     )
       return response(null, 403);
+    let stage = "read_body";
     try {
       const text = await request.text();
+      stage = "import_verify_key";
       const key = await crypto.subtle.importKey(
         "spki",
         decode(env.VERIFY_KEY),
@@ -1466,6 +1468,7 @@ export default {
         false,
         ["verify"],
       );
+      stage = "verify_signature";
       if (
         !(await crypto.subtle.verify(
           { name: "ECDSA", hash: "SHA-256" },
@@ -1475,8 +1478,17 @@ export default {
         ))
       )
         return response(null, 403);
-      return response(await run(env.DB, JSON.parse(text)));
-    } catch {
+      stage = "parse_command";
+      const command = JSON.parse(text);
+      stage = "execute_command";
+      return response(await run(env.DB, command));
+    } catch (error) {
+      // Never log request bodies, signatures, keys, identities, or raw error messages.
+      console.error("store_request_failed", {
+        event: "store_request_failed",
+        stage,
+        errorName: error instanceof Error ? error.name : "unknown",
+      });
       return response(null, 500);
     }
   },
