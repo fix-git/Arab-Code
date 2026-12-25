@@ -9,6 +9,19 @@ import { digest, index, random, seal, open } from "./crypto";
 import { origin, flags, throttle, issue, json, noStore } from "./session";
 import { emailKey, registerAccount } from "./account-email";
 import { oauthEnabled, validatedOAuthRequest } from "./oauth-provider";
+import { securityEvent } from "../security-log";
+
+// Controlled, secret-free failure detail for the audit log: our own thrown
+// messages are plain words ("Missing verified identity"); anything with
+// punctuation/URLs/tokens from libraries or providers is reduced to the error
+// class name.
+function failureDetail(err: unknown) {
+  if (err instanceof Error) {
+    if (/^[A-Za-z][A-Za-z ]{0,47}$/.test(err.message)) return err.message;
+    return err.name;
+  }
+  return "unknown";
+}
 
 type Provider = "github" | "google" | "vanitasx" | "discord" | "vercel";
 type Attempt = {
@@ -76,8 +89,14 @@ export async function begin(
   linkVanitas = false,
 ) {
   const settings = config(provider);
-  if (!settings.id || !settings.secret) return json({ error: "provider" }, 503);
-  if (await throttle(req, "oauth", 25)) return json({ error: "limit" }, 429);
+  if (!settings.id || !settings.secret) {
+    securityEvent("oauth_start_failed", { provider, reason: "not_configured" });
+    return json({ error: "provider" }, 503);
+  }
+  if (await throttle(req, "oauth", 25)) {
+    securityEvent("oauth_start_failed", { provider, reason: "rate_limited" });
+    return json({ error: "limit" }, 429);
+  }
   const attempt: Attempt = {
     provider,
     lang,
@@ -89,9 +108,15 @@ export async function begin(
   };
   // Keep only validated fields in the sealed attempt, never a caller-supplied return URL.
   if (authorization !== undefined) {
-    if (!oauthEnabled() || typeof authorization !== "string") return json({error:"invalid"},400);
+    if (!oauthEnabled() || typeof authorization !== "string") {
+      securityEvent("oauth_start_failed", { provider, reason: "invalid_authorization" });
+      return json({error:"invalid"},400);
+    }
     const request = await validatedOAuthRequest(new URLSearchParams(authorization));
-    if (!request) return json({error:"invalid"},400);
+    if (!request) {
+      securityEvent("oauth_start_failed", { provider, reason: "invalid_authorization" });
+      return json({error:"invalid"},400);
+    }
     attempt.authorization = request.params;
   }
   const params = new URLSearchParams({
@@ -296,29 +321,57 @@ export async function complete(req: NextRequest, provider: Provider) {
     response.cookies.set(attemptCookie, "", { ...flags, maxAge: 0 });
     return response;
   }
+  let stage = "attempt";
   try {
-    const a = open<Attempt>(
-      "oauth",
-      req.cookies.get(attemptCookie)?.value || "",
-    );
+    const rawAttempt = req.cookies.get(attemptCookie)?.value || "";
+    let a: Attempt;
+    try {
+      a = open<Attempt>("oauth", rawAttempt);
+    } catch {
+      securityEvent("oauth_failed", {
+        provider,
+        stage,
+        reason: rawAttempt ? "invalid_attempt_cookie" : "missing_attempt_cookie",
+      });
+      return finish("error");
+    }
     lang = a.lang === "en" ? "en" : "ar";
     if (a.authorization && a.provider === provider && a.expires >= Date.now() && params.get("state") === a.state) {
       authorization = new URLSearchParams(a.authorization).toString();
     }
     const code = params.get("code");
-    if (
-      !code ||
-      code.length > 2048 ||
-      a.expires < Date.now() ||
-      provider !== a.provider ||
-      params.get("state") !== a.state ||
-      (params.has("iss") && params.get("iss") !== "https://vercel.com") ||
-      params.has("error")
-    )
+    const failureReason =
+      !code
+        ? "missing_authorization_code"
+        : code.length > 2048
+          ? "oversized_authorization_code"
+          : a.expires < Date.now()
+            ? "expired_attempt"
+            : provider !== a.provider
+              ? "provider_mismatch"
+              : params.get("state") !== a.state
+                ? "state_mismatch"
+                : params.has("iss") && params.get("iss") !== "https://vercel.com"
+                  ? "issuer_mismatch"
+                  : params.has("error")
+                    ? "provider_error"
+                    : null;
+    if (failureReason) {
+      const detail = params.get("error");
+      securityEvent("oauth_failed", {
+        provider,
+        stage,
+        reason: failureReason,
+        ...(failureReason === "provider_error" && detail && /^[a-z_]{1,32}$/i.test(detail) ? { detail } : {}),
+      });
       return finish("error");
+    }
+    stage = "identity";
+    if (!code) return finish("error");
     const { subject, email, name } = await identity(a, code);
     const key = index(provider, subject);
     const mailbox = emailKey(email);
+    stage = "account";
     const user = await registerAccount({
       op: "create",
       id: randomUUID(),
@@ -331,16 +384,25 @@ export async function complete(req: NextRequest, provider: Provider) {
       verified: 1,
     });
     if (!user || !("id" in user)) {
-      if (user?.reason !== "email_taken") return finish("error");
+      if (user?.reason !== "email_taken") {
+        securityEvent("oauth_failed", {
+          provider,
+          stage,
+          reason: user?.reason === "index_pending" ? "email_registry_pending" : "account_rejected",
+        });
+        return finish("error");
+      }
       if (provider !== "vanitasx") return finish("duplicate");
       const id = linkedAccount(req, key, mailbox);
       if (id) return await issue(req, finish("normal"), id, undefined, undefined, () => finish("appeal"));
       if (authorization) return finish("duplicate");
       return offerLink(finish("link"), key, mailbox);
     }
+    stage = "issue";
     const response = await issue(req, finish("normal"), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined, () => finish("appeal"));
     return rememberLink(req, response, a.linkConsent, user.id, mailbox);
-  } catch {
+  } catch (err) {
+    securityEvent("oauth_failed", { provider, stage, reason: failureDetail(err) });
     return finish("error");
   }
 }
