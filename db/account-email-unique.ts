@@ -80,7 +80,7 @@ export async function createAccount(sql: Sql, cmd: Create) {
   // cannot both pass the same-email guard. New signups fail closed until historic
   // provider mailboxes have been indexed.
   const row = await sql(`INSERT INTO users(id,provider,provider_hint,subject_key,username_key,profile_box,password_hash,email_verified,account_email_key)
-    SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM users WHERE ${mailboxMatch})
+    SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM users WHERE ${mailboxMatch})
     AND NOT EXISTS(SELECT 1 FROM users WHERE ${pending})
     ON CONFLICT DO NOTHING RETURNING id`,
     cmd.id,storedProvider,providerHint,cmd.subject,cmd.username,cmd.profile,cmd.password,cmd.verified,
