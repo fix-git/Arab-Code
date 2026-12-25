@@ -37,14 +37,18 @@ assert.equal(await createAccount(sql,{...request("email",second,"legacy-caller")
 assert.equal((await createAccount(sql,{...request("google",first,"legacy-g"),emailKey:undefined}) as {id:string}).id,"legacy-g");
 assert.deepEqual(await createAccount(sql,request("vercel",second,"blocked-vercel")),{reason:"email_taken"});
 assert.equal((await createAccount(sql,request("vercel",fourth,"new-vercel")) as {id:string}).id,"new-vercel");
-assert.deepEqual(db.prepare("SELECT provider,provider_hint FROM users WHERE id='new-vercel'").get(),{provider:"github",provider_hint:"vercel"});
+const vercelRow=db.prepare("SELECT provider,provider_hint FROM users WHERE id='new-vercel'").get();
+assert.equal(vercelRow?.provider,"github");
+assert.equal(vercelRow?.provider_hint,"vercel");
 assert.equal((await createAccount(sql,{...request("vercel",fourth,"new-vercel"),profile:"updated-box"}) as {id:string}).id,"new-vercel");
 assert.equal(db.prepare("SELECT profile_box FROM users WHERE id='new-vercel'").get()?.profile_box,"updated-box");
 assert.deepEqual(await createAccount(sql,request("github",fourth,"blocked-github-2")),{reason:"email_taken"});
 for (const provider of ["discord","vanitasx"] as const) {
   const id="new-"+provider;
   assert.equal((await createAccount(sql,request(provider,provider==="discord"? "e".repeat(43):"f".repeat(43),id)) as {id:string}).id,id);
-  assert.deepEqual(db.prepare("SELECT provider,provider_hint FROM users WHERE id=?").get(id),{provider:"github",provider_hint:provider});
+  const row=db.prepare("SELECT provider,provider_hint FROM users WHERE id=?").get(id);
+  assert.equal(row?.provider,"github");
+  assert.equal(row?.provider_hint,provider);
 }
 db.close();
 console.log("PASS legacy backfill, cross-provider collisions, atomic same-email creation, established sign-ins");
