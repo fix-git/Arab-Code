@@ -97,10 +97,19 @@ async function main() {
       { type: "inherit", name: "VERIFY_KEY", version_id: OLD_VERSION },
     ],
   };
-  const form = new FormData();
-  form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-  form.append("worker.js", new Blob([workerBytes], { type: manifest.module_type }), "worker.js");
-  const candidate = await api(versionPath, { method: "POST", body: form });
+  // The resource-oriented Workers Versions API accepts JSON with base64 modules.
+  const versionPayload = {
+    ...metadata,
+    modules: [{
+      name: manifest.main_module,
+      content_type: manifest.module_type,
+      content_base64: workerBytes.toString("base64"),
+    }],
+  };
+  const candidate = await api(versionPath, {
+    method: "POST",
+    body: JSON.stringify(versionPayload),
+  });
   const candidateId = candidate?.id;
   assert(typeof candidateId === "string" && candidateId !== OLD_VERSION,
     "Cloudflare did not return a new candidate version ID.");
