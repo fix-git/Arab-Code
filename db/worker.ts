@@ -1245,7 +1245,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     case "view": {
       // Validate the session on every read. Only an authenticated user can load private rows.
       const user = await sql(
-        `SELECT users.id,provider,profile_box,email_verified,creators.handle
+        `SELECT users.id,COALESCE(provider_hint,provider) AS provider,profile_box,email_verified,creators.handle
        FROM sessions JOIN users ON users.id=sessions.user_id LEFT JOIN creators ON creators.uid=users.id
        WHERE token_hash=? AND expires_at>unixepoch()`,
         cmd.hash,
@@ -1395,7 +1395,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     }
     case "passwordRecord":
       return sql(
-        `SELECT u.id,u.provider,u.password_hash FROM users u JOIN sessions s ON s.user_id=u.id
+        `SELECT u.id,COALESCE(u.provider_hint,u.provider) AS provider,u.password_hash FROM users u JOIN sessions s ON s.user_id=u.id
         WHERE s.token_hash=? AND s.expires_at>unixepoch()`,
         cmd.hash,
       ).first();
@@ -1426,7 +1426,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     }
     case "session":
       return sql(
-        `SELECT users.id,provider,profile_box,email_verified,creators.handle FROM sessions
+        `SELECT users.id,COALESCE(provider_hint,provider) AS provider,profile_box,email_verified,creators.handle FROM sessions
      JOIN users ON users.id=sessions.user_id LEFT JOIN creators ON creators.uid=users.id
      WHERE token_hash=? AND expires_at>unixepoch()`,
         cmd.hash,
