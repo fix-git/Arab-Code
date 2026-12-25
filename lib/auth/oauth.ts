@@ -35,6 +35,13 @@ type Attempt = {
   linkConsent?: string;
 };
 const attemptCookie = "__Host-arab-oauth";
+// RFC 9207 callback issuer identification. Providers that implement it send
+// `iss` on the redirect; Google sends https://accounts.google.com. Providers
+// without an entry stay strict: an unexpected `iss` is still rejected.
+const callbackIssuers: Partial<Record<Provider, readonly string[]>> = {
+  google: ["https://accounts.google.com", "accounts.google.com"],
+  vercel: ["https://vercel.com"],
+};
 const jwks = createRemoteJWKSet(
   new URL("https://www.googleapis.com/oauth2/v3/certs"),
 );
@@ -340,6 +347,9 @@ export async function complete(req: NextRequest, provider: Provider) {
       authorization = new URLSearchParams(a.authorization).toString();
     }
     const code = params.get("code");
+    const issuer = params.get("iss");
+    const issuerMismatch =
+      issuer !== null && !(callbackIssuers[provider] ?? []).includes(issuer);
     const failureReason =
       !code
         ? "missing_authorization_code"
@@ -351,18 +361,25 @@ export async function complete(req: NextRequest, provider: Provider) {
               ? "provider_mismatch"
               : params.get("state") !== a.state
                 ? "state_mismatch"
-                : params.has("iss") && params.get("iss") !== "https://vercel.com"
+                : issuerMismatch
                   ? "issuer_mismatch"
                   : params.has("error")
                     ? "provider_error"
                     : null;
     if (failureReason) {
-      const detail = params.get("error");
+      const rawDetail =
+        failureReason === "provider_error"
+          ? params.get("error")
+          : failureReason === "issuer_mismatch"
+            ? issuer
+            : null;
+      const detail =
+        rawDetail && /^[a-z0-9:._/-]{1,64}$/i.test(rawDetail) ? rawDetail : null;
       securityEvent("oauth_failed", {
         provider,
         stage,
         reason: failureReason,
-        ...(failureReason === "provider_error" && detail && /^[a-z_]{1,32}$/i.test(detail) ? { detail } : {}),
+        ...(detail ? { detail } : {}),
       });
       return finish("error");
     }

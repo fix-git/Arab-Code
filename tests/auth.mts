@@ -671,9 +671,22 @@ for (const provider of ["github", "google", "discord", "vercel"]) {
     );
     const code =
       params.get("code_challenge") + "." + (params.get("nonce") || "");
+    const issuer =
+      provider === "google"
+        ? "https://accounts.google.com"
+        : provider === "vercel"
+          ? "https://vercel.com"
+          : "";
     const state = mode === "bad-state" ? "bad" : params.get("state");
     const cb = await get(
-      "/api/auth/callback/" + provider + "?code=" + code + "&state=" + state,
+      "/api/auth/callback/" +
+        provider +
+        "?code=" +
+        code +
+        "&state=" +
+        state +
+        // Google and Vercel send the RFC 9207 issuer on the callback.
+        (issuer && mode !== "bad-state" ? "&iss=" + encodeURIComponent(issuer) : ""),
       session(start, "oauth"),
     );
     assert.equal(cb.status, 303);
@@ -693,6 +706,27 @@ for (const provider of ["github", "google", "discord", "vercel"]) {
       provider +
       " simulated signup, sign-in, invalid state and provider isolation",
   );
+}
+{
+  const start = await post("start/google", { lang: "en" });
+  const url = new URL((await start.json()).url);
+  const code =
+    url.searchParams.get("code_challenge") + "." + (url.searchParams.get("nonce") || "");
+  const cb = await get(
+    "/api/auth/callback/google?code=" +
+      code +
+      "&state=" +
+      url.searchParams.get("state") +
+      "&iss=" +
+      encodeURIComponent("https://evil.example"),
+    session(start, "oauth"),
+  );
+  assert.equal(cb.status, 303);
+  assert.equal(
+    cb.headers.get("location"),
+    "https://arabcode.bmg-inc.web.id/en/login?error=oauth",
+  );
+  console.log("PASS OAuth callback rejects a mismatched RFC 9207 issuer");
 }
 for (let i = 0; i < 5; i++) {
   const r = await post("register", {
