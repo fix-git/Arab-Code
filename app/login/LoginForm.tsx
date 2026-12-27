@@ -4,12 +4,18 @@ import { supportAddress } from "../../lib/support-mail";
 import OAuthAppLogo from "../hub/OAuthAppLogo";
 import Waiting, { rememberSignup } from "./Waiting";
 import LoadingMark from "../LoadingMark";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { PasswordField } from "./PasswordField";
 import Turnstile,{turnstileEnabled} from "./Turnstile";
 import { Mark, usePreferences } from "../Preferences";
 import { Discord, GitHub, Google, VanitasX, Vercel } from "./Providers";
 import styles from "./login.module.css";
+
+// Only the initial server render and hydration need the logo overlay.
+const subscribeHydration = () => () => {};
+const onClient = () => true;
+const onServer = () => false;
 
 type Notice =
   | "invalid" | "mismatch" | "credentials" | "provider" | "oauth"
@@ -32,6 +38,7 @@ export default function LoginForm({
   application?: {name:string; logo:string|null; color:string|null; host:string; query:string};
 }) {
   const { lang, en, t } = usePreferences();
+  const hydrated = useSyncExternalStore(subscribeHydration, onClient, onServer);
   const [pending,setPending] = useState<ReturnType<typeof rememberSignup>>(null);
   const [register, setRegister] = useState(startRegistration);
   const [showEmailSignup, setShowEmailSignup] = useState(false);
@@ -48,9 +55,12 @@ export default function LoginForm({
   const [turnstileToken, setTurnstileToken] = useState("");
   const [challengeRound,nextChallenge]=useState(0);
   const heading = register
-    ? t("إنشاء حساب في Arab code", "Create your Arab Code account")
-    : t("تسجيل الدخول إلى Arab code", "Log in to Arab Code");
+    ? t("إنشاء حساب في Arab Code", "Create your Arab Code account")
+    : t("تسجيل الدخول إلى Arab Code", "Log in to Arab Code");
   useEffect(() => { document.title = heading; }, [heading]);
+  useEffect(() => {
+    if (emailStep) document.getElementById("login-password")?.focus();
+  }, [emailStep]);
   const messages: Record<Notice, string> = {
     captcha: t("أعد التحقق قبل تسجيل الحساب.","Complete the verification again to register."),
     mismatch: t("كلمتا المرور غير متطابقتين.", "The passwords do not match."),
@@ -137,14 +147,16 @@ export default function LoginForm({
     setNotice(null);
   }
   if (pending) return <Waiting initial={pending} />;
-  const providerButtons = <>
+  const mainProviders = <>
     <button type="button" disabled={busy} onClick={() => google ? send("start/google", {}) : setNotice("provider")}>
       <Google /><span dir="auto">{t("المتابعة باستخدام Google","Continue with Google")}</span>
     </button>
     <button type="button" disabled={busy} onClick={() => github ? send("start/github", {}) : setNotice("provider")}>
       <GitHub /><span dir="auto">{t("المتابعة باستخدام GitHub","Continue with GitHub")}</span>
     </button>
-    <button type="button" className={styles.discord} disabled={busy} onClick={() => discord ? send("start/discord", {}) : setNotice("provider")}>
+  </>;
+  const moreProviders = <>
+    <button type="button" disabled={busy} onClick={() => discord ? send("start/discord", {}) : setNotice("provider")}>
       <Discord /><span dir="auto">{t("المتابعة باستخدام Discord","Continue with Discord")}</span>
     </button>
     {vercel && <button type="button" disabled={busy} onClick={() => send("start/vercel", {})}>
@@ -155,8 +167,8 @@ export default function LoginForm({
     </button>}
   </>;
   return (
-    <div lang={en ? "en" : "ar"} dir={en ? "ltr" : "rtl"} className={application ? styles.page + " " + styles.oauth : styles.page}>
-      <LoadingMark en={lang === "en"} />
+    <div lang={en ? "en" : "ar"} dir={en ? "ltr" : "rtl"} className={[styles.page, styles.authPage, application && styles.oauth].filter(Boolean).join(" ")}>
+      {!hydrated && <LoadingMark en={en} pending />}
       <header className={styles.authHeader} dir="ltr">
         <a href={"/" + lang} aria-label={t("الرئيسية","Home")} className={styles.mark}><Mark /></a>
         <a className={styles.authHeaderAction} href={"/"+lang+"/login"+(register ? "" : "?mode=register")} onClick={e=>{e.preventDefault();switchMode(!register);}}>
@@ -168,7 +180,7 @@ export default function LoginForm({
         application ? styles.oauth : "",
       ].filter(Boolean).join(" ")}>
         {application && <div className={styles.appBadge}><OAuthAppLogo name={application.name} logo={application.logo} color={application.color}/></div>}
-        {register && <h1>{heading}</h1>}
+        <h1 className={register ? undefined : styles.loginHeading}>{heading}</h1>
         {application && <div className={styles.appContext}>{t("للمتابعة إلى","to continue to")} <strong><bdi>{application.name}</bdi></strong><small dir="ltr">{application.host}</small></div>}
         {register ? (
           <>
@@ -177,7 +189,7 @@ export default function LoginForm({
                 <p className={styles.authSubtitle}>{verifyEmail
                   ? t("هنبعت لك رابط لتأكيد البريد وتفعيل الحساب.","We’ll email you a link to activate your account.")
                   : t("أنشئ حسابك وابدأ رحلتك مع مجتمع Arab Code.","Create your account and join the Arab Code community.")}</p>
-                <div className={styles.providers}>{providerButtons}</div>
+                <div className={styles.providers}>{mainProviders}{moreProviders}</div>
                 <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setShowEmailSignup(true);setNotice(null);}}>
                   {t("المتابعة باستخدام البريد الإلكتروني","Continue with Email")} <span aria-hidden="true">→</span>
                 </button>
@@ -210,8 +222,7 @@ export default function LoginForm({
           </>
         ) : (
           <>
-            <h1 className={styles.loginHeading}>{heading}</h1>
-            <p className={styles.authSubtitle}>{application ? t("هتراجع الصلاحيات قبل ما تشارك أي بيانات.","Review permissions before sharing any data.") : t("أهلًا بعودتك. أدخل بياناتك للمتابعة.","Welcome back. Sign in to continue.")}</p>
+            {application && <p className={styles.authSubtitle}>{t("هتراجع الصلاحيات قبل ما تشارك أي بيانات.","Review permissions before sharing any data.")}</p>}
             {linkOffer && <div className={styles.linkOffer}>
               <strong>{t("عندك حساب بنفس البريد","You already have an account with this email")}</strong>
               <p>{t("اختار الربط ثم سجّل الدخول بالطريقة الأصلية خلال 10 دقائق. استخدم نفس البريد لتفعيل الدخول عبر VanitasX على المتصفح ده.","Select the option below and sign in with your original method within 10 minutes. Use the same email to enable VanitasX on this browser.")}</p>
@@ -220,19 +231,27 @@ export default function LoginForm({
             <form className={styles.authEmailForm} key="login" id="login-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
               <div className={styles.field}>
                 <label htmlFor="login-email">{t("البريد الإلكتروني أو اسم المستخدم","Email address or username")}</label>
-                <input required maxLength={254} type="text" id="login-email" autoComplete="username" placeholder={t("you@example.com أو اسم المستخدم","you@example.com or username")} autoCapitalize="none" spellCheck={false} dir="auto" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)}/>
+                <input required maxLength={254} type="text" id="login-email" autoComplete="username" placeholder={t("البريد الإلكتروني أو اسم المستخدم","Email address or username")} autoCapitalize="none" spellCheck={false} dir={loginEmail ? "auto" : en ? "ltr" : "rtl"} readOnly={emailStep} value={loginEmail} onChange={e=>setLoginEmail(e.target.value)}/>
               </div>
               {emailStep && <PasswordField id="login-password" label={t("كلمة المرور","Password")} en={en} register={false} placeholder="••••••••"/>}
               <button type="submit" disabled={busy} className={styles.emailContinue}>
                 {busy ? t("جارٍ المتابعة…","Please wait…") : emailStep ? t("تسجيل الدخول","Log in") : t("المتابعة بالبريد الإلكتروني","Continue with Email")}
               </button>
-              {emailStep && <button type="button" className={styles.emailSwitch} onClick={()=>{setEmailStep(false);setNotice(null);}}>{t("تغيير البريد الإلكتروني","Change email")}</button>}
+              {emailStep && <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setEmailStep(false);setNotice(null);document.getElementById("login-email")?.focus();}}>{t("تغيير البريد أو اسم المستخدم","Change email or username")}</button>}
             </form>
             {!emailStep && <>
-              <div className={styles.authDivider}>{t("أو","or")}</div>
-              <div className={styles.providers}>{providerButtons}</div>
+              <div className={styles.authDivider} role="separator" />
+              <div className={styles.providers}>{mainProviders}</div>
+              <details className={styles.otherOptions}>
+                <summary>
+                  <span>{t("عرض خيارات أخرى","Show other options")}</span>
+                  <span>{t("إخفاء الخيارات الإضافية","Hide other options")}</span>
+                  <ChevronDown aria-hidden="true" />
+                </summary>
+                <div className={styles.providers}>{moreProviders}</div>
+              </details>
             </>}
-            {!register && <a className={styles.forgotLink} href={"/"+lang+"/reset-password"}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
+            {emailStep && <a className={styles.forgotLink} href={"/"+lang+"/reset-password"}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
           </>
         )}
         <div role="status" className={styles.notice}>{notice && withStatus(status,messages[notice])}</div>
@@ -242,7 +261,13 @@ export default function LoginForm({
         </div>}
       </main>
       <footer className={styles.footer}>
-        <p><a className={styles.link} href={"/"+lang+"/privacy"}>{t("سياسة الخصوصية","Privacy Policy")}</a> · <a className={styles.link} href={"/"+lang+"/help"}>{t("مركز المساعدة","Help center")}</a> · <a className={styles.link} href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a></p>
+        <nav aria-label={t("روابط المساعدة والشروط","Help and legal")}>
+          {!register && !emailStep && <a href={`/${lang}/reset-password`}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
+          <a href={`/${lang}/terms`}>{t("الشروط","Terms")}</a>
+          <a href={`/${lang}/privacy`}>{t("سياسة الخصوصية","Privacy Policy")}</a>
+          <a href={`/${lang}/help`}>{t("مركز المساعدة","Help center")}</a>
+          <a href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
+        </nav>
         <p dir="ltr">© 2026 Bmg, Inc.</p>
       </footer>
     </div>
