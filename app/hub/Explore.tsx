@@ -15,7 +15,7 @@ import "./explore.css";
 type ResponseState = { key: string; page?: ExplorePage; error?: number };
 const absent: ExplorePage["items"] = [];
 
-export function Explore({ base, sources, send }: { base: Snapshot; sources: string[]; send: Run }) {
+export function Explore({ base, sources, send, pinnedPosts }: { pinnedPosts?: React.ReactNode; base: Snapshot; sources: string[]; send: Run }) {
   const { en, t } = useText();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<ExploreKind>("all");
@@ -30,10 +30,12 @@ export function Explore({ base, sources, send }: { base: Snapshot; sources: stri
   const key = JSON.stringify([term, kind, sort, after, attempt]);
   const current = result?.key === key ? result : undefined;
   const page = current?.page;
+  const includePins = !term && (kind === "all" || kind === "post") && !!pinnedPosts;
   const items = useMemo(() => {
+    if (!includePins) return page?.items ?? absent;
     const pinned = new Set(base.works.filter(w => w.live && w.pinned > 0).map(w => w.id));
     return page?.items.filter(w => !pinned.has(w.id)) ?? absent;
-  }, [page, base.works]);
+  }, [page, base.works, includePins]);
   const shown = useMemo(() => ({ ...base, works: items }), [base, items]);
   const { data, run } = useReactions(shown, send);
   const labels = types(t);
@@ -106,13 +108,14 @@ export function Explore({ base, sources, send }: { base: Snapshot; sources: stri
       </div>
     </form>
     <h2 id="ac-explore-results" ref={heading} tabIndex={-1}>{t("نتائج الاستكشاف", "Explore results")}</h2>
+    {includePins && !after && pinnedPosts}
     <div aria-busy={!current} className="ac-explore-page">
       {!current ? <div className="ac-explore-loading" role="status" aria-label={t("جارٍ تحميل الأعمال", "Loading works")}>
         {Array.from({ length: 6 }, (_, i) => <div key={i} className="ac-box" aria-hidden />)}
       </div> : current.error !== undefined ? <div className="ac-box ac-explore-empty">
         <p role="alert">{withStatus(current.error,error)}</p>
         <button className="ac-soft" type="button" onClick={() => retry(n => n + 1)}>{t("حاول مجددًا", "Try again")}</button>
-      </div> : !items.length ? <div className="ac-box ac-explore-empty">
+      </div> : !items.length && includePins && !after ? null : !items.length ? <div className="ac-box ac-explore-empty">
         <SearchX aria-hidden />
         <p role="status">{t("مفيش أعمال مطابقة.", "No matching works.")}</p>
       </div> : <CommentHost data={data} run={run} workId="">

@@ -412,14 +412,16 @@ export default function Portal({
                   person={people.find((p) => p.handle === w.handle) || w}
                 />
               </Link>
-              <small>
+              <small className="ac-post-date">
                 {w.updated
                   ? new Date(w.updated).toISOString().slice(0, 10)
                   : cn[w.kind]}
                 <PinnedBadge w={w} />
               </small>
-              <PinButton w={w} run={run} />
-              <MarkButton w={w} run={run} />
+              <div className="ac-post-actions">
+                <PinButton w={w} run={run} />
+                <MarkButton w={w} run={run} />
+              </div>
             </div>
             <Link href={path("work/" + w.id)}>
               <h2 dir="auto">{titleOf(w, en)}</h2>
@@ -557,7 +559,7 @@ export default function Portal({
               <h2>{t("من المجتمع", "From the community")}</h2>
               {more("community")}
             </div>
-            {feed(published.filter((w) => w.kind === "post" && !w.pinned).slice(0, 2))}
+            {feed([...pins, ...published.filter((w) => w.kind === "post" && !w.pinned).slice(0, 2)])}
             {people.some((p) => p.handle !== me.handle && !p.following) && (
               <>
                 <div className="ac-between">
@@ -586,7 +588,7 @@ export default function Portal({
       case "explore":
         return <>
           <FeaturedWorks />
-          <Explore base={base} sources={sources} send={send} />
+          <Explore pinnedPosts={pins.length ? feed(pins) : null} base={base} sources={sources} send={send} />
         </>;
       case "community":
         return (
@@ -611,7 +613,7 @@ export default function Portal({
                 ["following", t("أتابعهم", "Following")],
               ])}
               {feed(
-                published.filter(w => !w.pinned)
+                [...pins, ...published.filter(w => !w.pinned)]
                   .filter((w) =>
                     filter === "following"
                       ? people.some((p) => p.handle === w.handle && p.following)
@@ -829,7 +831,6 @@ export default function Portal({
           </h1>
           {slug === "home" && more("workspace", t("مشاريعي", "My projects"))}
         </div>
-        {pins.length > 0 && ["home", "explore", "community"].includes(slug) && feed(pins)}
         {content()}
       </main>
       {showDock && <nav className="ac-dock" aria-label={t("التنقل الرئيسي", "Main navigation")}>

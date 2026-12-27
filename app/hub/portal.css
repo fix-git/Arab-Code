@@ -2004,3 +2004,20 @@
 }
 
 /* Verified badges and the admin console */
+
+.ac-post-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-inline-start: auto;
+}
+@media (max-width: 600px) {
+  .ac-post > .ac-row:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  .ac-post .ac-post-date { grid-row: 2; grid-column: 1 / -1; }
+  .ac-post-actions { grid-column: 2; grid-row: 1; }
+}
