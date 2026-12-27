@@ -22,6 +22,7 @@ export type Verification = "none" | "standard" | "pro";
 export type Work = Omit<DocumentData, "files"> & Identity & {
   id: string;
   live: number;
+  pinned: number;
   updated: number;
   likes: number;
   saves: number;

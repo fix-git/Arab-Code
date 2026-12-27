@@ -48,7 +48,7 @@ import { usePreferences } from "../Preferences";
 import { PlatformBrand } from "./PlatformBrand";
 import { pages, type Run } from "./pages";
 import {CommentHost} from "./Comments";
-import { CommentButton, Art, Grid, Empty, titleOf, MarkButton } from "./Components";
+import { CommentButton, Art, Grid, Empty, titleOf, MarkButton, PinButton, PinnedBadge } from "./Components";
 import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
 import { EditProfilePage, Plans, SettingsPage } from "./Services";
@@ -410,7 +410,9 @@ export default function Portal({
                 {w.updated
                   ? new Date(w.updated).toISOString().slice(0, 10)
                   : cn[w.kind]}
+                <PinnedBadge w={w} />
               </small>
+              <PinButton w={w} run={run} />
               <MarkButton w={w} run={run} />
             </div>
             <Link href={path("work/" + w.id)}>

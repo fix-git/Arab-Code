@@ -43,6 +43,7 @@ type HubAction =
       revision: number;
     }
   | { type: "delete"; item: string }
+  | { type: "pin"; item: string; on: boolean }
   | {
       type: "profile";
       handle: string;
@@ -132,12 +133,12 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
       ),
       sql(
         `WITH pool AS (
-       SELECT id FROM (SELECT id FROM works WHERE live=1 ORDER BY updated DESC LIMIT 100)
+       SELECT id FROM (SELECT id FROM works WHERE live=1 ORDER BY pinned DESC,updated DESC LIMIT 100)
        UNION SELECT id FROM works WHERE uid=?
        UNION SELECT target FROM interactions WHERE uid=? AND kind='save'
        UNION SELECT id FROM works WHERE id=? OR uid IS NULL OR uid=(SELECT uid FROM creators WHERE handle=?)
      )
-     SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,
+     SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,w.pinned,
        COALESCE(c.handle,'arabcode') handle, CASE WHEN w.uid IS NULL THEN ${teamBadgeSql} ELSE ${badgeSql("c.uid")} END verification, COALESCE(w.uid=?,0) mine,
        CASE WHEN w.uid IS NULL THEN 'Arab code' ELSE COALESCE(c.display_name,'') END displayName,
        (SELECT url FROM profile_images WHERE uid=c.uid AND slot='avatar') avatar,
@@ -147,7 +148,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
        EXISTS(SELECT 1 FROM interactions WHERE target=w.id AND uid=? AND kind='like') liked,
        EXISTS(SELECT 1 FROM interactions WHERE target=w.id AND uid=? AND kind='save') saved
      FROM pool JOIN works w ON pool.id=w.id LEFT JOIN creators c ON c.uid=w.uid
-     WHERE (w.live=1 OR w.uid=?) AND NOT EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=w.id AND r.state='deleted') ORDER BY w.updated DESC, w.rowid`,
+     WHERE (w.live=1 OR w.uid=?) AND NOT EXISTS(SELECT 1 FROM work_reviews r WHERE r.item=w.id AND r.state='deleted') ORDER BY w.pinned DESC,w.updated DESC, w.rowid`,
         uid,
         uid,
         item,
@@ -260,10 +261,10 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         ? await sql(`INSERT OR IGNORE INTO works(title,summary,kind,tech,price,source,live,updated,id,uid)
           SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM works WHERE uid=?)<100 AND ${notBanned("?")} RETURNING id,updated`,
           ...fields,a.item,uid,uid,uid).first()
-        : await sql(`UPDATE works SET title=?,summary=?,kind=?,tech=?,price=?,source=?,live=?,updated=?
+        : await sql(`UPDATE works SET title=?,summary=?,kind=?,tech=?,price=?,source=?,live=?,updated=?,pinned=pinned*?
           WHERE id=? AND uid=? AND updated=? AND ${notBanned("works.uid")}
             AND NOT EXISTS(SELECT 1 FROM work_reviews WHERE item=works.id AND (state IN ('hidden','deleted') OR (state='pending' AND ?=0)))
-          RETURNING id,updated`, ...fields,a.item,uid,a.revision,a.live).first();
+          RETURNING id,updated`, ...fields,a.live,a.item,uid,a.revision,a.live).first();
       if (!saved) return null;
       const review=await sql("SELECT state FROM work_reviews WHERE item=?",a.item).first();
       return review?.state==="pending" ? {...saved,pending:true} : saved;
@@ -274,6 +275,19 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         a.item,
         uid,
       ).first();
+    case "pin": {
+      // Authors pin their own published works (max 3); pinned works sort
+      // first in feeds and on the author's profile.
+      if (!a.on)
+        return sql("UPDATE works SET pinned=0 WHERE id=? AND uid=? RETURNING id", a.item, uid).first();
+      return sql(
+        `UPDATE works SET pinned=? WHERE id=? AND uid=? AND live=1
+          AND NOT EXISTS(SELECT 1 FROM work_reviews WHERE item=works.id AND state IN ('hidden','deleted'))
+          AND (pinned>0 OR (SELECT count(*) FROM works pinned_owner WHERE pinned_owner.uid=? AND pinned_owner.pinned>0)<3)
+          RETURNING id,pinned`,
+        now, a.item, uid, uid,
+      ).first();
+    }
     case "follow":
       // Team works have a NULL owner. No fake login or sentinel user is needed.
       if (a.handle === "arabcode") {

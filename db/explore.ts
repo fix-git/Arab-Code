@@ -37,7 +37,7 @@ export async function publicExplorePage(sql: Query, cmd: ExploreCommand, personB
       WHERE (? IS NULL OR (score,updated,pool.id) < (?,?,?))
       ORDER BY score DESC,updated DESC,pool.id DESC LIMIT ?
     )
-    SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,page.score,
+    SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,w.pinned,page.score,
       COALESCE(c.handle,'arabcode') handle,
       CASE WHEN w.uid IS NULL THEN ${teamBadge} ELSE ${personBadge} END verification,
       COALESCE(w.uid=viewer.id,0) mine,

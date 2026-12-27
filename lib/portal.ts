@@ -222,6 +222,10 @@ export function mutate(uid: string, input: Record<string, unknown>) {
   }
   if (!item) throw new RangeError();
   if (type === "delete") return execute(uid, { type, item });
+  if (type === "pin") {
+    if (typeof input.on !== "boolean") throw new RangeError();
+    return execute(uid, { type, item, on });
+  }
   if (type === "mark") {
     const { kind } = input;
     if (kind === "like" || kind === "save" || kind === "comment") {

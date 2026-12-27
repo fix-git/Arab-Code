@@ -175,6 +175,31 @@
 .ac-finder a:hover {
   background-color: color-mix(in srgb, var(--sub) 10%, transparent);
 }
+.ac-pin svg {
+  width: 17px;
+  height: 17px;
+}
+.ac-pin[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.ac-pinned-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-inline-start: 6px;
+  vertical-align: middle;
+}
+.ac-pinned-badge svg {
+  width: 11px;
+  height: 11px;
+}
 .ac .ac-tag,
 .ac-badge,
 .ac-links a[aria-current],

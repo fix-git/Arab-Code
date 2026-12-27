@@ -7,6 +7,7 @@ import {
   MessageCircle,
   ArrowUpRight,
   Download,
+  Pin,
 } from "lucide-react";
 import Link from "next/link";
 import { codeCoverPalette } from "../../lib/code-cover";
@@ -209,6 +210,36 @@ export function MarkButton({
     </button>
   );
 }
+export function PinButton({ w, run }: { w: Work; run: Run }) {
+  const { t } = useText();
+  if (!w.mine || !w.live) return null;
+  const pinned = !!w.pinned;
+  const label = pinned ? t("إلغاء التثبيت", "Unpin") : t("تثبيت", "Pin");
+  return (
+    <button
+      type="button"
+      className="ac-pin ui-bookmark"
+      aria-label={label}
+      title={label}
+      aria-pressed={pinned}
+      onClick={() => run({ type: "pin", item: w.id, on: !pinned })}
+    >
+      <Pin />
+    </button>
+  );
+}
+
+export function PinnedBadge({ w }: { w: Work }) {
+  const { t } = useText();
+  if (!w.pinned) return null;
+  return (
+    <span className="ac-pinned-badge">
+      <Pin aria-hidden="true" />
+      {t("مثبّت", "Pinned")}
+    </span>
+  );
+}
+
 export const Discussion = createContext<{
   open: (id: string) => void;
   counts: Record<string, number>;
@@ -278,11 +309,15 @@ export function Grid({
                   <Link href={href} dir="auto">
                     {titleOf(w, en)}
                   </Link>
+                  <PinnedBadge w={w} />
                   <small dir="ltr">{w.tech || types(t)[w.kind]}</small>
                 </div>
                 {w.price > 0 ? <b dir="ltr">${w.price}</b> : null}
                 {w.live ? (
-                  <MarkButton w={w} run={run} />
+                  <>
+                    <PinButton w={w} run={run} />
+                    <MarkButton w={w} run={run} />
+                  </>
                 ) : (
                   <small>{t("مسودة", "Draft")}</small>
                 )}

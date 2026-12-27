@@ -59,6 +59,23 @@ assert.equal((await list("kira", item)).source, undefined);
 assert.equal((await list("kira")).works.length, 7);
 await send("alex", { ...write, live: 1, revision: second.updated });
 assert.equal((await list("kira", item)).source, "internal");
+const item2 = randomUUID();
+await send("alex", { ...write, item: item2, title: "beta", live: 1, revision: 0 });
+assert.equal((await list("kira")).works[0].id, item2);
+assert.equal(await send("kira", { type: "pin", item, on: true }), null);
+const pinned = await send("alex", { type: "pin", item, on: true });
+assert.equal(pinned.id, item);
+assert.ok(pinned.pinned > 0);
+assert.equal((await list("kira")).works[0].id, item);
+assert.ok((await list("kira")).works[0].pinned > 0);
+await send("alex", { type: "pin", item, on: false });
+assert.equal((await list("kira")).works[0].id, item2);
+// Restore the pinned-first state the assertions below expect, and remove
+// the extra work so later counts see the original fixture state.
+await send("alex", { type: "pin", item, on: true });
+assert.equal((await list("kira")).works[0].id, item);
+await send("alex", { type: "delete", item: item2 });
+console.log("PASS author pinning orders pinned works first and rejects non-owners");
 for (const kind of ["like", "save", "comment"] as const)
   await send("kira", {
     type: "mark",
