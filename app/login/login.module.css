@@ -496,6 +496,8 @@
 :global(html.dark) .authPage {
   --action-link: #ef9e81;
 }
+.authLogo { fill: #0e0e0c; }
+:global(html.dark) .authLogo { fill: #faf9f6; }
 .authHeader {
   display: flex;
   width: 100%;

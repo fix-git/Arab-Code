@@ -8,9 +8,21 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react
 import { ArrowRight } from "lucide-react";
 import { PasswordField } from "./PasswordField";
 import Turnstile,{turnstileEnabled} from "./Turnstile";
-import { Mark, usePreferences } from "../Preferences";
+import { usePreferences } from "../Preferences";
 import { Discord, GitHub, Google, VanitasX, Vercel } from "./Providers";
 import styles from "./login.module.css";
+
+// Both public logo variants use the same paths. Inline them for the header and loading state.
+function AuthMark() {
+  return (
+    <svg viewBox="0 0 1536 1536" className={`arabMark ${styles.authLogo}`} aria-hidden="true">
+      <g transform="translate(768 768) scale(2)">
+        <path d="M-355 305 L-92 -305 H92 L5 -135 L0 -146 L-193 305 Z" />
+        <path d="M119 -241 L355 305 H192 L137 176 H-79 L-30 61 H88 L31.5 -71 Z" />
+      </g>
+    </svg>
+  );
+}
 
 // Only the initial server render and hydration need the logo overlay.
 const subscribeHydration = () => () => {};
@@ -186,10 +198,10 @@ export default function LoginForm({
   const details = signupStep === "details";
   return (
     <div lang={en ? "en" : "ar"} dir={en ? "ltr" : "rtl"} className={[styles.page, styles.authPage, application && styles.oauth].filter(Boolean).join(" ")}>
-      {!hydrated && <LoadingMark en={en} pending />}
+      {!hydrated && <LoadingMark en={en} pending><AuthMark /></LoadingMark>}
       <header className={styles.authHeader} dir="ltr">
         <a href={"/" + lang} aria-label={t("الرئيسية","Home")} className={register ? styles.wordmark : styles.mark}>
-          <Mark />{register && <span>Arab Code</span>}
+          <AuthMark />{register && <span>Arab Code</span>}
         </a>
         <a className={styles.authHeaderAction} href={register ? loginUrl : signupUrl}>
           {register ? t("تسجيل الدخول","Log in") : t("إنشاء حساب","Sign up")}
