@@ -527,3 +527,17 @@ BEGIN
   UPDATE agent_comment_replies SET state=2 WHERE first_reply=NEW.parent AND state=1
     AND EXISTS(SELECT 1 FROM interactions r WHERE r.id=root AND r.uid=NEW.uid AND r.target=NEW.item);
 END;
+
+CREATE TABLE IF NOT EXISTS work_first_publication (
+  item TEXT PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
+  stamp INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS first_public_insert AFTER INSERT ON works
+WHEN NEW.live=1 BEGIN
+  INSERT INTO work_first_publication(item,stamp) VALUES(NEW.id,unixepoch()*1000) ON CONFLICT(item) DO NOTHING;
+END;
+CREATE TRIGGER IF NOT EXISTS first_public_release AFTER UPDATE OF live ON works
+WHEN OLD.live=0 AND NEW.live=1 BEGIN
+  INSERT INTO work_first_publication(item,stamp) VALUES(NEW.id,unixepoch()*1000) ON CONFLICT(item) DO NOTHING;
+END;
+INSERT OR IGNORE INTO work_first_publication(item,stamp) SELECT id,updated FROM works WHERE live=1;

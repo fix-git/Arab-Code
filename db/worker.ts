@@ -139,6 +139,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
        UNION SELECT id FROM works WHERE id=? OR uid IS NULL OR uid=(SELECT uid FROM creators WHERE handle=?)
      )
      SELECT w.id,w.kind,w.title,w.summary,w.price,w.tech,w.live,w.updated,w.pinned,
+       (SELECT stamp FROM work_first_publication WHERE item=w.id) publishedAt,unixepoch()*1000 feedTime,
        COALESCE(c.handle,'arabcode') handle, CASE WHEN w.uid IS NULL THEN ${teamBadgeSql} ELSE ${badgeSql("c.uid")} END verification, COALESCE(w.uid=?,0) mine,
        CASE WHEN w.uid IS NULL THEN 'Arab code' ELSE COALESCE(c.display_name,'') END displayName,
        (SELECT url FROM profile_images WHERE uid=c.uid AND slot='avatar') avatar,

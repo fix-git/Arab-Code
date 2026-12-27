@@ -17,22 +17,49 @@ export function rank(items:Work[],now:number){
  return [...items].sort((a,b)=>b.pinned-a.pinned||score(b)-score(a)||b.updated-a.updated);
 }
 
+const BOOST_MS=2*60*60*1000;
+const publication=(w:Work)=>w.publishedAt??w.updated;
 // Apply filters before reserving discovery slots. Reposts do not reset publication time.
 export function communityOrder(items:Work[],filter:string,now:number){
- const newest=(a:Work,b:Work)=>b.updated-a.updated||a.id.localeCompare(b.id);
+ const newest=(a:Work,b:Work)=>publication(b)-publication(a)||a.id.localeCompare(b.id);
  const pins=items.filter(w=>w.pinned>0).sort((a,b)=>b.pinned-a.pinned||newest(a,b));
  const rest=items.filter(w=>!w.pinned).sort(newest);
  if(filter==="new")return [...pins,...rest];
  if(filter==="hot")return [...pins,...rank(rest,0)];
- const clock=now||rest[0]?.updated||0;
- return [...pins,...rest.slice(0,3),...rank(rest.slice(3),clock)];
+ const clock=now||items[0]?.feedTime||0;
+ const fresh=rest.filter(w=>publication(w)<=clock&&publication(w)>clock-BOOST_MS).slice(0,3);
+ const reserved=new Set(fresh);
+ return [...pins,...fresh,...rank(rest.filter(w=>!reserved.has(w)),clock)];
 }
 
 export function useSocial(base:Snapshot,place:string,profile=""){
  const [extra,setExtra]=useState<Work[]>([]);
  const [stats,setStats]=useState<Record<string,Metrics>>({});
  const [now,setNow]=useState(0);
- useEffect(()=>{if(place==="community")setNow(Date.now())},[place,base]);
+ useEffect(()=>{
+  if(place!=="community")return;
+  let timer:number|undefined;
+  const tick=()=>{
+   window.clearTimeout(timer);
+   const time=Date.now();
+   setNow(time);
+   let next=Infinity;
+   for(const w of base.works){
+    if(!w.live||w.pinned)continue;
+    const end=publication(w)+BOOST_MS;
+    if(end>time)next=Math.min(next,end);
+   }
+   if(Number.isFinite(next))timer=window.setTimeout(tick,Math.min(next-time,BOOST_MS));
+  };
+  tick();
+  document.addEventListener("visibilitychange",tick);
+  window.addEventListener("pageshow",tick);
+  return ()=>{
+   window.clearTimeout(timer);
+   document.removeEventListener("visibilitychange",tick);
+   window.removeEventListener("pageshow",tick);
+  };
+ },[place,base]);
  const account=base.me.handle;
  const pending=useRef(new Set<string>()),seen=useRef(new Set<string>());
  const [revision,refresh]=useState(0);
