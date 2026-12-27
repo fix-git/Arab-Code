@@ -76,6 +76,50 @@ export function activationMail(url: string, en: boolean) {
   };
 }
 
+export function otpMail(code: string, en: boolean) {
+  if (!/^\d{8}$/.test(code)) throw Error("Invalid code format");
+  const subject = en ? "Your Arab Code sign-in code" : "كود تسجيل الدخول إلى Arab Code";
+  const description = en
+    ? "Enter this code on the sign-in page to log in — no password needed."
+    : "اكتب الكود ده في صفحة تسجيل الدخول عشان تدخل من غير كلمة مرور.";
+  const validity = en ? "This code is valid for 10 minutes." : "الكود صالح لمدة ١٠ دقائق.";
+  const safety = en
+    ? "Never share this code. If you didn’t request a sign-in code, ignore this email."
+    : "ما تشاركش الكود مع أي حد. لو ما طلبتش كود دخول، تجاهل الرسالة دي.";
+  return {
+    subject,
+    text: [description,code,validity,safety,accountSupport(en).text].join("\n\n"),
+    html: layout(en, {
+      category: en ? "Sign-in" : "تسجيل الدخول",
+      title: en ? "Your sign-in code" : "كود تسجيل الدخول",
+      description, validity, safety, preview: description,
+      action: `<div dir="ltr" style="display:inline-block;max-width:100%;background-color:#281e1a;border:1px solid #694132;border-radius:14px;padding:14px 18px 14px 22px;color:#f19878;font:bold 28px/1.4 'Courier New',monospace;letter-spacing:4px;white-space:nowrap">${code}</div>`,
+    }),
+  };
+}
+
+export function signupOtpMail(code: string, en: boolean) {
+  if (!/^\d{8}$/.test(code)) throw Error("Invalid code format");
+  const subject = en ? "Verify your email to finish signing up" : "أكّد بريدك لإكمال التسجيل";
+  const description = en
+    ? "Enter this code to verify your email and finish creating your account. You can set a username — and an optional password — right after."
+    : "اكتب الكود ده لتأكيد بريدك وإكمال إنشاء الحساب. بعدها تقدر تختار اسم المستخدم — وكلمة مرور اختيارية.";
+  const validity = en ? "This code is valid for 10 minutes." : "الكود صالح لمدة ١٠ دقائق.";
+  const safety = en
+    ? "Never share this code. If you didn’t request an account, ignore this email."
+    : "ما تشاركش الكود مع أي حد. لو ما طلبتش إنشاء حساب، تجاهل الرسالة دي.";
+  return {
+    subject,
+    text: [description,code,validity,safety,accountSupport(en).text].join("\n\n"),
+    html: layout(en, {
+      category: en ? "Email verification" : "تأكيد البريد",
+      title: en ? "Your verification code" : "كود التحقق",
+      description, validity, safety, preview: description,
+      action: `<div dir="ltr" style="display:inline-block;max-width:100%;background-color:#281e1a;border:1px solid #694132;border-radius:14px;padding:14px 18px 14px 22px;color:#f19878;font:bold 28px/1.4 'Courier New',monospace;letter-spacing:4px;white-space:nowrap">${code}</div>`,
+    }),
+  };
+}
+
 export function recoveryMail(code: string, en: boolean) {
   if (!/^\d{8}$/.test(code)) throw Error("Invalid recovery code format");
   const subject = en ? "Arab Code password reset" : "إعادة تعيين كلمة مرور Arab Code";

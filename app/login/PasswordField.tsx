@@ -9,6 +9,7 @@ export function PasswordField({
   name,
   label,
   register,
+  optional = false,
   placeholder,
   en,
 }: {
@@ -16,6 +17,7 @@ export function PasswordField({
   name?: string;
   label: string;
   register: boolean;
+  optional?: boolean;
   placeholder?: string;
   en: boolean;
 }) {
@@ -29,9 +31,9 @@ export function PasswordField({
         <input
           id={id}
           name={name}
-          required
+          required={!optional}
           type={visible ? "text" : "password"}
-          minLength={register ? 15 : undefined}
+          minLength={register && !optional ? 15 : undefined}
           maxLength={128}
           autoComplete={register ? "new-password" : "current-password"}
           placeholder={placeholder}

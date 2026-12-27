@@ -1,4 +1,6 @@
 import { requestReset, finishReset } from "../../../../lib/auth/password-reset";
+import { requestOtp, verifyOtp } from "../../../../lib/auth/otp";
+import { requestSignupOtp, verifySignupOtp } from "../../../../lib/auth/signup-otp";
 import { NextRequest, NextResponse } from "next/server";
 import { begin, complete } from "../../../../lib/auth/oauth";
 import { emailAuth } from "../../../../lib/auth/email";
@@ -84,6 +86,10 @@ export async function POST(req: NextRequest, ctx: Context) {
     return json({ error: "invalid" }, 400);
   try {
     if (path.length === 1) {
+      if (path[0] === "signup-otp-request") return await requestSignupOtp(req,data);
+      if (path[0] === "signup-otp-verify") return await verifySignupOtp(req,data);
+      if (path[0] === "otp-request") return await requestOtp(req,data);
+      if (path[0] === "otp-login") return await verifyOtp(req,data);
       if (path[0] === "reset-request") return await requestReset(req,data);
       if (path[0] === "reset-password") return await finishReset(req,data);
       if (path[0] === "signup-status") return await signupStatus(req, data);

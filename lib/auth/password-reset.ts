@@ -24,7 +24,7 @@ function sendCode(email:string,code:string,en:boolean,key:string) {
   }), key);
 }
 
-function recoveryEvent(outcome: "unavailable" | "not_prepared" | "accepted" | "failed" | "unconfigured",
+export function recoveryEvent(outcome: "unavailable" | "not_prepared" | "accepted" | "failed" | "unconfigured",
                        status?: number, attempts?: number) {
   const entry = JSON.stringify({kind:"backend",service:"recovery_email",outcome,status,attempts});
   if (outcome === "accepted" || outcome === "not_prepared") console.info(entry);

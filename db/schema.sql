@@ -359,6 +359,27 @@ CREATE TABLE IF NOT EXISTS password_resets (
   replacement TEXT
 );
 CREATE INDEX IF NOT EXISTS resets_expiry ON password_resets(expires);
+-- Passwordless email sign-in codes: single-use, 10-minute expiry, 5 attempts.
+CREATE TABLE IF NOT EXISTS otp_codes (
+  uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  proof TEXT NOT NULL,
+  issued INTEGER NOT NULL,
+  expires INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  consumed INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS otp_expiry ON otp_codes(expires);
+-- Pending signup OTPs keyed by the email subject index (no account yet):
+-- single-use, 10-minute expiry, 5 attempts, 60s reissue guard.
+CREATE TABLE IF NOT EXISTS signup_otps (
+  subject TEXT PRIMARY KEY,
+  proof TEXT NOT NULL,
+  issued INTEGER NOT NULL,
+  expires INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  consumed INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS signup_otp_expiry ON signup_otps(expires);
 -- Password replacement, single-use consumption and session revocation are
 -- all part of the same SQLite statement, not separate network calls.
 CREATE TRIGGER IF NOT EXISTS reset_password_consume AFTER UPDATE OF replacement ON password_resets

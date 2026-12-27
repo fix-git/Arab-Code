@@ -67,4 +67,54 @@ for(let i=0;i<5;i++)assert.equal((await send("reset-password",{email:another,cod
 assert.equal((await send("reset-password",{email:another,code:otherCode,password:newPassword})).status,400);
 assert.equal((await send("login",{email:another,password:oldPassword})).status,200);
 assert.deepEqual(JSON.parse(readFileSync(mail,"utf8")).to,[another]);
+// Passwordless OTP sign-in for the same activated email account.
+const beforeOtp=readFileSync(mail,"utf8");
+assert.equal((await send("otp-request",{email:another,lang:"en"})).status,202);
+let otpMsg: any;
+for(let i=0;i<90&&!otpMsg;i++){
+  try{const m=JSON.parse(readFileSync(mail,"utf8"));if(m.to[0]===another&&JSON.stringify(m)!==beforeOtp)otpMsg=m;}catch{}
+  if(!otpMsg)await pause(50);
+}
+assert.ok(otpMsg,"No OTP mail was captured");
+const otp=otpMsg.text.match(/^\d{8}$/m)[0];
+assert.equal((await send("otp-login",{email:another,code:otp==="00000000"?"11111111":"00000000"})).status,400);
+const otpOk=await send("otp-login",{email:another,code:otp});
+assert.equal(otpOk.status,200);
+const otpCookie=session(otpOk);assert.ok(otpCookie);
+assert.equal((await get("/en/account",otpCookie)).status,200);
+assert.equal((await send("otp-login",{email:another,code:otp})).status,400);
+assert.equal((await send("otp-login",{email:"missing-fixture@example.invalid",code:otp})).status,400);
+console.log("PASS passwordless OTP sign-in: single-use code issues a session, wrong or reused codes rejected");
+// Signup: email -> OTP -> account created verified, password optional.
+const fresh="otp-signup-fixture@example.invalid";
+const beforeSignupOtp=readFileSync(mail,"utf8");
+assert.equal((await send("signup-otp-request",{email:fresh,lang:"en"})).status,202);
+let signupMsg: any;
+for(let i=0;i<90&&!signupMsg;i++){
+  try{const m=JSON.parse(readFileSync(mail,"utf8"));if(m.to[0]===fresh&&JSON.stringify(m)!==beforeSignupOtp)signupMsg=m;}catch{}
+  if(!signupMsg)await pause(50);
+}
+assert.ok(signupMsg,"No signup OTP mail was captured");
+const signupCode=signupMsg.text.match(/^\d{8}$/m)[0];
+assert.equal((await send("register",{email:fresh,username:"otpsignup",password:""})).status,400);
+assert.equal((await send("signup-otp-verify",{email:fresh,code:signupCode==="00000000"?"11111111":"00000000"})).status,400);
+const verified=await send("signup-otp-verify",{email:fresh,code:signupCode});
+assert.equal(verified.status,200);
+const signupCookie=verified.headers.getSetCookie().find(line=>line.startsWith("__Host-arab-signup-otp="))?.split(";")[0];assert.ok(signupCookie);
+const created=await send("register",{email:fresh,username:"otpsignup",password:""},signupCookie);
+assert.equal(created.status,200);
+const createdCookie=session(created);assert.ok(createdCookie);
+assert.equal((await get("/en/account",createdCookie)).status,200);
+// Passwordless account signs in again with a fresh OTP code.
+assert.equal((await send("otp-request",{email:fresh,lang:"en"})).status,202);
+let reloginMsg: any;
+for(let i=0;i<90&&!reloginMsg;i++){
+  try{const m=JSON.parse(readFileSync(mail,"utf8"));if(m.to[0]===fresh&&JSON.stringify(m)!==JSON.stringify(signupMsg))reloginMsg=m;}catch{}
+  if(!reloginMsg)await pause(50);
+}
+assert.ok(reloginMsg,"No relogin OTP mail was captured");
+const reloginCode=reloginMsg.text.match(/^\d{8}$/m)[0];
+assert.equal((await send("otp-login",{email:fresh,code:reloginCode})).status,200);
+assert.equal((await send("login",{email:fresh,password:"not-the-password-12345"})).status,401);
+console.log("PASS OTP signup: email verified before creation, password optional, account signs in by code afterwards");
 console.log("PASS account sender, unchanged activation link, generic reset request, single-use concurrent consumption, attempt ceiling and all-device revocation");

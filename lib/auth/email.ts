@@ -1,11 +1,12 @@
 import "server-only";
 import type { NextRequest } from "next/server";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { captchaOk } from "./captcha";
 import { index, open, passwordHash, seal, verifyPassword } from "./crypto";
 import { isWeakPassword } from "./password-policy";
 import { securityEvent } from "../security-log";
-import { issue, json, throttle } from "./session";
+import { flags, issue, json, throttle } from "./session";
+import { signupCookie, signupProofSubject } from "./signup-otp";
 import { store } from "./store";
 import { requiresEmailVerification, sendSignupVerification, waitingResponse } from "./email-verification";
 
@@ -17,13 +18,15 @@ export async function emailAuth(
   data: EmailInput,
   register: boolean,
 ) {
-  if (typeof data.email !== "string" || typeof data.password !== "string")
+  if (typeof data.email !== "string")
     return json({ error: "invalid" }, 400);
   const email = data.email.trim().normalize("NFC").toLowerCase(),
-    password = data.password;
-  if (!email || email.length > 254 || !password || password.length > 128)
+    // Password is optional for OTP-verified signup (details step may omit it).
+    password = typeof data.password === "string" ? data.password : "";
+  if (!email || email.length > 254 || password.length > 128 || (!register && !password))
     return json({ error: "invalid" }, 400);
   const lookup = index(email.includes("@") ? "email" : "username", email);
+  const viaOtp = register && email.includes("@") && signupProofSubject(req) === lookup;
   const action = register ? "register" : "login";
   if (
     (await throttle(req, action, register ? 8 : 35)) ||
@@ -40,14 +43,16 @@ export async function emailAuth(
     if (
       !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/u.test(email) ||
       !/^[\p{L}\p{N}_-]{3,32}$/u.test(name) ||
-      Array.from(password).length < 15 ||
-      !password.trim() ||
-      isWeakPassword(password, email)
+      // A password is optional after OTP verification; when one is set it
+      // must still pass the full policy. Without OTP it stays mandatory.
+      (password
+        ? Array.from(password).length < 15 || !password.trim() || isWeakPassword(password, email)
+        : !viaOtp)
     )
       return json({ error: "invalid" }, 400);
     if (!(await captchaOk(req, data.turnstileToken,"signup")))
       return json({ error: "captcha" }, 400);
-    if (requiresEmailVerification()) {
+    if (requiresEmailVerification() && !viaOtp) {
       const [emailTaken, nameTaken] = await Promise.all([
         accountEmailTaken(lookup),
         store<{ id: string } | null>({
@@ -68,7 +73,10 @@ export async function emailAuth(
       if (nameTaken) return json({ error: "username_taken" }, 409);
       return sendSignupVerification({ email, name, hash }, data.lang, req.nextUrl.origin);
     }
-    const hash = await passwordHash(password);
+    // OTP-verified accounts may skip the password: store a hash of a random
+    // secret (the row still needs one) — sign-in then works via OTP codes,
+    // and setting a real password stays available through reset.
+    const hash = await passwordHash(password || randomBytes(32).toString("base64url"));
     const user = await registerAccount({
       op: "create",
       provider: "email",
@@ -78,7 +86,7 @@ export async function emailAuth(
       username: index("username", name.toLowerCase()),
       password: hash,
       profile: seal("profile", { name, email }),
-      verified: 0,
+      verified: viaOtp ? 1 : 0,
     });
     if (!user || !("id" in user)) return json({ error: "unavailable" }, 409);
     id = user.id;
@@ -120,6 +128,8 @@ export async function emailAuth(
     id = user.id;
     expectedPassword = user.password_hash;
   }
-  return issue(req, json({ ok: true }), id, expectedPassword, undefined,
+  const result = await issue(req, json({ ok: true }), id, expectedPassword, undefined,
     register ? undefined : () => json({ error: "account_restricted", appealOnly: true }, 403));
+  if (viaOtp) result.cookies.set(signupCookie, "", { ...flags, maxAge: 0 });
+  return result;
 }

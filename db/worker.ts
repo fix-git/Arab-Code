@@ -421,6 +421,10 @@ export type Command =
   | GuardianReportCommand
   | {op:"resetPrepare";subject:string;proof:string}
   | {op:"resetConsume";subject:string;proof:string;password:string}
+  | {op:"otpPrepare";subject:string;proof:string}
+  | {op:"otpConsume";subject:string;proof:string}
+  | {op:"signupOtpPrepare";subject:string;proof:string}
+  | {op:"signupOtpConsume";subject:string;proof:string}
   | SupportCommand
   | DatabaseHealthCommand
   | AppealCommand
@@ -1347,6 +1351,41 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
         WHERE uid=(SELECT id FROM users WHERE subject_key=? AND provider='email' AND email_verified=1)
           AND expires>unixepoch() AND attempts<5 AND replacement IS NULL
         RETURNING replacement IS NOT NULL ok`,cmd.proof,cmd.password,cmd.subject).first();
+    }
+    case "otpPrepare":
+    case "otpConsume": {
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.subject)||!/^[a-zA-Z0-9_-]{43}$/.test(cmd.proof)) return null;
+      if (cmd.op==="otpPrepare") {
+        if (!await sql("SELECT 1 ok FROM users WHERE subject_key=? AND provider='email' AND email_verified=1",cmd.subject).first()) return null;
+        await sql("DELETE FROM otp_codes WHERE uid IN(SELECT uid FROM otp_codes WHERE expires<=unixepoch() ORDER BY expires LIMIT 40)").run();
+        return sql(`INSERT INTO otp_codes(uid,proof,issued,expires)
+          SELECT id,?,unixepoch(),unixepoch()+600 FROM users WHERE subject_key=? AND provider='email' AND email_verified=1
+          ON CONFLICT(uid) DO UPDATE SET proof=excluded.proof,issued=excluded.issued,expires=excluded.expires,attempts=0,consumed=0
+          WHERE otp_codes.issued<=unixepoch()-60 RETURNING 1 ok`,cmd.proof,cmd.subject).first();
+      }
+      return sql(`UPDATE otp_codes SET attempts=attempts+1,
+        consumed=CASE WHEN proof=? THEN 1 ELSE consumed END
+        WHERE uid=(SELECT id FROM users WHERE subject_key=? AND provider='email' AND email_verified=1)
+          AND expires>unixepoch() AND attempts<5 AND consumed=0
+        RETURNING uid,consumed ok`,cmd.proof,cmd.subject).first();
+    }
+    case "signupOtpPrepare":
+    case "signupOtpConsume": {
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.subject)||!/^[a-zA-Z0-9_-]{43}$/.test(cmd.proof)) return null;
+      if (cmd.op==="signupOtpPrepare") {
+        // Never prepare a code for an address that already owns an account.
+        if (await sql("SELECT 1 ok FROM users WHERE subject_key=? OR account_email_key=?",cmd.subject,cmd.subject).first()) return null;
+        await sql("DELETE FROM signup_otps WHERE subject IN(SELECT subject FROM signup_otps WHERE expires<=unixepoch() ORDER BY expires LIMIT 40)").run();
+        return sql(`INSERT INTO signup_otps(subject,proof,issued,expires)
+          SELECT ?,?,unixepoch(),unixepoch()+600
+          WHERE NOT EXISTS(SELECT 1 FROM users WHERE subject_key=? OR account_email_key=?)
+          ON CONFLICT(subject) DO UPDATE SET proof=excluded.proof,issued=excluded.issued,expires=excluded.expires,attempts=0,consumed=0
+          WHERE signup_otps.issued<=unixepoch()-60 RETURNING 1 ok`,cmd.subject,cmd.proof,cmd.subject,cmd.subject).first();
+      }
+      return sql(`UPDATE signup_otps SET attempts=attempts+1,
+        consumed=CASE WHEN proof=? THEN 1 ELSE consumed END
+        WHERE subject=? AND expires>unixepoch() AND attempts<5 AND consumed=0
+        RETURNING consumed ok`,cmd.proof,cmd.subject).first();
     }
     case "sitemapIndex": {
       // Dedicated sitemap feed: the hub "list" snapshot caps works/people at
