@@ -43,7 +43,6 @@ type HubAction =
       revision: number;
     }
   | { type: "delete"; item: string }
-  | { type: "pin"; item: string; on: boolean }
   | {
       type: "profile";
       handle: string;
@@ -134,6 +133,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
       sql(
         `WITH pool AS (
        SELECT id FROM (SELECT id FROM works WHERE live=1 ORDER BY pinned DESC,updated DESC LIMIT 100)
+       UNION SELECT id FROM works WHERE live=1 AND pinned>0
        UNION SELECT id FROM works WHERE uid=?
        UNION SELECT target FROM interactions WHERE uid=? AND kind='save'
        UNION SELECT id FROM works WHERE id=? OR uid IS NULL OR uid=(SELECT uid FROM creators WHERE handle=?)
@@ -261,10 +261,10 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         ? await sql(`INSERT OR IGNORE INTO works(title,summary,kind,tech,price,source,live,updated,id,uid)
           SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM works WHERE uid=?)<100 AND ${notBanned("?")} RETURNING id,updated`,
           ...fields,a.item,uid,uid,uid).first()
-        : await sql(`UPDATE works SET title=?,summary=?,kind=?,tech=?,price=?,source=?,live=?,updated=?,pinned=pinned*?
+        : await sql(`UPDATE works SET title=?,summary=?,kind=?,tech=?,price=?,source=?,live=?,updated=?,pinned=0
           WHERE id=? AND uid=? AND updated=? AND ${notBanned("works.uid")}
             AND NOT EXISTS(SELECT 1 FROM work_reviews WHERE item=works.id AND (state IN ('hidden','deleted') OR (state='pending' AND ?=0)))
-          RETURNING id,updated`, ...fields,a.live,a.item,uid,a.revision,a.live).first();
+          RETURNING id,updated`, ...fields,a.item,uid,a.revision,a.live).first();
       if (!saved) return null;
       const review=await sql("SELECT state FROM work_reviews WHERE item=?",a.item).first();
       return review?.state==="pending" ? {...saved,pending:true} : saved;
@@ -275,19 +275,6 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
         a.item,
         uid,
       ).first();
-    case "pin": {
-      // Authors pin their own published works (max 3); pinned works sort
-      // first in feeds and on the author's profile.
-      if (!a.on)
-        return sql("UPDATE works SET pinned=0 WHERE id=? AND uid=? RETURNING id", a.item, uid).first();
-      return sql(
-        `UPDATE works SET pinned=? WHERE id=? AND uid=? AND live=1
-          AND NOT EXISTS(SELECT 1 FROM work_reviews WHERE item=works.id AND state IN ('hidden','deleted'))
-          AND (pinned>0 OR (SELECT count(*) FROM works pinned_owner WHERE pinned_owner.uid=? AND pinned_owner.pinned>0)<3)
-          RETURNING id,pinned`,
-        now, a.item, uid, uid,
-      ).first();
-    }
     case "follow":
       // Team works have a NULL owner. No fake login or sentinel user is needed.
       if (a.handle === "arabcode") {
@@ -438,6 +425,7 @@ export type Command =
   | DatabaseHealthCommand
   | AppealCommand
   | FeaturedCommand
+  | { op: "adminPin"; hash: string; ownerKey: string; item: string; on: boolean }
   | { op: "platformHealthRead"; hash: string; ownerKey: string }
   | { op: "platformHealthRecord"; signal: HealthSignal; succeeded: boolean }
   | {op:"adminMailRecipients"; hash:string; ownerKey:string; scope:"all"|"selected"; handles:string[]}
@@ -656,6 +644,15 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       const busy=await sql(`${cte}, candidate AS (${eligible} AND u.id=?)
         SELECT 1 ok FROM candidate JOIN profile_media_ops m ON m.uid=candidate.id AND m.expires>unixepoch()`,...params).first();
       return {error:busy?"busy":"forbidden"};
+    }
+    case "adminPin": {
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.ownerKey) || !/^[a-zA-Z0-9_-]{43}$/.test(cmd.hash) ||
+          typeof cmd.item !== "string" || !/^[a-zA-Z0-9_-]{1,48}$/.test(cmd.item) || typeof cmd.on !== "boolean") return null;
+      const cte = `WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql})`;
+      return sql(`${cte} UPDATE works SET pinned=?
+        WHERE id=? AND kind='post' AND live=1 AND EXISTS(SELECT 1 FROM actor)
+          AND NOT EXISTS(SELECT 1 FROM work_reviews WHERE item=works.id AND state IN ('hidden','deleted'))
+        RETURNING id,pinned`, cmd.ownerKey, cmd.hash, cmd.on ? Date.now() : 0, cmd.item).first();
     }
     case "adminAccess":
     case "adminSearch":

@@ -210,9 +210,11 @@ export function MarkButton({
     </button>
   );
 }
+export const PinAccess = createContext(false);
 export function PinButton({ w, run }: { w: Work; run: Run }) {
   const { t } = useText();
-  if (!w.mine || !w.live) return null;
+  const allowed = useContext(PinAccess);
+  if (!allowed || !w.live || w.kind !== "post") return null;
   const pinned = !!w.pinned;
   const label = pinned ? t("إلغاء التثبيت", "Unpin") : t("تثبيت", "Pin");
   return (

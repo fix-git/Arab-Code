@@ -48,7 +48,7 @@ import { usePreferences } from "../Preferences";
 import { PlatformBrand } from "./PlatformBrand";
 import { pages, type Run } from "./pages";
 import {CommentHost} from "./Comments";
-import { CommentButton, Art, Grid, Empty, titleOf, MarkButton, PinButton, PinnedBadge } from "./Components";
+import { CommentButton, Art, Grid, Empty, titleOf, MarkButton, PinAccess, PinButton, PinnedBadge } from "./Components";
 import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
 import { EditProfilePage, Plans, SettingsPage } from "./Services";
@@ -180,7 +180,7 @@ export default function Portal({
           payload.type === "pin" && res.status === 400
             ? t("تعذّر تحديث التثبيت. حدّث الصفحة وحاول مجددًا.", "Could not update pin. Refresh and retry.")
             : payload.type === "pin" && res.status === 409
-            ? t("تأكد أن العمل منشور وأنك لم تتجاوز حد ٣ أعمال مثبّتة.", "Check that the work is published and the three-pin limit is not exceeded.")
+            ? t("المنشور غير متاح للتثبيت.", "Post unavailable for pinning.")
             : res.status === 401
             ? t(
                 "انتهت الجلسة. سجّل الدخول مجددًا.",
@@ -330,6 +330,8 @@ export default function Portal({
       </Empty>
     );
   const published = works.filter((w) => w.live);
+  const pins = published.filter(w => w.kind === "post" && w.pinned > 0)
+    .sort((a, b) => b.pinned - a.pinned || a.id.localeCompare(b.id));
   const mine = works.filter((w) => w.mine);
   const draft = mine.find((w) => !w.live);
   const feature = works.find((w) => w.id === "dunes")!;
@@ -555,7 +557,7 @@ export default function Portal({
               <h2>{t("من المجتمع", "From the community")}</h2>
               {more("community")}
             </div>
-            {feed(published.filter((w) => w.kind === "post").slice(0, 2))}
+            {feed(published.filter((w) => w.kind === "post" && !w.pinned).slice(0, 2))}
             {people.some((p) => p.handle !== me.handle && !p.following) && (
               <>
                 <div className="ac-between">
@@ -609,7 +611,7 @@ export default function Portal({
                 ["following", t("أتابعهم", "Following")],
               ])}
               {feed(
-                published
+                published.filter(w => !w.pinned)
                   .filter((w) =>
                     filter === "following"
                       ? people.some((p) => p.handle === w.handle && p.following)
@@ -744,6 +746,7 @@ export default function Portal({
     <div
       className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest") + (showDock ? " ac-has-dock" : "")}
     >
+      <PinAccess.Provider value={adminRole === "owner" || adminRole === "moderator"}>
       <CommentHost data={data} run={run} workId={slug==="work"?id:""}>
       {member && <aside className="ac-side">{side}</aside>}
       <dialog
@@ -826,6 +829,7 @@ export default function Portal({
           </h1>
           {slug === "home" && more("workspace", t("مشاريعي", "My projects"))}
         </div>
+        {pins.length > 0 && ["home", "explore", "community"].includes(slug) && feed(pins)}
         {content()}
       </main>
       {showDock && <nav className="ac-dock" aria-label={t("التنقل الرئيسي", "Main navigation")}>
@@ -903,6 +907,7 @@ export default function Portal({
         </div>
       </dialog>
       </CommentHost>
+      </PinAccess.Provider>
       {message && (
         <div className="ac-toast" role="alert">
           {message}

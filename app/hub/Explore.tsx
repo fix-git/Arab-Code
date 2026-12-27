@@ -30,7 +30,10 @@ export function Explore({ base, sources, send }: { base: Snapshot; sources: stri
   const key = JSON.stringify([term, kind, sort, after, attempt]);
   const current = result?.key === key ? result : undefined;
   const page = current?.page;
-  const items = page?.items ?? absent;
+  const items = useMemo(() => {
+    const pinned = new Set(base.works.filter(w => w.live && w.pinned > 0).map(w => w.id));
+    return page?.items.filter(w => !pinned.has(w.id)) ?? absent;
+  }, [page, base.works]);
   const shown = useMemo(() => ({ ...base, works: items }), [base, items]);
   const { data, run } = useReactions(shown, send);
   const labels = types(t);

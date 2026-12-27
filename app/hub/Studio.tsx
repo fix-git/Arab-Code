@@ -1,5 +1,5 @@
 import { Bio } from "./Bio";
-import { CommentButton } from "./Components";
+import { CommentButton, PinButton, PinnedBadge } from "./Components";
 import { Byline } from "./Profile";
 import { useDecision } from "../Decision";
 import { useEffect, useRef, useState } from "react";
@@ -649,6 +649,8 @@ export function Detail({
             </Link>
           )}
         </div>
+        <PinnedBadge w={w} />
+        <PinButton w={w} run={run} />
         <h2 dir="auto">{titleOf(w, en)}</h2>
         {w.summary && (w.kind === "post" ? (
           <Bio lang={en ? "en" : "ar"} text={w.summary} prefix={"post-" + w.id + "-"} followInitialHash />

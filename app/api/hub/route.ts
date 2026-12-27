@@ -1,3 +1,5 @@
+import { adminContext, currentAdmin } from "../../../lib/auth/admin";
+import { store } from "../../../lib/auth/store";
 import { after, type NextRequest } from "next/server";
 import { queuePublicWorkReactions, respondToFirstHumanReply } from "../../../lib/agent-autonomy";
 import { guardNewComment, guardSubmittedWork } from "../../../lib/groq-guardian";
@@ -75,6 +77,15 @@ export async function POST(req: NextRequest) {
       )
     )
       return json({ error: "limit" }, 429);
+    if (input.type === "pin") {
+      const { item, on } = input;
+      if (typeof item !== "string" || !/^[a-zA-Z0-9_-]{1,48}$/.test(item) || typeof on !== "boolean")
+        return json({ error: "invalid" }, 400);
+      const ctx = await adminContext();
+      if (!ctx || !(await currentAdmin())) return json({ error: "forbidden" }, 403);
+      const pinned = await store<{ id: string; pinned: number } | null>({ op: "adminPin", ...ctx, item, on });
+      return pinned ? json(pinned) : json({ error: "unavailable" }, 409);
+    }
     const result = await mutate(user.id, input);
     if (!result) return json({ error: "conflict" }, 409);
     if (typeof result === "object" && "banned" in result) return json({ error:"banned" },403);
