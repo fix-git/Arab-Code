@@ -1,11 +1,12 @@
 import "server-only";
 import { deliverRecovery } from "./recovery-delivery";
 import { randomInt } from "node:crypto";
-import { after, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { index, open, seal } from "./crypto";
 import { flags, json, throttle } from "./session";
 import { store } from "./store";
 import { accountSender, signupOtpMail } from "./account-mail";
+import { accountEmailTaken } from "./account-email";
 import { recoveryEvent } from "./password-reset";
 
 export const signupCookie = "__Host-arab-signup-otp";
@@ -28,26 +29,28 @@ export async function requestSignupOtp(req: NextRequest, input: Record<string, u
   if (await throttle(req, "signup-otp-ip", 25) || await throttle(req, "signup-otp-mail", 3, subject))
     return json({ error: "limit" }, 429);
   const key = process.env.ARAB_RESEND_API_KEY?.trim();
-  if (!key && process.env.VERCEL_ENV === "production") {
+  if (!key) {
     recoveryEvent("unconfigured");
     return json({ error: "service" }, 503);
   }
   const en = input.lang === "en";
-  after(async () => {
-    if (!key) return;
-    try {
-      const code = String(randomInt(0, 100000000)).padStart(8, "0");
-      const prepared = await store<{ ok: number } | null>({ op: "signupOtpPrepare", subject, proof: proofFor(subject, code) });
-      if (!prepared?.ok) return recoveryEvent("not_prepared");
-      const result = await deliverRecovery(JSON.stringify({
-        from: accountSender, to: [email], ...signupOtpMail(code, en),
-      }), key);
-      recoveryEvent(result.accepted ? "accepted" : "failed", result.status, result.attempts);
-    } catch {
-      recoveryEvent("unavailable");
+  try {
+    const code = String(randomInt(0, 100000000)).padStart(8, "0");
+    const prepared = await store<{ ok: number } | null>({ op: "signupOtpPrepare", subject, proof: proofFor(subject, code) });
+    if (!prepared?.ok) {
+      recoveryEvent("not_prepared");
+      return json({ error: "limit" }, 429, { "Retry-After": "60" });
     }
-  });
-  return json({ ok: true }, 202, { "Retry-After": "60" });
+    const result = await deliverRecovery(JSON.stringify({
+      from: accountSender, to: [email], ...signupOtpMail(code, en),
+    }), key);
+    recoveryEvent(result.accepted ? "accepted" : "failed", result.status, result.attempts);
+    if (!result.accepted) return json({ error: "service" }, 503);
+    return json({ ok: true }, 202, { "Retry-After": "60" });
+  } catch {
+    recoveryEvent("unavailable");
+    return json({ error: "service" }, 503);
+  }
 }
 
 export async function verifySignupOtp(req: NextRequest, input: Record<string, unknown>) {
@@ -61,6 +64,9 @@ export async function verifySignupOtp(req: NextRequest, input: Record<string, un
     op: "signupOtpConsume", subject, proof: proofFor(subject, code),
   });
   if (!result?.ok) return json({ error: "invalid_code" }, 400);
+  // Disclose membership only to a verified mailbox owner. Never issue
+  // signup proof or a login session for an existing account.
+  if (await accountEmailTaken(subject)) return json({ error: "existing" }, 409);
   const response = json({ ok: true });
   response.cookies.set(signupCookie, seal("signup-otp", { subject, expires: Date.now() + 600000 }), { ...flags, maxAge: 600 });
   return response;

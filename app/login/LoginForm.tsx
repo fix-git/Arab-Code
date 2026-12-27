@@ -129,7 +129,8 @@ export default function LoginForm({
         setBusy(false);
         return;
       }
-      if (action === "otp-request" || action === "signup-otp-request") { setBusy(false); return; }
+      if (action === "signup-otp-request") { setSignupStep("otp"); setBusy(false); return; }
+      if (action === "otp-request") { setBusy(false); return; }
       if (action === "signup-otp-verify") { setBusy(false); setSignupStep("details"); setNotice(null); return; }
       if (!action.startsWith("start/")) rememberChoice("email");
       if (data.verifyEmail) {
@@ -181,7 +182,6 @@ export default function LoginForm({
       setSignupEmail(address);
       setNotice(null);
       void send("signup-otp-request", { email: address });
-      setSignupStep("otp");
       return;
     }
     if (register && signupStep === "otp") {
@@ -264,6 +264,11 @@ export default function LoginForm({
                   </button>
                 </div>
               </form>
+            ) : signupStep === "otp" && notice === "existing" ? (
+              <div className={styles.authEmailForm}>
+                <a className={styles.emailContinue} href={loginUrl}>{t("تسجيل الدخول","Sign in")}</a>
+                <button type="button" className={styles.emailSwitch} onClick={()=>{setSignupStep("email");setNotice(null);}}>{t("استخدم بريدًا آخر","Use another email")}</button>
+              </div>
             ) : signupStep === "otp" ? (
               <form className={styles.authEmailForm} key="signup-otp-step" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={() => setNotice(null)}>
                 <div className={styles.stepEnter}>
@@ -276,7 +281,7 @@ export default function LoginForm({
                     <label htmlFor="signup-otp">{t("كود التحقق","Verification code")}</label>
                     <input required id="signup-otp" name="signup-otp" autoComplete="one-time-code" inputMode="numeric" maxLength={8} pattern="[0-9]{8}" placeholder="12345678" autoCapitalize="none" spellCheck={false} dir="ltr"/>
                   </div>
-                  <p className={styles.authSubtitle}>{t("بعتنا لك كود من ٨ أرقام على بريدك لتأكيد الملكية قبل إكمال الحساب.","We emailed you an 8-digit code to verify ownership before finishing your account.")}</p>
+                  <p className={styles.authSubtitle}>{t("أدخل الكود المكوّن من ٨ أرقام لتأكيد بريدك. لو البريد مرتبط بحساب، هنوجّهك لتسجيل الدخول.","Enter the 8-digit code to confirm your email. If you already have an account, we’ll direct you to sign in.")}</p>
                   <button type="submit" disabled={busy} className={styles.emailContinue}>
                     {busy ? t("جارٍ المتابعة…","Please wait…") : t("تأكيد وإكمال التسجيل","Verify & continue")}
                   </button>

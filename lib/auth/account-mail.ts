@@ -100,10 +100,10 @@ export function otpMail(code: string, en: boolean) {
 
 export function signupOtpMail(code: string, en: boolean) {
   if (!/^\d{8}$/.test(code)) throw Error("Invalid code format");
-  const subject = en ? "Verify your email to finish signing up" : "أكّد بريدك لإكمال التسجيل";
+  const subject = en ? "Verify your email for Arab Code" : "أكّد بريدك في عرب كود";
   const description = en
-    ? "Enter this code to verify your email and finish creating your account. You can set a username — and an optional password — right after."
-    : "اكتب الكود ده لتأكيد بريدك وإكمال إنشاء الحساب. بعدها تقدر تختار اسم المستخدم — وكلمة مرور اختيارية.";
+    ? "Enter this code to verify your email. If you already have an account, sign in using your original method."
+    : "اكتب الكود ده لتأكيد بريدك. لو عندك حساب بالفعل، سجّل الدخول بالطريقة اللي استخدمتها قبل كده.";
   const validity = en ? "This code is valid for 10 minutes." : "الكود صالح لمدة ١٠ دقائق.";
   const safety = en
     ? "Never share this code. If you didn’t request an account, ignore this email."

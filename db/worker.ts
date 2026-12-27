@@ -1407,14 +1407,12 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
     case "signupOtpConsume": {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(cmd.subject)||!/^[a-zA-Z0-9_-]{43}$/.test(cmd.proof)) return null;
       if (cmd.op==="signupOtpPrepare") {
-        // Never prepare a code for an address that already owns an account.
-        if (await sql("SELECT 1 ok FROM users WHERE subject_key=? OR account_email_key=?",cmd.subject,cmd.subject).first()) return null;
+        // Check account membership only after the email owner verifies the code.
         await sql("DELETE FROM signup_otps WHERE subject IN(SELECT subject FROM signup_otps WHERE expires<=unixepoch() ORDER BY expires LIMIT 40)").run();
         return sql(`INSERT INTO signup_otps(subject,proof,issued,expires)
-          SELECT ?,?,unixepoch(),unixepoch()+600
-          WHERE NOT EXISTS(SELECT 1 FROM users WHERE subject_key=? OR account_email_key=?)
+          VALUES(?,?,unixepoch(),unixepoch()+600)
           ON CONFLICT(subject) DO UPDATE SET proof=excluded.proof,issued=excluded.issued,expires=excluded.expires,attempts=0,consumed=0
-          WHERE signup_otps.issued<=unixepoch()-60 RETURNING 1 ok`,cmd.subject,cmd.proof,cmd.subject,cmd.subject).first();
+          WHERE signup_otps.issued<=unixepoch()-60 RETURNING 1 ok`,cmd.subject,cmd.proof).first();
       }
       return sql(`UPDATE signup_otps SET attempts=attempts+1,
         consumed=CASE WHEN proof=? THEN 1 ELSE consumed END
