@@ -487,13 +487,13 @@
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   --action-link: #a74729;
 }
+.authPage,
 :global(html.dark) .authPage {
-  --paper: #000;
-  --panel: #0a0a0a;
-  --border: #2d2d2d;
-  --hover: #171717;
-  --ink: #ededed;
-  --sub: #aaa;
+  --paper: inherit;
+  --panel: inherit;
+  --hover: var(--tint);
+}
+:global(html.dark) .authPage {
   --action-link: #ef9e81;
 }
 .authHeader {
