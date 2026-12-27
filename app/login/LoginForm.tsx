@@ -68,6 +68,7 @@ export default function LoginForm({
     { id: "vanitasx", name: "VanitasX", Icon: VanitasX, enabled: vanitasx },
   ].filter(({ enabled }) => enabled);
   const [signupStep, setSignupStep] = useState<"providers" | "email" | "details">(providers.length ? "providers" : "email");
+  const [expanded, setExpanded] = useState(false);
   const [signupEmail, setSignupEmail] = useState("");
   const lastChoice = useSyncExternalStore(subscribeHydration, readChoice, () => null);
   const [emailStep, setEmailStep] = useState(false);
@@ -179,15 +180,21 @@ export default function LoginForm({
   if (pending) return <Waiting initial={pending} />;
   const signupUrl = `/${lang}/signup` + (application ? "?authorization=" + encodeURIComponent(application.query) : "");
   const loginUrl = application ? `/${lang}/oauth/authorize?${application.query}` : `/${lang}/login`;
+  const limit = register ? 4 : 5;
   const providerButtons = (
     <div className={styles.providers}>
-      {providers.map(({ id, name, Icon }) => (
+      {providers.slice(0, expanded ? providers.length : limit).map(({ id, name, Icon }) => (
         <button key={id} type="button" disabled={busy} onClick={() => send("start/" + id, {})}>
           <Icon />
           <span dir="auto">{t("المتابعة باستخدام " + name, "Continue with " + name)}</span>
           {lastChoice === id && <small className={styles.lastChoice}>{t("آخر اختيار", "Last selected")}</small>}
         </button>
       ))}
+      {providers.length > limit && (
+        <button type="button" className={styles.moreProviders} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? t("خيارات أقل", "Fewer options") : t("خيارات أخرى", "More options")}
+        </button>
+      )}
     </div>
   );
   function chooseSignupStep(step: "providers" | "email") {
@@ -227,10 +234,6 @@ export default function LoginForm({
             ) : signupStep === "email" ? (
               <form className={styles.authEmailForm} key="signup-email" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={() => setNotice(null)}>
                 <div className={styles.stepEnter}>
-                  {providers.length > 0 && <div className={styles.stepIdentity}>
-                    <button type="button" className={styles.stepBack} disabled={busy} aria-label={t("طرق التسجيل الأخرى","Other sign-up options")} title={t("طرق التسجيل الأخرى","Other sign-up options")} onClick={() => chooseSignupStep("providers")}><ArrowRight aria-hidden /></button>
-                    <span>{t("المتابعة بالبريد الإلكتروني","Continue with Email")}</span>
-                  </div>}
                   <div className={styles.field}>
                     <label htmlFor="reg-email">{t("البريد الإلكتروني","Email address")}</label>
                     <input required maxLength={254} type="email" id="reg-email" autoComplete="email" placeholder="you@example.com" autoCapitalize="none" spellCheck={false} dir="ltr" value={signupEmail} onChange={e => setSignupEmail(e.target.value)} />
@@ -266,6 +269,11 @@ export default function LoginForm({
           </>
         ) : (
           <>
+            {signupStep === "email" && providers.length > 0 && (
+              <button type="button" className={styles.emailSwitch} disabled={busy} onClick={() => chooseSignupStep("providers")}>
+                <ArrowRight className={styles.back} aria-hidden /> {t("طرق التسجيل الأخرى", "Other sign-up options")}
+              </button>
+            )}
             {application && <p className={styles.authSubtitle}>{t("هتراجع الصلاحيات قبل ما تشارك أي بيانات.","Review permissions before sharing any data.")}</p>}
             {emailStep ? (
               <form className={styles.authEmailForm} key="login-password-step" id="login-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>

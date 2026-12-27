@@ -557,7 +557,6 @@
   text-wrap: balance;
 }
 .loginHeading:lang(ar) {
-  font-size: clamp(20px, 6.4vw, 24px);
   letter-spacing: normal;
 }
 .authLoginMain .authSubtitle {
@@ -569,7 +568,10 @@
 .authEmailForm > .stepEnter, .authPage .providers {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 16px;
+}
+.authMain .authEmailForm > .stepEnter, .authMain .providers {
+  gap: 12px;
 }
 .authEmailForm .field { margin: 0; position: relative; }
 .visuallyHidden, .authLoginMain .field label {
@@ -590,7 +592,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 42px;
+  min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -603,7 +605,7 @@
   transition: background-color .15s;
 }
 .authPage .field input {
-  height: 42px;
+  height: 40px;
   font-weight: 400;
   text-align: start;
 }
@@ -638,6 +640,16 @@
   object-fit: contain;
 }
 .authPage .providers button { position: relative; direction: ltr; }
+.authPage .providers .moreProviders {
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  cursor: pointer;
+  font-size: 14px;
+  min-height: 40px;
+}
+.moreProviders:hover { text-decoration: underline; }
 .lastChoice {
   position: absolute;
   top: -7px;
@@ -689,10 +701,11 @@
 .authPage .footer p { margin-top: 8px; font-size: 12px; }
 .authPage .notice:not(:empty) { margin-top: 16px; }
 .authMain {
-  width: min(100%, 360px);
+  box-sizing: border-box;
+  width: min(100%, 550px);
   margin: auto;
-  padding: 32px 15px;
-  border: 1px solid var(--border);
+  padding: clamp(28px, 8vw, 48px) clamp(16px, (100% - 390px) / 2, 80px);
+  box-shadow: inset 0 0 0 1px var(--border);
   border-radius: 14px;
   background: var(--panel);
 }
@@ -706,7 +719,7 @@
   font-weight: 650;
 }
 .authMain h1:lang(ar) { letter-spacing: normal; }
-.authMain .stepEnter > .providers { padding-bottom: 22px; border-bottom: 1px solid var(--border); }
+.authMain .stepEnter > .providers { padding-bottom: 24px; border-bottom: 1px solid var(--border); }
 .authMain .authSubtitle {
   margin: 4px auto;
   color: var(--sub);
@@ -788,8 +801,7 @@
 @media (max-width: 520px) {
   .authHeader { padding: 0; min-height: 64px; }
   .authPage .footer nav { max-width: 320px; margin-inline: auto; text-wrap: nowrap; }
-  .authLoginMain { padding-block: 4px 24px; margin-top: 0; }
-  .authMain { margin-top: 14px; }
+  .authLoginMain { padding-block: 24px; }
 }
 @media (max-width: 360px) {
   .authPage .providers button { font-size: 14px; gap: 8px; }
