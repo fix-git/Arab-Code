@@ -177,7 +177,11 @@ export default function Portal({
         // Comment conflicts are handled in the open discussion, above the page.
         if (payload.type === "removeComment" && res.status === 409) return null;
         const err =
-          res.status === 401
+          payload.type === "pin" && res.status === 400
+            ? t("تعذّر تحديث التثبيت. حدّث الصفحة وحاول مجددًا.", "Could not update pin. Refresh and retry.")
+            : payload.type === "pin" && res.status === 409
+            ? t("تأكد أن العمل منشور وأنك لم تتجاوز حد ٣ أعمال مثبّتة.", "Check that the work is published and the three-pin limit is not exceeded.")
+            : res.status === 401
             ? t(
                 "انتهت الجلسة. سجّل الدخول مجددًا.",
                 "Session expired. Sign in again.",
@@ -417,9 +421,12 @@ export default function Portal({
             </div>
             <Link href={path("work/" + w.id)}>
               <h2 dir="auto">{titleOf(w, en)}</h2>
-              {w.summary && <p dir="auto">{w.summary}</p>}
+              {w.kind !== "post" && w.summary && <p dir="auto">{w.summary}</p>}
               {w.kind !== "post" && <Art w={w} sources={sources} />}
             </Link>
+            {w.kind === "post" && w.summary && (
+              <Bio lang={en ? "en" : "ar"} text={w.summary} prefix={"post-" + w.id + "-"} />
+            )}
             <div className="ac-row">
               <MarkButton w={w} run={run} like />
               <CommentButton w={w} full/>

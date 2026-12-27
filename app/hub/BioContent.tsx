@@ -71,10 +71,10 @@ function thumbnail(node: ElementNode, key: number) {
   );
 }
 
-function renderBio(text: string, importantLabel: string) {
+function renderBio(text: string, importantLabel: string, prefix: string) {
   const ids = new Set<string>();
   const headingId = (label: string) => {
-    const base = "bio-" + slug(label);
+    const base = prefix + slug(label);
     let id = base;
     for (let i = 1; ids.has(id); i++) id = base + "-" + i;
     ids.add(id);
@@ -108,7 +108,7 @@ function renderBio(text: string, importantLabel: string) {
             const hash = slug(decodeURIComponent(href.slice(1)));
             if (!hash) return <span key={i}>{children()}</span>;
             return (
-              <a key={i} href={"#bio-" + hash} title={title}>
+              <a key={i} href={"#" + prefix + hash} title={title}>
                 {children()}
               </a>
             );
@@ -346,13 +346,14 @@ function renderBio(text: string, importantLabel: string) {
   }
 }
 
-export default function BioContent({ text, lang, followInitialHash = false }: {
+export default function BioContent({ text, lang, prefix = "bio-", followInitialHash = false }: {
   text: string;
   lang: "ar" | "en";
+  prefix?: string;
   followInitialHash?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const body = useMemo(() => renderBio(text, lang === "ar" ? "مهم" : "Important"), [text, lang]);
+  const body = useMemo(() => renderBio(text, lang === "ar" ? "مهم" : "Important", prefix), [text, lang, prefix]);
   useEffect(() => {
     if (!followInitialHash) return;
     const scroll = () => {
@@ -360,14 +361,14 @@ export default function BioContent({ text, lang, followInitialHash = false }: {
       try {
         const fragment = decodeURIComponent(location.hash.slice(1));
         const target = Array.from(root.current?.querySelectorAll(".ac-bio-heading[id]") ?? [])
-          .find((heading) => heading.id === fragment || heading.id === "bio-" + slug(fragment));
+          .find((heading) => heading.id === fragment || heading.id === prefix + slug(fragment));
         target?.scrollIntoView({ block: "start" });
       } catch { /* Ignore malformed fragments. */ }
     };
     scroll();
     window.addEventListener("hashchange", scroll);
     return () => window.removeEventListener("hashchange", scroll);
-  }, [body, followInitialHash]);
+  }, [body, followInitialHash, prefix]);
   return (
     <div ref={root} className="ac-bio" dir="auto">
       {body}

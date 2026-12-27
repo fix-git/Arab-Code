@@ -1,3 +1,4 @@
+import { Bio } from "./Bio";
 import { CommentButton } from "./Components";
 import { Byline } from "./Profile";
 import { useDecision } from "../Decision";
@@ -132,7 +133,7 @@ export function Studio({
   id: string;
   run: Run;
 }) {
-  const { t, path } = useText(),
+  const { en, t, path } = useText(),
     router = useRouter();
   const { fontSize, wrapLines, draftsFirst } = useEditorPreferences();
   const existing = data.works.find((w) => w.id === id);
@@ -422,7 +423,7 @@ export function Studio({
           />
         </label>
         <label>
-          {post ? t("نص المنشور", "Post") : t("الوصف", "Description")}
+          {post ? t("نص المنشور (يدعم Markdown)", "Post (Markdown supported)") : t("الوصف", "Description")}
           <textarea
             dir="auto"
             rows={post ? 9 : 2}
@@ -431,6 +432,14 @@ export function Studio({
             onChange={(e) => patch({ summary: e.target.value })}
           />
         </label>
+        {post && doc.summary.trim() && (
+          <details>
+            <summary>{t("معاينة المنشور", "Preview post")}</summary>
+            <div className="ac-bio-preview">
+              <Bio lang={en ? "en" : "ar"} text={doc.summary} prefix="preview-" />
+            </div>
+          </details>
+        )}
         {!post && (
           <label>
             {t("التقنيات", "Technologies")}
@@ -641,7 +650,9 @@ export function Detail({
           )}
         </div>
         <h2 dir="auto">{titleOf(w, en)}</h2>
-        {w.summary && <p className="ac-copy" dir="auto">{w.summary}</p>}
+        {w.summary && (w.kind === "post" ? (
+          <Bio lang={en ? "en" : "ar"} text={w.summary} prefix={"post-" + w.id + "-"} followInitialHash />
+        ) : <p className="ac-copy" dir="auto">{w.summary}</p>)}
         {w.kind === "product" && (
           <div className="ac-row ac-wrap">
             <b dir="ltr">${w.price}</b>
