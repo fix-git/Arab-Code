@@ -94,6 +94,7 @@ export function CommentHost({
   workId,
   children,
 }: {
+  sources?: string[];
   data: Snapshot;
   run: Run;
   workId: string;
