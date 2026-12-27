@@ -48,7 +48,7 @@ import { usePreferences } from "../Preferences";
 import { PlatformBrand } from "./PlatformBrand";
 import { pages, type Run } from "./pages";
 import {CommentHost} from "./Comments";
-import {useSocial, Engagement, rank} from "./Engagement";
+import {useSocial, Engagement, communityOrder} from "./Engagement";
 import {Back,Timeline,TimelinePreferences} from "./Timeline";
 import { Art, Grid, Empty, titleOf, PinAccess } from "./Components";
 import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
@@ -226,6 +226,23 @@ export default function Portal({
     window.addEventListener("arab-member-settings", refresh);
     return () => window.removeEventListener("arab-member-settings", refresh);
   }, [router]);
+  useEffect(()=>{
+    if(slug!=="community")return;
+    function checkPublication(){
+      try{
+        const key="ac-published:"+me.handle;
+        const item=sessionStorage.getItem(key);
+        if(!item)return;
+        sessionStorage.removeItem(key);
+        F("all");
+        window.scrollTo(0,0);
+        if(!base.works.some(w=>w.id===item&&w.live))router.refresh();
+      }catch{}
+    }
+    checkPublication();
+    window.addEventListener("pageshow",checkPublication);
+    return ()=>window.removeEventListener("pageshow",checkPublication);
+  },[slug,base,me.handle,router]);
   const social=useSocial(base,slug,id||me.handle);
   const { data, run } = useReactions(social.data, send, base);
   const { works } = data;
@@ -586,13 +603,11 @@ export default function Portal({
                 ["new",t("الأحدث","Latest")],
               ])}
               {feed(
-                (filter==="new"?[...pins,...published.filter(w=>!w.pinned).sort((a,b)=>Math.max(b.updated,b.repostTime||0)-Math.max(a.updated,a.repostTime||0))]:rank(published,filter==="hot"?0:social.now))
-                  .filter((w) =>
-                    filter === "following"
-                      ? people.some((p) => (p.handle === w.handle||p.handle===w.via) && p.following)
-                      : filter==="hot"||filter==="new"||byType(w),
-                  )
-                  ,
+                communityOrder(published.filter(w=>
+                  filter==="following"
+                    ? people.some(p=>(p.handle===w.handle||p.handle===w.via)&&p.following)
+                    : filter==="hot"||filter==="new"||byType(w)
+                ),filter,social.now),
               )}
             </div>
           </section>

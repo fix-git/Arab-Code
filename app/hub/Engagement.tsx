@@ -17,10 +17,22 @@ export function rank(items:Work[],now:number){
  return [...items].sort((a,b)=>b.pinned-a.pinned||score(b)-score(a)||b.updated-a.updated);
 }
 
+// Apply filters before reserving discovery slots. Reposts do not reset publication time.
+export function communityOrder(items:Work[],filter:string,now:number){
+ const newest=(a:Work,b:Work)=>b.updated-a.updated||a.id.localeCompare(b.id);
+ const pins=items.filter(w=>w.pinned>0).sort((a,b)=>b.pinned-a.pinned||newest(a,b));
+ const rest=items.filter(w=>!w.pinned).sort(newest);
+ if(filter==="new")return [...pins,...rest];
+ if(filter==="hot")return [...pins,...rank(rest,0)];
+ const clock=now||rest[0]?.updated||0;
+ return [...pins,...rest.slice(0,3),...rank(rest.slice(3),clock)];
+}
+
 export function useSocial(base:Snapshot,place:string,profile=""){
  const [extra,setExtra]=useState<Work[]>([]);
  const [stats,setStats]=useState<Record<string,Metrics>>({});
  const [now,setNow]=useState(0);
+ useEffect(()=>{if(place==="community")setNow(Date.now())},[place,base]);
  const account=base.me.handle;
  const pending=useRef(new Set<string>()),seen=useRef(new Set<string>());
  const [revision,refresh]=useState(0);
@@ -47,7 +59,7 @@ export function useSocial(base:Snapshot,place:string,profile=""){
    request<Metrics[]>("stats",ids.slice(i,i+100)).then(rows=>{
     if(!active)return;
     setStats(previous=>({...Object.fromEntries(rows.map(r=>[r.id,r])),...previous}));
-    setNow(Date.now());
+
    }).catch(()=>{});
   }
   return()=>{active=false};

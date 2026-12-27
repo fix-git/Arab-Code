@@ -217,6 +217,9 @@ export function Studio({
       rev.current = { item: result.id, revision: result.updated };
       set("ok");
       if (exit) {
+        if(publish&&!result.pending){
+          try{sessionStorage.setItem("ac-published:"+data.me.handle,result.id)}catch{}
+        }
         router.replace(path(publish && !result.pending ? "work/" + result.id : "workspace"));
         router.refresh();
       } else if (!existing)
