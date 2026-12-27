@@ -86,7 +86,9 @@ export function Timeline({items,sources,run}:{items:Work[];sources:string[];run:
  <div className="tl-body"><div className="tl-who"><Link href={user}><strong><AccountName name={w.displayName||w.handle} verification={w.displayName?w.verification:undefined}/></strong><bdi dir="ltr">@{w.handle}</bdi></Link>
  <time suppressHydrationWarning>· {new Date(w.updated).toLocaleDateString(en?"en":"ar-EG",{day:"numeric",month:"numeric"})}</time>
  <PinButton w={w} run={run}/><Options w={w}/></div>
- <Link href={href} className="tl-content" onClick={()=>{try{sessionStorage.setItem("ac-feed-return",href)}catch{}}}><div dir="auto" className="tl-copy"><b>{titleOf(w,en)}</b>{w.summary&&<> — {w.kind==="post"?w.summary.replace(/!?(?:\[([^\]]+)\])\([^)]+\)/g,"$1").replace(/^#+\s*|\*\*|`/gm,""):w.summary}</>}</div>
+ <Link href={href} className="tl-content" onClick={()=>{try{sessionStorage.setItem("ac-feed-return",href)}catch{}}}>
+ <strong className="tl-heading" dir="auto">{titleOf(w,en)}</strong>
+ {w.summary&&<div dir="auto" className="tl-copy">{w.kind==="post"?w.summary.replace(/!?(?:\[([^\]]+)\])\([^)]+\)/g,"$1").replace(/^#+\s*|\*\*|`/gm,""):w.summary}</div>}
  <span>{w.kind==="post"?t("قراءة المزيد","Read more"):types(t)[w.kind]+(w.tech?" · "+w.tech:"")}{w.price>0&&<bdi> · ${w.price}</bdi>}</span>
  {w.kind!=="post"&&<Art w={w} sources={sources}/>}</Link>
  <Actions w={w} run={run}/></div></article></Filtered>

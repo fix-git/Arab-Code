@@ -43,7 +43,8 @@
 
 /* Override the portal-wide flex rule for anchors inside the timeline. */
 .ac .tl-post .tl-content{display:block;width:100%;min-width:0}
-.ac .tl-content>.tl-copy{width:100%;white-space:normal;overflow-wrap:anywhere}
+.ac .tl-content>.tl-heading{display:block;width:100%;font-size:17px;font-weight:700;line-height:1.5;overflow-wrap:anywhere;text-align:start}
+.ac .tl-content>.tl-copy{margin-top:5px;text-align:start;width:100%;white-space:normal;overflow-wrap:anywhere}
 .ac .tl-content>span{width:100%;line-height:1.65;overflow-wrap:anywhere;text-align:start}
 .ac .tl-body{min-width:0}
 .ac .tl-content .ac-art{display:flex;width:100%;max-width:100%;height:auto;aspect-ratio:16/9}
