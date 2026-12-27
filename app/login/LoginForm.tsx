@@ -5,7 +5,7 @@ import OAuthAppLogo from "../hub/OAuthAppLogo";
 import Waiting, { rememberSignup } from "./Waiting";
 import LoadingMark from "../LoadingMark";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ChevronDown } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { PasswordField } from "./PasswordField";
 import Turnstile,{turnstileEnabled} from "./Turnstile";
 import { Mark, usePreferences } from "../Preferences";
@@ -17,6 +17,15 @@ const subscribeHydration = () => () => {};
 const onClient = () => true;
 const onServer = () => false;
 
+// A local UI hint only. Never store an identifier, address or credential.
+const choiceKey = "arab-login-choice";
+function readChoice() {
+  try { return localStorage.getItem(choiceKey); } catch { return null; }
+}
+function rememberChoice(method: string) {
+  try { localStorage.setItem(choiceKey, method); } catch { /* Storage is optional. */ }
+}
+
 type Notice =
   | "invalid" | "mismatch" | "credentials" | "provider" | "oauth"
   | "existing" | "limit" | "unavailable" | "username_taken"
@@ -24,7 +33,7 @@ type Notice =
 
 export default function LoginForm({
   linkOffer = false, error, google, github, vanitasx, discord, vercel,
-  verifyEmail, startRegistration, application,
+  verifyEmail, startRegistration: register, application,
 }: {
   linkOffer?: boolean;
   error: boolean | "existing";
@@ -40,8 +49,16 @@ export default function LoginForm({
   const { lang, en, t } = usePreferences();
   const hydrated = useSyncExternalStore(subscribeHydration, onClient, onServer);
   const [pending,setPending] = useState<ReturnType<typeof rememberSignup>>(null);
-  const [register, setRegister] = useState(startRegistration);
-  const [showEmailSignup, setShowEmailSignup] = useState(false);
+  const providers = [
+    { id: "google", name: "Google", Icon: Google, enabled: google },
+    { id: "github", name: "GitHub", Icon: GitHub, enabled: github },
+    { id: "discord", name: "Discord", Icon: Discord, enabled: discord },
+    { id: "vercel", name: "Vercel", Icon: Vercel, enabled: vercel },
+    { id: "vanitasx", name: "VanitasX", Icon: VanitasX, enabled: vanitasx && !linkOffer },
+  ].filter(({ enabled }) => enabled);
+  const [signupStep, setSignupStep] = useState<"providers" | "email" | "details">(providers.length ? "providers" : "email");
+  const [signupEmail, setSignupEmail] = useState("");
+  const lastChoice = useSyncExternalStore(subscribeHydration, readChoice, () => null);
   const [emailStep, setEmailStep] = useState(false);
   const [loginEmail, setLoginEmail] = useState("");
   const [linkVanitas, setLinkVanitas] = useState(false);
@@ -55,12 +72,14 @@ export default function LoginForm({
   const [turnstileToken, setTurnstileToken] = useState("");
   const [challengeRound,nextChallenge]=useState(0);
   const heading = register
-    ? t("إنشاء حساب في Arab Code", "Create your Arab Code account")
+    ? t("إنشاء حساب في Arab Code", "Create your account on Arab Code")
     : t("تسجيل الدخول إلى Arab Code", "Log in to Arab Code");
   useEffect(() => { document.title = heading; }, [heading]);
   useEffect(() => {
-    if (emailStep) document.getElementById("login-password")?.focus();
-  }, [emailStep]);
+    const field = emailStep ? "login-password" : signupStep === "email" ? "reg-email"
+      : signupStep === "details" ? "reg-username" : null;
+    if ((emailStep || register) && field) document.getElementById(field)?.focus();
+  }, [emailStep, signupStep, register]);
   const messages: Record<Notice, string> = {
     captcha: t("أعد التحقق قبل تسجيل الحساب.","Complete the verification again to register."),
     mismatch: t("كلمتا المرور غير متطابقتين.", "The passwords do not match."),
@@ -96,6 +115,7 @@ export default function LoginForm({
         setBusy(false);
         return;
       }
+      if (!action.startsWith("start/")) rememberChoice("email");
       if (data.verifyEmail) {
         const fallback = rememberSignup(data.receipt,body.email,application?.query);
         if (fallback) setPending(fallback);
@@ -109,6 +129,7 @@ export default function LoginForm({
             !["accounts.google.com", "github.com", "vanitasx.com", "discord.com", "vercel.com"].includes(target.hostname)) {
           setNotice("service"); setBusy(false); return;
         }
+        rememberChoice(action.slice("start/".length));
         window.location.assign(target.href);
       } else {
         window.location.replace("/" + lang + (application ? "/oauth/authorize?" + application.query : "/home"));
@@ -129,6 +150,12 @@ export default function LoginForm({
       setNotice(null);
       return;
     }
+    if (register && signupStep === "email") {
+      setSignupEmail(field("reg-email").trim());
+      setSignupStep("details");
+      setNotice(null);
+      return;
+    }
     if(register&&turnstileEnabled&&!turnstileToken){setNotice("captcha");return;}
     const password = field(register ? "reg-password" : "login-password");
     if (register && password !== field("reg-confirm")) { setNotice("mismatch"); return; }
@@ -139,39 +166,34 @@ export default function LoginForm({
       turnstileToken,
     });
   }
-  function switchMode(nextRegister: boolean) {
-    setRegister(nextRegister);
-    setShowEmailSignup(false);
-    setEmailStep(false);
-    setLoginEmail("");
+  if (pending) return <Waiting initial={pending} />;
+  const signupUrl = `/${lang}/signup` + (application ? "?authorization=" + encodeURIComponent(application.query) : "");
+  const loginUrl = application ? `/${lang}/oauth/authorize?${application.query}` : `/${lang}/login`;
+  const providerButtons = (
+    <div className={styles.providers}>
+      {providers.map(({ id, name, Icon }) => (
+        <button key={id} type="button" disabled={busy} onClick={() => send("start/" + id, {})}>
+          <Icon />
+          <span dir="auto">{t("المتابعة باستخدام " + name, "Continue with " + name)}</span>
+          {lastChoice === id && <small className={styles.lastChoice}>{t("آخر اختيار", "Last selected")}</small>}
+        </button>
+      ))}
+    </div>
+  );
+  function chooseSignupStep(step: "providers" | "email") {
+    setSignupStep(step);
+    setTurnstileToken("");
     setNotice(null);
   }
-  if (pending) return <Waiting initial={pending} />;
-  const mainProviders = <>
-    <button type="button" disabled={busy} onClick={() => google ? send("start/google", {}) : setNotice("provider")}>
-      <Google /><span dir="auto">{t("المتابعة باستخدام Google","Continue with Google")}</span>
-    </button>
-    <button type="button" disabled={busy} onClick={() => github ? send("start/github", {}) : setNotice("provider")}>
-      <GitHub /><span dir="auto">{t("المتابعة باستخدام GitHub","Continue with GitHub")}</span>
-    </button>
-  </>;
-  const moreProviders = <>
-    <button type="button" disabled={busy} onClick={() => discord ? send("start/discord", {}) : setNotice("provider")}>
-      <Discord /><span dir="auto">{t("المتابعة باستخدام Discord","Continue with Discord")}</span>
-    </button>
-    {vercel && <button type="button" disabled={busy} onClick={() => send("start/vercel", {})}>
-      <Vercel /><span dir="auto">{t("المتابعة باستخدام Vercel","Continue with Vercel")}</span>
-    </button>}
-    {(!linkOffer || register) && <button type="button" disabled={busy} onClick={() => vanitasx ? send("start/vanitasx", {}) : setNotice("provider")}>
-      <VanitasX /><span dir="auto">{t("المتابعة باستخدام VanitasX","Continue with VanitasX")}</span>
-    </button>}
-  </>;
+  const details = signupStep === "details";
   return (
     <div lang={en ? "en" : "ar"} dir={en ? "ltr" : "rtl"} className={[styles.page, styles.authPage, application && styles.oauth].filter(Boolean).join(" ")}>
       {!hydrated && <LoadingMark en={en} pending />}
       <header className={styles.authHeader} dir="ltr">
-        <a href={"/" + lang} aria-label={t("الرئيسية","Home")} className={styles.mark}><Mark /></a>
-        <a className={styles.authHeaderAction} href={"/"+lang+"/login"+(register ? "" : "?mode=register")} onClick={e=>{e.preventDefault();switchMode(!register);}}>
+        <a href={"/" + lang} aria-label={t("الرئيسية","Home")} className={register ? styles.wordmark : styles.mark}>
+          <Mark />{register && <span>Arab Code</span>}
+        </a>
+        <a className={styles.authHeaderAction} href={register ? loginUrl : signupUrl}>
           {register ? t("تسجيل الدخول","Log in") : t("إنشاء حساب","Sign up")}
         </a>
       </header>
@@ -180,45 +202,44 @@ export default function LoginForm({
         application ? styles.oauth : "",
       ].filter(Boolean).join(" ")}>
         {application && <div className={styles.appBadge}><OAuthAppLogo name={application.name} logo={application.logo} color={application.color}/></div>}
-        <h1 className={register ? undefined : styles.loginHeading}>{heading}</h1>
+        {register ? (
+          <h1>{t("إنشاء حساب","Create your account")}<br />{t("في","on")} <bdi>Arab Code</bdi></h1>
+        ) : <h1 className={styles.loginHeading}>{heading}</h1>}
         {application && <div className={styles.appContext}>{t("للمتابعة إلى","to continue to")} <strong><bdi>{application.name}</bdi></strong><small dir="ltr">{application.host}</small></div>}
         {register ? (
           <>
-            {!showEmailSignup ? (
+            {signupStep === "providers" ? (
               <>
-                <p className={styles.authSubtitle}>{verifyEmail
-                  ? t("هنبعت لك رابط لتأكيد البريد وتفعيل الحساب.","We’ll email you a link to activate your account.")
-                  : t("أنشئ حسابك وابدأ رحلتك مع مجتمع Arab Code.","Create your account and join the Arab Code community.")}</p>
-                <div className={styles.providers}>{mainProviders}{moreProviders}</div>
-                <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setShowEmailSignup(true);setNotice(null);}}>
-                  {t("المتابعة باستخدام البريد الإلكتروني","Continue with Email")} <span aria-hidden="true">→</span>
+                {providerButtons}
+                <button type="button" className={styles.emailSwitch} disabled={busy} onClick={() => chooseSignupStep("email")}>
+                  {t("المتابعة بالبريد الإلكتروني", "Continue with Email")} <ArrowRight aria-hidden />
                 </button>
               </>
             ) : (
-              <>
-                <p className={styles.authSubtitle}>{t("أدخل بياناتك لإنشاء حساب جديد.","Enter your details to create your account.")}</p>
-                <form className={styles.authEmailForm} key="register" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
-                  <div className={styles.field}>
-                    <label htmlFor="reg-email">{t("البريد الإلكتروني","Email address")}</label>
-                    <input required maxLength={254} type="email" id="reg-email" autoComplete="email" placeholder="you@example.com" autoCapitalize="none" spellCheck={false} dir="ltr"/>
-                  </div>
+              <form className={styles.authEmailForm} key="register" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={() => setNotice(null)}>
+                <div className={styles.field}>
+                  <label className={details ? undefined : styles.visuallyHidden} htmlFor="reg-email">{t("البريد الإلكتروني","Email address")}</label>
+                  <input required maxLength={254} type="email" id="reg-email" autoComplete="email" placeholder="you@example.com" autoCapitalize="none" spellCheck={false} dir="ltr" value={signupEmail} onChange={e => setSignupEmail(e.target.value)} />
+                </div>
+                {details && <>
                   <div className={styles.field}>
                     <label htmlFor="reg-username">{t("اسم المستخدم","Username")}</label>
                     <input id="reg-username" minLength={3} maxLength={32} required autoComplete="username" autoCapitalize="none" placeholder="coolhandle" spellCheck={false} dir="auto"/>
                   </div>
                   <PasswordField id="reg-password" label={t("كلمة المرور","Password")} en={en} register placeholder={t("١٥ حرفًا على الأقل","At least 15 characters")}/>
                   <PasswordField id="reg-confirm" label={t("تأكيد كلمة المرور","Confirm password")} en={en} register/>
+                  {verifyEmail && <p className={styles.authSubtitle}>{t("هنبعت لك رابط لتأكيد البريد وتفعيل الحساب.","We’ll email you a link to activate your account.")}</p>}
                   <Turnstile key={challengeRound} action="signup" en={en} onToken={setTurnstileToken}/>
-                  <button type="submit" disabled={busy||(turnstileEnabled&&!turnstileToken)} className={styles.primary}>
-                    {busy ? t("جارٍ المتابعة…","Please wait…") : t("إنشاء حساب","Create account")}
-                  </button>
-                </form>
-                <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setShowEmailSignup(false);setNotice(null);}}>
-                  {t("العودة إلى خيارات التسجيل","Back to sign-up options")} <span aria-hidden="true">↑</span>
+                </>}
+                <button type="submit" disabled={busy || (details && turnstileEnabled && !turnstileToken)} className={styles.emailContinue}>
+                  {busy ? t("جارٍ المتابعة…","Please wait…") : details ? t("إنشاء حساب","Create account") : t("المتابعة بالبريد الإلكتروني","Continue with Email")}
                 </button>
-              </>
+              </form>
             )}
             <p className={styles.legal}>{t("بالمتابعة، أنت توافق على","By continuing, you agree to our")} <a href={"/"+lang+"/terms"}>{t("شروط الاستخدام","Terms of Service")}</a> {t("و","and")} <a href={"/"+lang+"/privacy"}>{t("سياسة الخصوصية","Privacy Notice")}</a>.</p>
+            {providers.length > 0 && signupStep !== "providers" && <button type="button" className={styles.emailSwitch} disabled={busy} onClick={() => chooseSignupStep("providers")}>
+              <ArrowRight className={styles.back} aria-hidden /> {t("طرق التسجيل الأخرى","Other sign-up options")}
+            </button>}
           </>
         ) : (
           <>
@@ -239,32 +260,26 @@ export default function LoginForm({
               </button>
               {emailStep && <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setEmailStep(false);setNotice(null);document.getElementById("login-email")?.focus();}}>{t("تغيير البريد أو اسم المستخدم","Change email or username")}</button>}
             </form>
-            {!emailStep && <>
+            {!emailStep && providers.length > 0 && <>
               <div className={styles.authDivider} role="separator" />
-              <div className={styles.providers}>{mainProviders}</div>
-              <details className={styles.otherOptions}>
-                <summary>
-                  <span>{t("عرض خيارات أخرى","Show other options")}</span>
-                  <span>{t("إخفاء الخيارات الإضافية","Hide other options")}</span>
-                  <ChevronDown aria-hidden="true" />
-                </summary>
-                <div className={styles.providers}>{moreProviders}</div>
-              </details>
+              {providerButtons}
             </>}
             {emailStep && <a className={styles.forgotLink} href={"/"+lang+"/reset-password"}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
           </>
         )}
         <div role="status" className={styles.notice}>{notice && withStatus(status,messages[notice])}</div>
-        {!application && <div className={styles.authFooterSwitch}>
-          {register ? t("لديك حساب بالفعل؟","Already have an account?") : t("ليس لديك حساب؟","Don’t have an account?")}{" "}
-          <a href={"/"+lang+"/login"+(register ? "" : "?mode=register")} onClick={e=>{e.preventDefault();switchMode(!register);}}>{register ? t("تسجيل الدخول","Log in") : t("إنشاء حساب","Sign up")}</a>
+        {!register && !application && <div className={styles.authFooterSwitch}>
+          {t("ليس لديك حساب؟","Don’t have an account?")}{" "}
+          <a href={signupUrl}>{t("إنشاء حساب","Sign up")}</a>
         </div>}
       </main>
       <footer className={styles.footer}>
         <nav aria-label={t("روابط المساعدة والشروط","Help and legal")}>
           {!register && !emailStep && <a href={`/${lang}/reset-password`}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
-          <a href={`/${lang}/terms`}>{t("الشروط","Terms")}</a>
-          <a href={`/${lang}/privacy`}>{t("سياسة الخصوصية","Privacy Policy")}</a>
+          {!register && <>
+            <a href={`/${lang}/terms`}>{t("الشروط","Terms")}</a>
+            <a href={`/${lang}/privacy`}>{t("سياسة الخصوصية","Privacy Policy")}</a>
+          </>}
           <a href={`/${lang}/help`}>{t("مركز المساعدة","Help center")}</a>
           <a href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
         </nav>

@@ -77,6 +77,7 @@ export const config = {
   matcher: [
     "/",
     "/login",
+    "/signup",
     "/login.html",
     "/account",
     "/activate",

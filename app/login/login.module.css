@@ -496,14 +496,17 @@
 }
 /* Login and signup share a header. The activation and recovery pages keep their own layout. */
 .authPage {
-  padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   --action-link: #a74729;
 }
 :global(html.dark) .authPage {
-  --paper: #0a0a0a;
-  --panel: #141414;
-  --border: #323232;
+  --paper: #000;
+  --panel: #0a0a0a;
+  --border: #2d2d2d;
+  --hover: #171717;
+  --ink: #ededed;
+  --sub: #aaa;
   --action-link: #ef9e81;
 }
 .authHeader {
@@ -524,12 +527,22 @@
   border-radius: 6px;
   transform: none;
 }
-.authHeader .mark svg { width: 32px; height: 32px; }
+.authHeader .mark svg { width: 24px; height: 24px; }
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 6px;
+  font-size: 24px;
+  letter-spacing: -.05em;
+  font-weight: 700;
+}
+.wordmark svg { width: 28px; height: 28px; }
 .authHeaderAction {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
+  min-height: 34px;
   padding: 4px 12px;
   border: 1px solid var(--border);
   border-radius: 7px;
@@ -547,7 +560,7 @@
   text-align: center;
 }
 .loginHeading {
-  margin: 0 0 28px;
+  margin: 0 0 24px;
   font-size: 32px;
   line-height: 40px;
   letter-spacing: -.045em;
@@ -571,10 +584,10 @@
 .authEmailForm, .authPage .providers {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 14px;
 }
 .authEmailForm .field { margin: 0; position: relative; }
-.authLoginMain .field label {
+.visuallyHidden, .authLoginMain .field label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -584,15 +597,15 @@
 }
 .authLoginMain .field { gap: 0; }
 .authLoginMain .row { position: absolute; }
-.authLoginMain .field input,
-.authLoginMain .emailContinue,
+.authPage .field input,
+.authPage .emailContinue,
 .authPage .providers button {
   display: flex;
   width: 100%;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 48px;
+  min-height: 42px;
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -604,26 +617,28 @@
   box-shadow: 0 1px 2px #00000008;
   transition: background-color .15s;
 }
-.authLoginMain .field input {
-  height: 48px;
+.authPage .field input {
+  height: 42px;
   font-weight: 400;
   text-align: start;
 }
-.authLoginMain .field input::placeholder { opacity: 1; color: var(--sub); }
-.authLoginMain .field input[readonly] { background: var(--hover); color: var(--sub); }
-.authLoginMain .secret input { padding-inline-end: 48px; }
+.authPage .field input::placeholder { opacity: 1; color: var(--sub); }
+.authPage .field input[readonly] { background: var(--hover); color: var(--sub); }
+.authPage .secret input { padding-inline-end: 42px; }
 .authPage .field input:is(:hover,:focus) { border-color: var(--border); box-shadow: 0 1px 2px #00000008; }
+.authPage .field:focus-within label { color: inherit; }
 .authPage .reveal:hover { color: var(--sub); }
-.authLoginMain .emailContinue {
+.authPage .emailContinue {
+  min-height: 40px;
   background: var(--accent);
   color: #21110b;
   border: none;
   font-weight: 650;
   box-shadow: var(--accent-shadow);
 }
-.authLoginMain .emailContinue:hover { background: #d88769; }
+.authPage .emailContinue:hover { background: #d88769; }
 .authPage button:disabled { cursor: default; opacity: .6; }
-.authDivider { height: 1px; margin: 24px 0; background: var(--border); }
+.authDivider { height: 1px; margin: 16px 0; background: var(--border); }
 .authPage .providers button:hover {
   background: var(--hover);
   box-shadow: 0 1px 2px #00000008;
@@ -637,36 +652,28 @@
   flex: 0 0 20px;
   object-fit: contain;
 }
-.authPage .providers button { direction: ltr; }
-.otherOptions { margin-top: 12px; border: 0; }
-.otherOptions[open] .providers svg { transform: none; }
-.otherOptions summary {
-  padding: 0;
-  font-weight: 500;
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  font-size: 14px;
-  color: var(--sub);
-  list-style: none;
-  cursor: pointer;
+.authPage .providers button { position: relative; direction: ltr; }
+.lastChoice {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #21110b;
+  padding: 1px 8px;
+  font-size: 11px;
+  line-height: 17px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-.otherOptions summary::-webkit-details-marker,
-.otherOptions:not([open]) summary span:nth-child(2),
-.otherOptions[open] summary span:first-child { display: none; }
-.otherOptions summary svg { width: 15px; height: 15px; }
-.otherOptions[open] summary svg { transform: rotate(180deg); }
-.otherOptions[open] .providers { margin-top: 12px; }
 .authFooterSwitch {
-  margin-top: 28px;
+  margin-top: 24px;
   color: var(--sub);
   font-size: 16px;
   line-height: 24px;
   text-align: center;
 }
-.authFooterSwitch a, .legal a {
+.authFooterSwitch a {
   color: var(--action-link);
   font-weight: 550;
 }
@@ -677,7 +684,7 @@
   margin: 4px auto 0;
   padding-block: 4px;
 }
-.authPage :is(.footer a, .authFooterSwitch a, .emailSwitch, .forgotLink, .legal a, summary):hover {
+.authPage :is(.footer a, .authFooterSwitch a, .emailSwitch, .forgotLink, .legal a):hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -695,74 +702,71 @@
   flex-wrap: wrap;
 }
 .authPage .footer p { margin-top: 8px; font-size: 12px; }
-.authLoginMain .notice:not(:empty) { margin-top: 16px; }
-.authMain .providers button { min-height: 40px; }
+.authPage .notice:not(:empty) { margin-top: 16px; }
 .authMain {
-  box-sizing: border-box;
   width: min(100%, 360px);
-  margin: 22px auto auto;
-  padding: 24px 15px 22px;
+  margin: auto;
+  padding: 32px 15px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--panel);
-  box-shadow: var(--shadow);
 }
 .authMain h1 {
-  margin: 0 0 18px;
+  margin: 0 auto 24px;
   text-align: center;
+  text-wrap: balance;
   font-size: 24px;
   line-height: 32px;
-  letter-spacing: -.02em;
-  font-weight: 600;
+  letter-spacing: -.035em;
+  font-weight: 650;
 }
-.authMain .providers { gap: 12px; }
+.authMain h1:lang(ar) { letter-spacing: normal; }
+.authMain .providers, .authMain .authEmailForm { gap: 10px; }
 .authMain .authSubtitle {
-  margin: 0 auto 22px;
+  margin: 4px auto;
   color: var(--sub);
   text-align: center;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 14px;
+  line-height: 20px;
 }
+.authPage .appContext { margin-bottom: 18px; }
 .authMain .emailSwitch {
-  display: block;
-  margin: 22px auto 0;
-  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 8px auto 0;
+  min-height: 38px;
+  padding: 4px;
   border: 0;
   background: transparent;
-  color: var(--accent-hover, var(--accent));
+  color: var(--action-link);
   font-size: 16px;
   line-height: 24px;
   font-weight: 500;
   cursor: pointer;
 }
+.emailSwitch svg { width: 16px; height: 16px; }
+.emailSwitch:lang(ar) svg:not(.back), .emailSwitch:lang(en) .back { transform: scaleX(-1); }
 .authMain .legal {
-  margin: 20px 0 0;
+  margin: 6px 0 0;
   color: var(--sub);
   text-align: center;
-  font-size: 13px;
-  line-height: 20px;
-}
-.authMain .authFooterSwitch {
-  margin-top: 20px;
-  text-align: center;
-  color: var(--sub);
   font-size: 14px;
   line-height: 20px;
 }
-.authMain .notice:not(:empty) { margin-top: 16px; }
-.authMain .linkOffer { margin-bottom: 18px; }
-.authMain .authEmailForm .field input { height: 40px; border-radius: 8px; }
+.authEmailForm + .legal { margin-top: 12px; }
+.legal a { white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 520px) {
   .authHeader { padding: 0; min-height: 64px; }
-  .authHeader .mark { margin-left: -5px; }
-  .authHeader .mark svg { width: 28px; height: 28px; }
   .authPage .footer nav { max-width: 320px; margin-inline: auto; text-wrap: nowrap; }
+  .authLoginMain { padding-block: 4px 24px; margin-top: 0; }
+  .authMain { margin-top: 14px; }
 }
 @media (max-width: 360px) {
   .authPage .providers button { font-size: 14px; gap: 8px; }
   .authFooterSwitch { font-size: 14px; }
-}
-@media (max-height: 700px) {
-  .authLoginMain { padding-block: 20px; }
-  .authFooterSwitch { margin-top: 16px; }
+  .authMain h1 { font-size: 22px; }
+  .wordmark { font-size: 20px; padding-left: 0; }
+  .lastChoice { font-size: 10px; padding-inline: 5px; }
 }

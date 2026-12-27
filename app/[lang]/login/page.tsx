@@ -21,11 +21,12 @@ export default async function LoginPage({ params, searchParams }: Props) {
   const lang = (await params).lang === "en" ? "en" : "ar";
   if (await currentUser().catch(() => null)) redirect("/" + lang + "/home");
   const query = await searchParams;
+  if (query.mode === "register") redirect(`/${lang}/signup`);
   return (
     <LoginForm
       linkOffer={query.error === "existing" && query.link === "vanitasx" && (await cookies()).has("__Host-arab-vx-pending")}
       error={query.error === "existing" ? "existing" : query.error === "oauth"}
-      startRegistration={query.mode === "register"}
+      startRegistration={false}
       verifyEmail={requiresEmailVerification()}
       google={configured("google")}
       github={configured("github")}

@@ -88,6 +88,19 @@ for (const lang of ["ar", "en"]) {
   const res = await get("/" + lang + "/login");
   const loginPage = await res.text();
   assert.ok(loginPage.includes(link));
+  assert.ok(loginPage.includes(`href="/${lang}/signup"`));
+  assert.ok(!loginPage.includes('id="register-form"'));
+  const signup = await get(`/${lang}/signup`);
+  assert.equal(signup.status, 200);
+  const signupPage = await signup.text();
+  assert.ok(signupPage.includes(link));
+  assert.ok(signupPage.includes(`href="/${lang}/login"`));
+  assert.ok(!signupPage.includes('id="login-form"'));
+  for (const path of ["/signup", `/${lang}/login?mode=register`]) {
+    const legacy = await get(path, "arab-lang=" + lang);
+    assert.equal(legacy.status, 307);
+    assert.equal(new URL(legacy.headers.get("location")!, base).pathname, `/${lang}/signup`);
+  }
   assert.match(loginPage, new RegExp('<html lang="' + lang + '"'));
   assert.match(res.headers.get("set-cookie")!, new RegExp("arab-lang=" + lang));
 }

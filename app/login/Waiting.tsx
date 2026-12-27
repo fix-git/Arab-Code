@@ -137,7 +137,7 @@ export default function Waiting({initial}: {initial?: WaitingInfo}) {
             </button>}
           </>}
         <div className={styles.switcher}>
-          <a className={styles.link} href={"/"+lang+"/login?mode=register"}>{t("إعادة التسجيل","Start over")}</a>
+          <a className={styles.link} href={`/${lang}/signup${authorization ? "?authorization=" + encodeURIComponent(authorization) : ""}`}>{t("إعادة التسجيل","Start over")}</a>
           {" · "}<a className={styles.link} href={"/"+lang+"/login"}>{t("تسجيل الدخول","Sign in")}</a>
         </div>
       </>}
