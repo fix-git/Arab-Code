@@ -810,3 +810,37 @@
   .wordmark { font-size: 20px; padding-left: 0; }
   .lastChoice { font-size: 10px; padding-inline: 5px; }
 }
+
+
+/* Email verification */
+.verifying.authPage { min-height:100dvh; }
+.verifying .authMain { margin:16px auto auto; padding:clamp(24px,8.5vw,46px) clamp(16px,9vw,64px) 20px; text-align:center; }
+.verifying .authLoginMain { width:min(100%,370px); padding-inline:clamp(4px,4vw,12px); box-sizing:border-box; }
+.verifying .loginHeading { font-size:clamp(25px,7.7vw,32px); line-height:1.35; margin-bottom:24px; }
+.verifying .authMain h1 { margin-bottom:24px; }
+.verifyForm { display:flex; flex-direction:column; align-items:center; width:100%; text-align:center; }
+.verifyForm .codeHint,.verifyForm .codeLegal { margin:0; font-size:14px; line-height:1.55; color:var(--ink); overflow-wrap:anywhere; max-width:100%; }
+.authMain .verifyForm .codeHint { font-size:16px; }
+.verifyForm .codeLegal { margin:16px auto; color:var(--sub); font-size:14px; }
+.codeLegal a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+.codeCells { position:relative; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); width:100%; isolation:isolate; }
+.authLoginMain .codeCells { margin-top:34px; gap:clamp(3px,1.45vw,8px); }
+.codeCells span { display:grid; place-items:center; line-height:1; font-size:21px; font-weight:550; height:clamp(42px,12.5vw,54px); border-radius:7px; border:1px solid var(--border); background:var(--panel); }
+.authMain .codeCells span { border-radius:0; }
+.authMain .codeCells span+span { border-left:0; }
+.authMain .codeCells span:first-child { border-radius:7px 0 0 7px; }
+.authMain .codeCells span:nth-child(8) { border-radius:0 7px 7px 0; }
+.verifying .codeCells input { position:absolute; inset:0; z-index:2; width:100%; height:100%; padding:0; margin:0; opacity:0; cursor:text; font-size:18px; direction:ltr; }
+.codeCells:focus-within span[data-current=true] { outline:2px solid var(--accent,#cc785c); outline-offset:-1px; z-index:1; }
+.codeCells:focus-within span[data-current=true]:empty::after { content:""; width:1.5px; height:21px; background:var(--ink); }
+.verifyForm button,.codeHelp summary { appearance:none; background:none; border:0; color:var(--sub); font:inherit; font-size:14px; font-weight:500; padding:8px 4px; cursor:pointer; }
+.verifyForm>button { margin-top:14px; }
+.verifyForm .codeOptions { display:flex; align-items:center; justify-content:center; gap:6px; color:var(--action-link); font-size:16px; margin-top:5px; }
+.codeOptions svg { width:17px; height:17px; }
+.codeHelp { margin-top:4px; }
+.codeHelp summary { list-style:none; font-size:13px; }
+.codeHelp summary::-webkit-details-marker { display:none; }
+.codeHelp button { color:var(--action-link); margin-inline:6px; }
+.verifyForm button:hover,.codeHelp summary:hover { color:var(--action-link); }
+.codeStatus:not(:empty) { margin-top:12px; color:var(--action-link); font-size:14px; }
+@media(min-width:761px){.verifying .authMain{margin:clamp(24px,8vh,96px) auto auto}}

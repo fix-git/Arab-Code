@@ -43,6 +43,36 @@ type Notice =
   | "existing" | "limit" | "unavailable" | "username_taken"
   | "service" | "captcha" | "invalid_code";
 
+function CodeField({id,label,busy,invalid}:{id:string;label:string;busy:boolean;invalid:boolean}) {
+  const [digits,setDigits]=useState("");
+  const [cursor,move]=useState(0);
+  useEffect(()=>{
+    if(invalid) {
+      const el=document.getElementById(id) as HTMLInputElement|null;
+      el?.focus();
+      el?.select();
+    }
+  },[invalid,id]);
+  return <div className={styles.codeCells} dir="ltr">
+    {Array.from({length:8},(_,i)=><span aria-hidden key={i} data-current={i===Math.min(cursor,7)}>{digits[i]}</span>)}
+    <input id={id} name={id} type="text" inputMode="numeric" autoComplete="one-time-code" required
+      aria-label={label} aria-invalid={invalid} pattern="[0-9]{8}" readOnly={busy} value={digits}
+      onSelect={e=>move(e.currentTarget.selectionStart??0)}
+      onClick={e=>{
+        const input=e.currentTarget,rect=input.getBoundingClientRect();
+        const pos=Math.max(0,Math.min(digits.length,Math.floor((e.clientX-rect.left)*8/rect.width)));
+        input.setSelectionRange(pos,Math.min(pos+1,digits.length));move(pos);
+      }}
+      onChange={e=>{
+        const input=e.currentTarget;
+        const value=input.value.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/[^0-9]/g,"").slice(0,8);
+        input.value=value;
+        setDigits(value);move(value.length);
+        if(value.length===8&&!busy)input.form?.requestSubmit();
+      }}/>
+  </div>;
+}
+
 export default function LoginForm({
   error, google, github, vanitasx, discord, vercel,
   verifyEmail, startRegistration: register, application,
@@ -130,7 +160,7 @@ export default function LoginForm({
         return;
       }
       if (action === "signup-otp-request") { setSignupStep("otp"); setBusy(false); return; }
-      if (action === "otp-request") { setBusy(false); return; }
+      if (action === "otp-request") { setLoginStep("code"); setBusy(false); return; }
       if (action === "signup-otp-verify") { setBusy(false); setSignupStep("details"); setNotice(null); return; }
       if (!action.startsWith("start/")) rememberChoice("email");
       if (data.verifyEmail) {
@@ -169,7 +199,6 @@ export default function LoginForm({
         // Passwordless: email a one-time code instead of asking a password.
         // Usernames (no @) keep the password step.
         void send("otp-request", { email: identifier });
-        setLoginStep("code");
       } else setLoginStep("password");
       return;
     }
@@ -223,23 +252,50 @@ export default function LoginForm({
     setTurnstileToken("");
     setNotice(null);
   }
+  const checking=register?signupStep==="otp"&&notice!=="existing":loginStep==="code";
+  const verification=(
+    <form className={styles.verifyForm} key={register?"signup-otp":"login-otp"} id={register?"register-form":"login-form"} method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
+      <p className={styles.codeHint}>
+        {register?t("أرسلنا كود التحقق إلى","We sent a verification code to"):t("لو عندك حساب بالبريد الإلكتروني، أرسلنا كود الدخول إلى","If you have an email account, we sent a sign-in code to")}{" "}
+        <strong><bdi dir="ltr">{register?signupEmail:loginEmail}</bdi></strong>
+      </p>
+      {register&&<p className={styles.codeLegal}>{t("بإدخال كود التحقق، أنت توافق على","By entering the verification code, you agree to our")}{" "}
+        <a href={`/${lang}/terms`}>{t("شروط الاستخدام","Terms of Service")}</a> {t("و","and")} <a href={`/${lang}/privacy`}>{t("سياسة الخصوصية","Privacy Notice")}</a>.
+      </p>}
+      <CodeField id={register?"signup-otp":"login-otp"} label={t("كود التحقق من ٨ أرقام","8-digit verification code")} busy={busy} invalid={!!notice}/>
+      <div role="status" className={styles.codeStatus}>{busy?t("جارٍ المتابعة…","Please wait…"):notice?withStatus(status,messages[notice]):null}</div>
+      <button type="button" disabled={busy} onClick={()=>{
+        setNotice(null);
+        if(register)chooseSignupStep("email");
+        else {setLoginStep("email");setTimeout(()=>document.getElementById("login-email")?.focus(),0)}
+      }}>{t("استخدام بريد إلكتروني آخر","Use a different email")}</button>
+      {register&&providers.length>0&&<button className={styles.codeOptions} type="button" disabled={busy} onClick={()=>chooseSignupStep("providers")}>
+        <ArrowRight className={styles.back} aria-hidden/>{t("طرق التسجيل الأخرى","Other sign-up options")}
+      </button>}
+      <details className={styles.codeHelp}>
+        <summary>{t("لم يصلك الكود؟","Didn't get a code?")}</summary>
+        <button type="button" disabled={busy} onClick={()=>void send(register?"signup-otp-request":"otp-request",{email:register?signupEmail:loginEmail})}>{t("إعادة إرسال الكود","Resend code")}</button>
+        {!register&&<button type="button" disabled={busy} onClick={()=>{setLoginStep("password");setNotice(null)}}>{t("الدخول بكلمة المرور","Use password instead")}</button>}
+      </details>
+    </form>
+  );
   return (
-    <div lang={en ? "en" : "ar"} dir={en ? "ltr" : "rtl"} className={[styles.page, styles.authPage, application && styles.oauth].filter(Boolean).join(" ")}>
+    <div lang={en ? "en" : "ar"} dir={en ? "ltr" : "rtl"} className={[styles.page, styles.authPage, checking && styles.verifying, application && styles.oauth].filter(Boolean).join(" ")}>
       {!hydrated && <LoadingMark en={en} pending><AuthMark /></LoadingMark>}
       <header className={styles.authHeader} dir="ltr">
         <a href={"/" + lang} aria-label={t("الرئيسية","Home")} className={register ? styles.wordmark : styles.mark}>
           <AuthMark />{register && <span>Arab Code</span>}
         </a>
-        <a className={styles.authHeaderAction} href={register ? loginUrl : signupUrl}>
+        {(!checking||register)&&<a className={styles.authHeaderAction} href={register ? loginUrl : signupUrl}>
           {register ? t("تسجيل الدخول","Log in") : t("إنشاء حساب","Sign up")}
-        </a>
+        </a>}
       </header>
       <main className={[
         register ? styles.authMain : styles.authLoginMain,
         application ? styles.oauth : "",
       ].filter(Boolean).join(" ")}>
         {application && <div className={styles.appBadge}><OAuthAppLogo name={application.name} logo={application.logo} color={application.color}/></div>}
-        {register ? (
+        {checking ? (register?<h1>{t("أول مشروع لك","Your first project")}<br/>{t("يبدأ من هنا","starts here")}</h1>:<h1 className={styles.loginHeading}>{t("راجع بريدك الإلكتروني","Check your email")}</h1>) : register ? (
           <h1>{t("إنشاء حساب","Create your account")}<br />{t("في","on")} <bdi>Arab Code</bdi></h1>
         ) : <h1 className={styles.loginHeading}>{heading}</h1>}
         {application && <div className={styles.appContext}>{t("للمتابعة إلى","to continue to")} <strong><bdi>{application.name}</bdi></strong><small dir="ltr">{application.host}</small></div>}
@@ -270,26 +326,8 @@ export default function LoginForm({
                 <button type="button" className={styles.emailSwitch} onClick={()=>{setSignupStep("email");setNotice(null);}}>{t("استخدم بريدًا آخر","Use another email")}</button>
               </div>
             ) : signupStep === "otp" ? (
-              <form className={styles.authEmailForm} key="signup-otp-step" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={() => setNotice(null)}>
-                <div className={styles.stepEnter}>
-                  <div className={styles.stepIdentity}>
-                    <button type="button" className={styles.stepBack} disabled={busy} aria-label={t("رجوع للبريد الإلكتروني","Back to email")} title={t("رجوع للبريد الإلكتروني","Back to email")} onClick={()=>{setSignupStep("email");setNotice(null);setTimeout(()=>document.getElementById("reg-email")?.focus(),0);}}><ArrowRight aria-hidden /></button>
-                    <bdi dir="ltr">{signupEmail}</bdi>
-                    <input type="hidden" id="reg-email" value={signupEmail} readOnly />
-                  </div>
-                  <div className={styles.field}>
-                    <label htmlFor="signup-otp">{t("كود التحقق","Verification code")}</label>
-                    <input required id="signup-otp" name="signup-otp" autoComplete="one-time-code" inputMode="numeric" maxLength={8} pattern="[0-9]{8}" placeholder="12345678" autoCapitalize="none" spellCheck={false} dir="ltr"/>
-                  </div>
-                  <p className={styles.authSubtitle}>{t("أدخل الكود المكوّن من ٨ أرقام لتأكيد بريدك. لو البريد مرتبط بحساب، هنوجّهك لتسجيل الدخول.","Enter the 8-digit code to confirm your email. If you already have an account, we’ll direct you to sign in.")}</p>
-                  <button type="submit" disabled={busy} className={styles.emailContinue}>
-                    {busy ? t("جارٍ المتابعة…","Please wait…") : t("تأكيد وإكمال التسجيل","Verify & continue")}
-                  </button>
-                  <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>void send("signup-otp-request",{email:signupEmail})}>
-                    {t("إعادة إرسال الكود","Resend code")}
-                  </button>
-                </div>
-              </form>
+              verification
+
             ) : (
               <form className={styles.authEmailForm} key="signup-details" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={() => setNotice(null)}>
                 <div className={styles.stepEnter}>
@@ -312,7 +350,7 @@ export default function LoginForm({
                 </div>
               </form>
             )}
-            <p className={styles.legal}>{t("بالمتابعة، أنت توافق على","By continuing, you agree to our")} <a href={"/"+lang+"/terms"}>{t("شروط الاستخدام","Terms of Service")}</a> {t("و","and")} <a href={"/"+lang+"/privacy"}>{t("سياسة الخصوصية","Privacy Notice")}</a>.</p>
+            {!checking&&<p className={styles.legal}>{t("بالمتابعة، أنت توافق على","By continuing, you agree to our")} <a href={"/"+lang+"/terms"}>{t("شروط الاستخدام","Terms of Service")}</a> {t("و","and")} <a href={"/"+lang+"/privacy"}>{t("سياسة الخصوصية","Privacy Notice")}</a>.</p>}
           </>
         ) : (
           <>
@@ -334,35 +372,14 @@ export default function LoginForm({
                   <button type="submit" disabled={busy} className={styles.emailContinue}>
                     {busy ? t("جارٍ المتابعة…","Please wait…") : t("تسجيل الدخول","Log in")}
                   </button>
-                  {loginEmail.includes("@") && <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{void send("otp-request",{email:loginEmail});setLoginStep("code");}}>
+                  {loginEmail.includes("@") && <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{void send("otp-request",{email:loginEmail});}}>
                     {t("الدخول بكود يصل على البريد بدلاً من كلمة المرور","Use an emailed code instead")}
                   </button>}
                 </div>
               </form>
             ) : loginStep === "code" ? (
-              <form className={styles.authEmailForm} key="login-code-step" id="login-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
-                <div className={styles.stepEnter}>
-                  <div className={styles.stepIdentity}>
-                    <button type="button" className={styles.stepBack} disabled={busy} aria-label={t("تغيير البريد أو اسم المستخدم","Change email or username")} title={t("تغيير البريد أو اسم المستخدم","Change email or username")} onClick={()=>{setLoginStep("email");setNotice(null);setTimeout(()=>document.getElementById("login-email")?.focus(),0);}}><ArrowRight aria-hidden /></button>
-                    <bdi dir="auto">{loginEmail}</bdi>
-                    <input type="hidden" id="login-email" value={loginEmail} readOnly />
-                  </div>
-                  <div className={styles.field}>
-                    <label htmlFor="login-otp">{t("كود الدخول","Sign-in code")}</label>
-                    <input required id="login-otp" name="login-otp" autoComplete="one-time-code" inputMode="numeric" maxLength={8} pattern="[0-9]{8}" placeholder="12345678" autoCapitalize="none" spellCheck={false} dir="ltr"/>
-                  </div>
-                  <p className={styles.authSubtitle}>{t("بعتنا لك كود من ٨ أرقام على بريدك. لو حسابك بمزوّد تاني (Google/GitHub)، كمّل من هناك.","We emailed you an 8-digit code. If your account uses another provider (Google/GitHub), continue there instead.")}</p>
-                  <button type="submit" disabled={busy} className={styles.emailContinue}>
-                    {busy ? t("جارٍ المتابعة…","Please wait…") : t("تسجيل الدخول بالكود","Log in with code")}
-                  </button>
-                  <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>void send("otp-request",{email:loginEmail})}>
-                    {t("إعادة إرسال الكود","Resend code")}
-                  </button>
-                  <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setLoginStep("password");setNotice(null);}}>
-                    {t("استخدام كلمة المرور بدلاً من ذلك","Use password instead")}
-                  </button>
-                </div>
-              </form>
+              verification
+
             ) : (
               <>
                 <form className={styles.authEmailForm} key="login-email-step" id="login-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
@@ -385,24 +402,24 @@ export default function LoginForm({
             {loginStep === "password" && <a className={styles.forgotLink} href={"/"+lang+"/reset-password"}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
           </>
         )}
-        <div role="status" className={styles.notice}>{notice && withStatus(status,messages[notice])}</div>
-        {!register && !application && <div className={styles.authFooterSwitch}>
+        {!checking&&<div role="status" className={styles.notice}>{notice && withStatus(status,messages[notice])}</div>}
+        {!checking && !register && !application && <div className={styles.authFooterSwitch}>
           {t("ليس لديك حساب؟","Don’t have an account?")}{" "}
           <a href={signupUrl}>{t("إنشاء حساب","Sign up")}</a>
         </div>}
       </main>
-      <footer className={styles.footer}>
+      {(!checking||!register)&&<footer className={styles.footer}>
         <nav aria-label={t("روابط المساعدة والشروط","Help and legal")}>
           {!register && loginStep === "email" && <a href={`/${lang}/reset-password`}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
           {!register && <>
             <a href={`/${lang}/terms`}>{t("الشروط","Terms")}</a>
             <a href={`/${lang}/privacy`}>{t("سياسة الخصوصية","Privacy Policy")}</a>
           </>}
-          <a href={`/${lang}/help`}>{t("مركز المساعدة","Help center")}</a>
-          <a href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a>
+          {!checking&&<><a href={`/${lang}/help`}>{t("مركز المساعدة","Help center")}</a>
+          <a href={"mailto:"+supportAddress}>{t("الدعم","Support")}</a></>}
         </nav>
-        <p dir="ltr">© 2026 Bmg, Inc.</p>
-      </footer>
+        {!checking&&<p dir="ltr">© 2026 Bmg, Inc.</p>}
+      </footer>}
     </div>
   );
 }
