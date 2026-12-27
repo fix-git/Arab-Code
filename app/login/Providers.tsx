@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 export function Google() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -21,15 +23,25 @@ export function Google() {
   );
 }
 export function VanitasX() {
+  const id = useId();
   return (
-    <img
-      src="/logo_vanitasX.svg"
-      width="22"
-      height="22"
-      alt=""
-      aria-hidden="true"
-      className="vanitasLogo"
-    />
+    <svg width="22" height="22" aria-hidden="true" className="vanitasLogo" viewBox="0 0 64 64">
+      <defs>
+        <linearGradient id={`${id}-gem`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#7dd3fc"/>
+          <stop offset="0.5" stopColor="#2563eb"/>
+          <stop offset="1" stopColor="#1e3a8a"/>
+        </linearGradient>
+        <linearGradient id={`${id}-facet`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#e0f2fe"/>
+          <stop offset="1" stopColor="#38bdf8"/>
+        </linearGradient>
+      </defs>
+      <path d="M32 3 59 18.5v27L32 61 5 45.5v-27z" fill={`url(#${id}-gem)`} stroke="#38bdf8" strokeWidth="2" strokeLinejoin="round"/>
+      <path d="M32 13 47 21.5v17L32 47l-15-8.5v-17z" fill={`url(#${id}-facet)`} opacity="0.22"/>
+      <path d="M32 13 47 21.5 32 30 17 21.5z" fill="#e0f2fe" opacity="0.55"/>
+      <path d="M32 30v17M17 21.5 32 30l15-8.5" fill="none" stroke="#e0f2fe" strokeWidth="1.6" opacity="0.65" strokeLinecap="round"/>
+    </svg>
   );
 }
 export function Discord() {
