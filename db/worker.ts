@@ -133,6 +133,7 @@ async function hub(db: Bindings["DB"], { uid, alias, action: a }: HubCommand) {
       sql(
         `WITH pool AS (
        SELECT id FROM (SELECT id FROM works WHERE live=1 ORDER BY pinned DESC,updated DESC LIMIT 100)
+       UNION SELECT f.item FROM work_first_publication f JOIN works fresh ON fresh.id=f.item WHERE f.stamp>(unixepoch()-7200)*1000 AND fresh.live=1
        UNION SELECT id FROM works WHERE live=1 AND pinned>0
        UNION SELECT id FROM works WHERE uid=?
        UNION SELECT target FROM interactions WHERE uid=? AND kind='save'

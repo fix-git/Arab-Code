@@ -27,7 +27,7 @@ export function communityOrder(items:Work[],filter:string,now:number){
  if(filter==="new")return [...pins,...rest];
  if(filter==="hot")return [...pins,...rank(rest,0)];
  const clock=now||items[0]?.feedTime||0;
- const fresh=rest.filter(w=>publication(w)<=clock&&publication(w)>clock-BOOST_MS).slice(0,3);
+ const fresh=rest.filter(w=>publication(w)<=clock&&publication(w)>clock-BOOST_MS);
  const reserved=new Set(fresh);
  return [...pins,...fresh,...rank(rest.filter(w=>!reserved.has(w)),clock)];
 }

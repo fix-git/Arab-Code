@@ -541,3 +541,5 @@ WHEN OLD.live=0 AND NEW.live=1 BEGIN
   INSERT INTO work_first_publication(item,stamp) VALUES(NEW.id,unixepoch()*1000) ON CONFLICT(item) DO NOTHING;
 END;
 INSERT OR IGNORE INTO work_first_publication(item,stamp) SELECT id,updated FROM works WHERE live=1;
+
+CREATE INDEX IF NOT EXISTS work_first_publication_stamp ON work_first_publication(stamp,item);
