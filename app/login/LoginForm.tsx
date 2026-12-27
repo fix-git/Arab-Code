@@ -195,7 +195,6 @@ export default function LoginForm({
     setTurnstileToken("");
     setNotice(null);
   }
-  const details = signupStep === "details";
   return (
     <div lang={en ? "en" : "ar"} dir={en ? "ltr" : "rtl"} className={[styles.page, styles.authPage, application && styles.oauth].filter(Boolean).join(" ")}>
       {!hydrated && <LoadingMark en={en} pending><AuthMark /></LoadingMark>}
@@ -219,19 +218,36 @@ export default function LoginForm({
         {register ? (
           <>
             {signupStep === "providers" ? (
-              <>
+              <div key="signup-providers" className={styles.stepEnter}>
                 {providerButtons}
                 <button type="button" className={styles.emailSwitch} disabled={busy} onClick={() => chooseSignupStep("email")}>
                   {t("المتابعة بالبريد الإلكتروني", "Continue with Email")} <ArrowRight aria-hidden />
                 </button>
-              </>
-            ) : (
-              <form className={styles.authEmailForm} key="register" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={() => setNotice(null)}>
-                <div className={styles.field}>
-                  <label className={details ? undefined : styles.visuallyHidden} htmlFor="reg-email">{t("البريد الإلكتروني","Email address")}</label>
-                  <input required maxLength={254} type="email" id="reg-email" autoComplete="email" placeholder="you@example.com" autoCapitalize="none" spellCheck={false} dir="ltr" value={signupEmail} onChange={e => setSignupEmail(e.target.value)} />
+              </div>
+            ) : signupStep === "email" ? (
+              <form className={styles.authEmailForm} key="signup-email" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={() => setNotice(null)}>
+                <div className={styles.stepEnter}>
+                  {providers.length > 0 && <div className={styles.stepIdentity}>
+                    <button type="button" className={styles.stepBack} disabled={busy} aria-label={t("طرق التسجيل الأخرى","Other sign-up options")} title={t("طرق التسجيل الأخرى","Other sign-up options")} onClick={() => chooseSignupStep("providers")}><ArrowRight aria-hidden /></button>
+                    <span>{t("المتابعة بالبريد الإلكتروني","Continue with Email")}</span>
+                  </div>}
+                  <div className={styles.field}>
+                    <label htmlFor="reg-email">{t("البريد الإلكتروني","Email address")}</label>
+                    <input required maxLength={254} type="email" id="reg-email" autoComplete="email" placeholder="you@example.com" autoCapitalize="none" spellCheck={false} dir="ltr" value={signupEmail} onChange={e => setSignupEmail(e.target.value)} />
+                  </div>
+                  <button type="submit" disabled={busy} className={styles.emailContinue}>
+                    {busy ? t("جارٍ المتابعة…","Please wait…") : t("المتابعة بالبريد الإلكتروني","Continue with Email")}
+                  </button>
                 </div>
-                {details && <>
+              </form>
+            ) : (
+              <form className={styles.authEmailForm} key="signup-details" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={() => setNotice(null)}>
+                <div className={styles.stepEnter}>
+                  <div className={styles.stepIdentity}>
+                    <button type="button" className={styles.stepBack} disabled={busy} aria-label={t("رجوع للبريد الإلكتروني","Back to email")} title={t("رجوع للبريد الإلكتروني","Back to email")} onClick={()=>{setSignupStep("email");setNotice(null);setTimeout(()=>document.getElementById("reg-email")?.focus(),0);}}><ArrowRight aria-hidden /></button>
+                    <bdi dir="ltr">{signupEmail}</bdi>
+                    <input type="hidden" id="reg-email" value={signupEmail} readOnly />
+                  </div>
                   <div className={styles.field}>
                     <label htmlFor="reg-username">{t("اسم المستخدم","Username")}</label>
                     <input id="reg-username" minLength={3} maxLength={32} required autoComplete="username" autoCapitalize="none" placeholder="coolhandle" spellCheck={false} dir="auto"/>
@@ -240,35 +256,50 @@ export default function LoginForm({
                   <PasswordField id="reg-confirm" label={t("تأكيد كلمة المرور","Confirm password")} en={en} register/>
                   {verifyEmail && <p className={styles.authSubtitle}>{t("هنبعت لك رابط لتأكيد البريد وتفعيل الحساب.","We’ll email you a link to activate your account.")}</p>}
                   <Turnstile key={challengeRound} action="signup" en={en} onToken={setTurnstileToken}/>
-                </>}
-                <button type="submit" disabled={busy || (details && turnstileEnabled && !turnstileToken)} className={styles.emailContinue}>
-                  {busy ? t("جارٍ المتابعة…","Please wait…") : details ? t("إنشاء حساب","Create account") : t("المتابعة بالبريد الإلكتروني","Continue with Email")}
-                </button>
+                  <button type="submit" disabled={busy || (turnstileEnabled && !turnstileToken)} className={styles.emailContinue}>
+                    {busy ? t("جارٍ المتابعة…","Please wait…") : t("إنشاء حساب","Create account")}
+                  </button>
+                </div>
               </form>
             )}
             <p className={styles.legal}>{t("بالمتابعة، أنت توافق على","By continuing, you agree to our")} <a href={"/"+lang+"/terms"}>{t("شروط الاستخدام","Terms of Service")}</a> {t("و","and")} <a href={"/"+lang+"/privacy"}>{t("سياسة الخصوصية","Privacy Notice")}</a>.</p>
-            {providers.length > 0 && signupStep !== "providers" && <button type="button" className={styles.emailSwitch} disabled={busy} onClick={() => chooseSignupStep("providers")}>
-              <ArrowRight className={styles.back} aria-hidden /> {t("طرق التسجيل الأخرى","Other sign-up options")}
-            </button>}
           </>
         ) : (
           <>
             {application && <p className={styles.authSubtitle}>{t("هتراجع الصلاحيات قبل ما تشارك أي بيانات.","Review permissions before sharing any data.")}</p>}
-            <form className={styles.authEmailForm} key="login" id="login-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
-              <div className={styles.field}>
-                <label htmlFor="login-email">{t("البريد الإلكتروني أو اسم المستخدم","Email address or username")}</label>
-                <input required maxLength={254} type="text" id="login-email" autoComplete="username" placeholder={t("البريد الإلكتروني أو اسم المستخدم","Email address or username")} autoCapitalize="none" spellCheck={false} dir={loginEmail ? "auto" : en ? "ltr" : "rtl"} readOnly={emailStep} value={loginEmail} onChange={e=>setLoginEmail(e.target.value)}/>
-              </div>
-              {emailStep && <PasswordField id="login-password" label={t("كلمة المرور","Password")} en={en} register={false} placeholder="••••••••"/>}
-              <button type="submit" disabled={busy} className={styles.emailContinue}>
-                {busy ? t("جارٍ المتابعة…","Please wait…") : emailStep ? t("تسجيل الدخول","Log in") : t("المتابعة بالبريد الإلكتروني","Continue with Email")}
-              </button>
-              {emailStep && <button type="button" className={styles.emailSwitch} disabled={busy} onClick={()=>{setEmailStep(false);setNotice(null);document.getElementById("login-email")?.focus();}}>{t("تغيير البريد أو اسم المستخدم","Change email or username")}</button>}
-            </form>
-            {!emailStep && providers.length > 0 && <>
-              <div className={styles.authDivider} role="separator" />
-              {providerButtons}
-            </>}
+            {emailStep ? (
+              <form className={styles.authEmailForm} key="login-password-step" id="login-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
+                <div className={styles.stepEnter}>
+                  <div className={styles.stepIdentity}>
+                    <button type="button" className={styles.stepBack} disabled={busy} aria-label={t("تغيير البريد أو اسم المستخدم","Change email or username")} title={t("تغيير البريد أو اسم المستخدم","Change email or username")} onClick={()=>{setEmailStep(false);setNotice(null);setTimeout(()=>document.getElementById("login-email")?.focus(),0);}}><ArrowRight aria-hidden /></button>
+                    <bdi dir="auto">{loginEmail}</bdi>
+                    <input type="hidden" id="login-email" value={loginEmail} readOnly />
+                  </div>
+                  <PasswordField id="login-password" label={t("كلمة المرور","Password")} en={en} register={false} placeholder="••••••••"/>
+                  <button type="submit" disabled={busy} className={styles.emailContinue}>
+                    {busy ? t("جارٍ المتابعة…","Please wait…") : t("تسجيل الدخول","Log in")}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <form className={styles.authEmailForm} key="login-email-step" id="login-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
+                  <div className={styles.stepEnter}>
+                    <div className={styles.field}>
+                      <label htmlFor="login-email">{t("البريد الإلكتروني أو اسم المستخدم","Email address or username")}</label>
+                      <input required maxLength={254} type="text" id="login-email" autoComplete="username" placeholder={t("البريد الإلكتروني أو اسم المستخدم","Email address or username")} autoCapitalize="none" spellCheck={false} dir={loginEmail ? "auto" : en ? "ltr" : "rtl"} value={loginEmail} onChange={e=>setLoginEmail(e.target.value)}/>
+                    </div>
+                    <button type="submit" disabled={busy} className={styles.emailContinue}>
+                      {busy ? t("جارٍ المتابعة…","Please wait…") : t("المتابعة بالبريد الإلكتروني","Continue with Email")}
+                    </button>
+                  </div>
+                </form>
+                {providers.length > 0 && <>
+                  <div className={styles.authDivider} role="separator" />
+                  {providerButtons}
+                </>}
+              </>
+            )}
             {emailStep && <a className={styles.forgotLink} href={"/"+lang+"/reset-password"}>{t("نسيت كلمة المرور؟","Forgot password?")}</a>}
           </>
         )}

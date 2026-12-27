@@ -733,6 +733,48 @@
 }
 .emailSwitch svg { width: 16px; height: 16px; }
 .emailSwitch:lang(ar) svg:not(.back), .emailSwitch:lang(en) .back { transform: scaleX(-1); }
+/* Vercel-style password step: compact identity row with a back chevron. */
+.stepIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  margin-bottom: 16px;
+}
+.stepIdentity bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.stepBack {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--sub);
+  cursor: pointer;
+}
+.stepBack:hover { background: var(--hover); color: var(--ink); }
+.stepBack svg { width: 17px; height: 17px; }
+.stepBack:lang(en) svg { transform: scaleX(-1); }
+/* Each wizard step mounts fresh and transitions in, Vercel-style. */
+.stepEnter { animation: stepIn .28s cubic-bezier(.22, .8, .36, 1) both; }
+@keyframes stepIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stepEnter { animation: none; }
+}
 .authMain .legal {
   margin: 6px 0 0;
   color: var(--sub);
