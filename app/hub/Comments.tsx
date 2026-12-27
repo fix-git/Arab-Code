@@ -16,7 +16,7 @@ import {
   Smile,
   X,
 } from "lucide-react";
-import { Discussion, LikeButton, titleOf, useText } from "./Components";
+import { Art, Discussion, LikeButton, titleOf, useText } from "./Components";
 import { AccountName } from "./AccountName";
 import { Avatar } from "./Profile";
 import { useDecision } from "../Decision";
@@ -89,11 +89,13 @@ function visibleRows(
 const blank: Draft = { text: "" };
 
 export function CommentHost({
+  sources,
   data,
   run,
   workId,
   children,
 }: {
+  sources?: string[];
   data: Snapshot;
   run: Run;
   workId: string;
@@ -132,7 +134,7 @@ export function CommentHost({
       {children}
       {work && (focus ? <FocusedComment key={focus} work={work.id} id={focus} close={close}
         full={()=>{history.replaceState(history.state,"",location.pathname+location.search+"#comments");setFocus("");}}/> :
-        <Sheet
+        <Sheet sources={sources}
           key={work.id}
           work={work}
           me={data.me}
@@ -213,15 +215,17 @@ function ThreadSkeleton({ rows }: { rows: number }) {
 }
 
 function Sheet({
+  sources,
   work,
   me,
   run,
-  close,
+  close: finish,
   count,
   update,
   initial,
   saveDraft,
 }: {
+  sources?: string[];
   work: Work;
   me: Snapshot["me"];
   run: Run;
@@ -243,7 +247,18 @@ function Sheet({
   const [branches, setBranches] = useState<Branches>({});
   const [hearts, setHearts] = useState(new Set<string>());
   const requests = useRef(new Map<string, AbortController>());
-  const drag = useRef<number | null>(null);
+  const drag = useRef<{start:number;height:number}|null>(null);
+  const closing = useRef(false);
+  function close(){
+    const el=ref.current;
+    if(!el || closing.current)return;
+    closing.current=true;
+    if(matchMedia("(prefers-reduced-motion:reduce)").matches){finish();return}
+    el.removeAttribute("data-drag");
+    const panel=el.querySelector<HTMLElement>(".cm-panel")!;
+    el.setAttribute("data-exit","");
+    panel.animate([{transform:"translateY(0)"},{transform:"translateY(105%)"}],{duration:230,easing:"ease-in",fill:"forwards"}).finished.then(()=>{if(el.isConnected)finish()}).catch(()=>{});
+  }
   const stamp = useRef(0);
   function edit(d: Draft) {
     setDraft(d);
@@ -720,19 +735,44 @@ function Sheet({
         if (e.target === e.currentTarget) close();
       }}
     >
+      <div className="cm-stage" onClick={close}>
+        <div className="cm-context" onClick={e=>e.stopPropagation()}>
+          {work.kind!=="post"&&sources?<Art w={work} sources={sources}/>:
+           <><strong dir="auto">{titleOf(work,en)}</strong>
+           <div dir="auto">{work.summary.replace(/^#+\s*|\*\*/gm,"")}</div></>}
+        </div>
+      </div>
       <div className="cm-panel">
         <header
           className="cm-head"
-          onPointerDown={(e) => {
-            if (e.pointerType === "touch") {
-              drag.current = e.clientY;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }
+          onPointerDown={e=>{
+            const el=ref.current!;
+            if(!e.isPrimary||e.button!==0||(e.target as Element).closest("button")||closing.current)return;
+            drag.current={start:e.clientY,height:e.currentTarget.parentElement!.getBoundingClientRect().height};
+            el.setAttribute("data-drag","");
+            e.currentTarget.setPointerCapture(e.pointerId);
           }}
-          onPointerCancel={() => (drag.current = null)}
-          onPointerUp={(e) => {
-            if (drag.current !== null && e.clientY - drag.current > 65) close();
-            drag.current = null;
+          onPointerMove={e=>{
+            const d=drag.current,el=ref.current;
+            if(!d||!el||!matchMedia("(max-width:640px)").matches)return;
+            const delta=e.clientY-d.start;
+            el.style.setProperty("--sheet-height",Math.max(160,Math.min(el.clientHeight*.9,d.height-delta))+"px");
+          }}
+          onPointerCancel={()=>{
+            drag.current=null;
+            ref.current?.removeAttribute("data-drag");
+            ref.current?.style.removeProperty("--sheet-height");
+          }}
+          onPointerUp={e=>{
+            const d=drag.current,el=ref.current;
+            if(!d||!el)return;
+            drag.current=null;
+            el.removeAttribute("data-drag");
+            const delta=e.clientY-d.start;
+            if(delta>70&&d.height<=el.clientHeight*.76){close();return}
+            if(delta>65&&!matchMedia("(max-width:640px)").matches){close();return}
+            if(Math.abs(delta)>30)el.style.setProperty("--sheet-height",delta<0?"88%":"67%");
+            else el.style.setProperty("--sheet-height",d.height+"px");
           }}
         >
           <div className="cm-handle" />

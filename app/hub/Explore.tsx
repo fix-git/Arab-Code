@@ -6,8 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { exploreKinds, type ExploreKind, type ExplorePage, type ExploreSort } from "../../lib/explore";
 import { types, type Snapshot } from "../../lib/hub";
 import { CommentHost } from "./Comments";
-import { Grid, useText } from "./Components";
-import { Byline } from "./Profile";
+import { useText } from "./Components";
+import { Timeline } from "./Timeline";
 import type { Run } from "./pages";
 import { useReactions } from "./useReactions";
 import "./explore.css";
@@ -118,8 +118,8 @@ export function Explore({ base, sources, send, pinnedPosts }: { pinnedPosts?: Re
       </div> : !items.length && includePins && !after ? null : !items.length ? <div className="ac-box ac-explore-empty">
         <SearchX aria-hidden />
         <p role="status">{t("مفيش أعمال مطابقة.", "No matching works.")}</p>
-      </div> : <CommentHost data={data} run={run} workId="">
-        <Grid items={data.works} sources={sources} run={run} renderAuthor={work => <Byline person={work} />} />
+      </div> : <CommentHost sources={sources} data={data} run={run} workId="">
+        <Timeline items={data.works} sources={sources} run={run}/>
       </CommentHost>}
     </div>
     {(trail.length > 0 || page?.next) && <nav className="ac-explore-pager" aria-label={t("صفحات الاستكشاف", "Explore pages")}>

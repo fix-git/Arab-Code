@@ -48,7 +48,8 @@ import { usePreferences } from "../Preferences";
 import { PlatformBrand } from "./PlatformBrand";
 import { pages, type Run } from "./pages";
 import {CommentHost} from "./Comments";
-import { CommentButton, Art, Grid, Empty, titleOf, MarkButton, PinAccess, PinButton, PinnedBadge } from "./Components";
+import {Back,Timeline,TimelinePreferences} from "./Timeline";
+import { Art, Grid, Empty, titleOf, PinAccess } from "./Components";
 import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
 import { Studio, Creation, Detail } from "./Studio";
 import { EditProfilePage, Plans, SettingsPage } from "./Services";
@@ -320,7 +321,7 @@ export default function Portal({
     );
   const grid = (items: Work[]) =>
     items.length ? (
-      <Grid {...{ items, sources, run }} />
+      slug === "workspace" ? <Grid {...{ items, sources, run }} /> : <Timeline {...{items,sources,run}}/>
     ) : (
       <Empty
         href={path("explore")}
@@ -403,42 +404,7 @@ export default function Portal({
   );
   function feed(list: Work[]) {
     return list.length ? (
-      <div className="ac-posts">
-        {list.map((w) => (
-          <article key={w.id} className="ac-box ac-post">
-            <div className="ac-row">
-              <Link className="ac-user" href={path("u/" + w.handle)}>
-                <Byline
-                  person={people.find((p) => p.handle === w.handle) || w}
-                />
-              </Link>
-              <small className="ac-post-date">
-                {w.updated
-                  ? new Date(w.updated).toISOString().slice(0, 10)
-                  : cn[w.kind]}
-                <PinnedBadge w={w} />
-              </small>
-              <div className="ac-post-actions">
-                <PinButton w={w} run={run} />
-                <MarkButton w={w} run={run} />
-              </div>
-            </div>
-            <Link href={path("work/" + w.id)}>
-              <h2 dir="auto">{titleOf(w, en)}</h2>
-              {w.kind !== "post" && w.summary && <p dir="auto">{w.summary}</p>}
-              {w.kind !== "post" && <Art w={w} sources={sources} />}
-            </Link>
-            {w.kind === "post" && w.summary && (
-              <Bio lang={en ? "en" : "ar"} text={w.summary} prefix={"post-" + w.id + "-"} />
-            )}
-            <div className="ac-row">
-              <MarkButton w={w} run={run} like />
-              <CommentButton w={w} full/>
-              {more("work/" + w.id, t("فتح", "Open"))}
-            </div>
-          </article>
-        ))}
-      </div>
+      <Timeline items={list} sources={sources} run={run}/>
     ) : (
       <Empty href={path("create")} label={t("انشر الآن", "Create")}>
         {t("لا توجد منشورات بعد.", "No posts yet.")}
@@ -749,8 +715,8 @@ export default function Portal({
     <div
       className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest") + (showDock ? " ac-has-dock" : "")}
     >
-      <PinAccess.Provider value={adminRole === "owner" || adminRole === "moderator"}>
-      <CommentHost data={data} run={run} workId={slug==="work"?id:""}>
+      <TimelinePreferences viewer={me.handle}><PinAccess.Provider value={adminRole === "owner" || adminRole === "moderator"}>
+      <CommentHost sources={sources} data={data} run={run} workId={slug==="work"?id:""}>
       {member && <aside className="ac-side">{side}</aside>}
       <dialog
         ref={drawer}
@@ -817,8 +783,9 @@ export default function Portal({
         )}
       </div>
       <main className="ac-main" aria-busy={busy}>
-        <div className="ac-between ac-heading">
-          <h1>
+        <div className="ac-between ac-heading" style={slug==="work"?{maxWidth:680,marginInline:"auto",width:"100%"}:undefined}>
+          <h1 className={slug==="work"?"tl-title":undefined}>
+            {slug==="work"&&<Back/>}
             {slug === "home" ? (
               <>
                 {t("أهلًا، ", "Welcome, ")}
@@ -909,7 +876,7 @@ export default function Portal({
         </div>
       </dialog>
       </CommentHost>
-      </PinAccess.Provider>
+      </PinAccess.Provider></TimelinePreferences>
       {message && (
         <div className="ac-toast" role="alert">
           {message}

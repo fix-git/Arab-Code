@@ -1,5 +1,6 @@
 import { Bio } from "./Bio";
-import { CommentButton, PinButton, PinnedBadge } from "./Components";
+import { Options, Actions, Filtered } from "./Timeline";
+import { PinButton, PinnedBadge } from "./Components";
 import { Byline } from "./Profile";
 import { useDecision } from "../Decision";
 import { useEffect, useRef, useState } from "react";
@@ -38,7 +39,6 @@ import {
   useText,
   Copy,
   DownloadFile,
-  MarkButton,
   Art,
   titleOf,
 } from "./Components";
@@ -179,6 +179,16 @@ export function Studio({
     (post || product
       ? !!doc.summary.trim() && (!product || doc.price > 0)
       : doc.files.some((f) => f.code.trim()));
+  const seededQuote=useRef(false);
+  useEffect(()=>{
+    if (existing || id !== "post" || seededQuote.current) return;
+    const quoted=new URLSearchParams(location.search).get("quote");
+    if(!quoted || !/^[a-zA-Z0-9_-]{1,100}$/.test(quoted))return;
+
+    seededQuote.current=true;
+    const url=location.origin+path("work/"+quoted);
+    edit(old=>old.title||old.summary?old:{...old,summary:"["+t("المنشور الأصلي","Original post")+"]("+url+")"});
+  },[id,existing,path,t]);
   const dirty = last.current !== doc;
   const status = bad
     ? t("راجع الأسماء أو حجم الملفات", "Check file names and size")
@@ -633,16 +643,14 @@ export function Detail({
   const [choice, P] = useState<{ id: string; preview: boolean }>();
   const preview = hasPreview && (choice?.id === id ? choice.preview : defaultWorkTab === "preview");
   return (
-    <div className="ac-stack">
-      <div className="ac-box ac-stack">
-        <div className="ac-row ac-wrap">
+    <Filtered w={w}><article className="tl-detail ac-stack">
+        <div className="tl-title">
           <Link href={path("u/" + w.handle)} dir="ltr">
             <Byline
               person={data.people.find((p) => p.handle === w.handle) || w}
             />
           </Link>
-          {w.tech && <small>{w.tech}</small>}
-          <PinnedBadge w={w} />
+
           <PinButton w={w} run={run} />
           {!!w.mine && (
             <Link className="ac-soft" href={path("studio/" + id)}>
@@ -650,11 +658,14 @@ export function Detail({
               {t("تعديل", "Edit")}
             </Link>
           )}
+          {!!w.live&&<Options w={w}/>}
         </div>
+        {!!w.pinned&&<div><PinnedBadge w={w}/></div>}
         <h2 dir="auto">{titleOf(w, en)}</h2>
         {w.summary && (w.kind === "post" ? (
           <Bio lang={en ? "en" : "ar"} text={w.summary} prefix={"post-" + w.id + "-"} followInitialHash />
         ) : <p className="ac-copy" dir="auto">{w.summary}</p>)}
+        {w.tech && <small dir="auto">{w.tech}</small>}
         {w.kind === "product" && (
           <div className="ac-row ac-wrap">
             <b dir="ltr">${w.price}</b>
@@ -716,21 +727,7 @@ export function Detail({
             )}
           </>
         )}
-        {!!w.live && (
-          <div className="ac-row">
-            <MarkButton w={w} run={run} like />
-            <MarkButton w={w} run={run} />
-            <span>
-              {w.saves} {t("حفظ", "saves")}
-            </span>
-          </div>
-        )}
-      </div>
-      {!!w.live && (
-        <div className="ac-box" id="comments">
-          <CommentButton w={w} full />
-        </div>
-      )}
-    </div>
+        {!!w.live && <Actions w={w} run={run} detail/>}
+      </article></Filtered>
   );
 }

@@ -587,3 +587,30 @@ html[dir="rtl"] :is(.ac .cm-body .ac-reply-text, .cm-target > div > div, .ac-com
 html[dir="ltr"] :is(.ac .cm-body .ac-reply-text, .cm-target > div > div, .ac-comment-focus-body article p) {
   text-align: left;
 }
+
+.cm-stage{display:none}
+.ac .ac-discussion[open]{animation:none}
+html:has(dialog.ac-discussion[open]){overflow:hidden}
+@media(max-width:640px){
+ .ac dialog.ac-discussion[open]{display:flex;flex-direction:column;height:var(--view);background:transparent;border-radius:0}
+ .ac-discussion::backdrop{background:#080808}
+ .cm-stage{display:grid;flex:1;min-height:0;place-items:center;overflow:hidden;color:#faf9f6}
+ .cm-context{width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain;white-space:pre-line;overflow-wrap:anywhere}
+ .cm-context>strong,.cm-context>div:not(.ac-art){display:block;padding:8px 18px;line-height:1.65}
+ .cm-context>strong{font-size:18px}
+ .cm-context>.ac-art{max-width:100%;margin:auto;width:min(100%,calc((var(--view) - var(--sheet-height,67dvh)) * 1.8));pointer-events:none}
+ .cm-stage:has(.ac-art){container-type:size}
+ .cm-stage .cm-context>.ac-art{width:min(100%,180cqh)}
+ .cm-panel{flex:none;height:var(--sheet-height,67%);border-radius:17px 17px 0 0;background:var(--panel);overflow:hidden}
+ .ac-discussion:is([data-keyboard],[data-compact]) .cm-panel{height:100%}
+ .ac-discussion:is([data-keyboard],[data-compact]) .cm-stage{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .ac-discussion:not([data-exit]) .cm-panel{animation:cm-rise .28s cubic-bezier(.2,.8,.2,1)}
+ .ac-discussion:not([data-drag]) .cm-panel{transition:height .22s ease-out}
+ .cm-stage{animation:cm-fit .28s ease-out;transition:opacity .22s,transform .22s}
+ .ac-discussion[data-exit] .cm-stage{opacity:0;transform:scale(1.08)}
+ .ac-discussion[data-exit]::backdrop{background:transparent;transition:background .23s}
+ @keyframes cm-rise{from{transform:translateY(102%)}}
+ @keyframes cm-fit{from{opacity:.25;transform:scale(1.1)}}
+}
