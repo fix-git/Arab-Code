@@ -1,4 +1,5 @@
 "use client";
+import {Records,RecordItem} from "./CenterRecords";
 import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useRef, useState } from "react";
@@ -129,6 +130,7 @@ export function AdminOverview({ open }: { open: (target: "accounts" | "content" 
   const detail = analytics.data?.analytics;
   return <>
     <CenterMetrics overview={overview} open={open}/>
+    <details className="cr-extra"><summary>{t("تفاصيل النشاط والمراجعة","Activity and review details")}</summary>
     {detail ? <AdminPlatformAnalytics data={detail} live={overview.live} /> :
       analytics.failure || analytics.data ? <>
         <div className="ac-box ac-overview-fallback">
@@ -138,7 +140,6 @@ export function AdminOverview({ open }: { open: (target: "accounts" | "content" 
         <AdminCharts values={overview} open={open} />
       </> : <AdminLoading en={en} variant="analytics" />}
 
-
     <div className="ac-box ac-admin-review-summary">
       <ShieldCheck aria-hidden />
       <p>{overview.premoderation
@@ -146,6 +147,7 @@ export function AdminOverview({ open }: { open: (target: "accounts" | "content" 
         : t("المراجعة قبل النشر غير مفعّلة.", "Review before publication is off.")}</p>
       <button className="ac-soft" type="button" onClick={() => open("content")}>{t("عرض المحتوى", "View content")}</button>
     </div>
+    </details>
   </>;
 }
 
@@ -204,13 +206,12 @@ export function AdminContent() {
   const { t, path } = useText();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
-  const [filter, setFilter] = useState("all");
   const overview = useView("overview");
   const works = useView("works", query);
   const actions = useAction(() => { works.refresh(); overview.refresh(); });
   const [queue, openQueue] = useState<"works" | "comments">("works");
   const [noticeByWork, setNoticeByWork] = useState<Record<string,string>>({});
-  const shown = works.data?.works?.filter(work => filter === "all" || work.state === filter);
+  const shown=works.data?.works;
   const global = overview.data?.overview?.premoderation;
   const labels = { live: t("منشور", "Published"), pending: t("بانتظار المراجعة", "Awaiting review"), hidden: t("مخفي", "Hidden"), deleted: t("محذوف", "Deleted") };
   function act(work: Work, action: Extract<Action, { type: "work" }>["action"]) {
@@ -224,8 +225,7 @@ export function AdminContent() {
     });
   }
   return <>
-    <section className="ac-box ac-admin-results ac-admin-pane">
-      <AdminBlockTitle icon={ShieldCheck} title={t("المراجعة قبل النشر", "Review before publication")}/>
+    <details className="cr-extra"><summary>{t("المراجعة قبل النشر","Review before publication")}</summary>
       <p>{t("لما الإعداد ده يشتغل، الأعمال والتعليقات الجديدة تستنى موافقة الإدارة. لو صاحب عمل منشور حفظ تعديل للنشر، العمل يختفي لحد اعتماد التعديل.", "When on, new work and comments wait for approval. Editing a published work takes it offline until staff approve the edit.")}</p>
       {typeof global === "boolean" && !overview.failure && (
         <button type="button" className="ac-soft" disabled={actions.pending} onClick={() => void actions.apply({ type: "premoderation", enabled: !global }, {
@@ -234,31 +234,27 @@ export function AdminContent() {
           action: global ? t("إيقاف المراجعة", "Turn review off") : t("تفعيل المراجعة", "Turn review on"),
         })}>{global ? t("إيقاف المراجعة", "Turn review off") : t("تفعيل المراجعة", "Turn review on")}</button>)}
       {!!overview.failure && <ViewState failure={overview.failure} refresh={overview.refresh} />}
-    </section>
+    </details>
     <nav className="ac-admin-nav" aria-label={t("قوائم مراجعة المحتوى", "Content review queues")}>
       <button className="ac-soft" type="button" aria-pressed={queue === "works"} onClick={() => openQueue("works")}>{t("الأعمال", "Work")}</button>
       <button className="ac-soft" type="button" aria-pressed={queue === "comments"} onClick={() => openQueue("comments")}>{t("التعليقات المعلّقة", "Pending comments")}</button>
     </nav>
     {actions.feedback}
     {queue === "comments" ? <AdminCommentsQueue /> : <>
-    <form role="search" className="ac-box ac-admin-search" onSubmit={e => { e.preventDefault(); setQuery(draft.trim()); }}>
+    <form role="search" className="ac-admin-search" onSubmit={e => { e.preventDefault(); setQuery(draft.trim()); }}>
       <label htmlFor="admin-work-search">{t("ابحث في المحتوى", "Search work")}</label>
       <div className="ac-admin-search-controls"><input id="admin-work-search" value={draft} onChange={e => setDraft(e.target.value)} type="search" dir="auto" maxLength={80} />
         <button className="ac-btn" type="submit"><Search aria-hidden /> {t("بحث", "Search")}</button></div>
-      <label className="ac-admin-field">{t("حالة العمل", "Work status")} <select value={filter} onChange={e => setFilter(e.target.value)}>
-        <option value="all">{t("الكل", "All")}</option>
-        {Object.entries(labels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-      </select></label>
     </form>
     {!shown || works.failure ? <ViewState failure={works.failure} refresh={works.refresh} variant="works" /> :
       shown.length === 0 ? <AdminEmpty icon={Layers3} title={t("مفيش أعمال مطابقة.", "No matching work.")}/> :
-        <ul className="ac-admin-list">{shown.map(work => {
+        <Records search={false}>{shown.map(work => {
           const buttons: { cmd: "hide" | "restore" | "approve" | "delete"; label: string }[] =
             work.state === "live" ? [{ cmd: "hide", label: t("إخفاء", "Hide") }] :
               work.state === "hidden" ? [{ cmd: "restore", label: t("إظهار", "Restore") }] :
                 work.state === "pending" ? [{ cmd: "approve", label: t("اعتماد النشر", "Approve publication") }] : [];
           if (work.state !== "deleted") buttons.push({ cmd: "delete", label: t("حذف", "Delete") });
-          return <li className="ac-box ac-admin-results ac-admin-case" data-case-state={work.state} key={work.id}>
+          return <RecordItem key={work.id} kind="work" title={work.title} meta={"@"+work.handle+" · "+work.kind} status={labels[work.state]}><div className="ac-admin-results">
             <div className="ac-admin-account-top">
               {work.state === "live" ? <Link href={path("work/" + work.id)}>{work.title}</Link> : <strong dir="auto">{work.title}</strong>}
               <small className="ac-admin-pill">{labels[work.state]}</small>
@@ -273,8 +269,8 @@ export function AdminContent() {
             </label>}
             <div className="ac-admin-actions">{buttons.map(({ cmd, label }) =>
               <button className="ac-soft" type="button" key={cmd} disabled={actions.pending} onClick={() => void act(work, cmd)}>{label}</button>)}</div>
-          </li>;
-        })}</ul>}
+          </div></RecordItem>;
+        })}</Records>}
     </>}
   </>;
 }
@@ -324,7 +320,7 @@ function AdminCommentsQueue() {
   return <>
     {actions.feedback}
     {data.comments.length === 0 ? <AdminEmpty icon={MessageCircle} title={t("مفيش تعليقات مستنية مراجعة.", "No comments are awaiting review.")}/> :
-      <ul className="ac-admin-list">{data.comments.map(comment => <li className="ac-box ac-admin-results" key={comment.id}>
+      <Records>{data.comments.map(comment => <RecordItem key={comment.id} kind="work" title={comment.message.slice(0,80)} meta={"@"+comment.handle} status={t("قيد المراجعة","Pending")}><div className="ac-admin-results">
         <small><bdi>@{comment.handle}</bdi></small>
         <p dir="auto" className="ac-admin-mail-text">{comment.message}</p>
         <div className="ac-admin-actions">
@@ -338,7 +334,7 @@ function AdminCommentsQueue() {
               })}>{label}</button>;
           })}
         </div>
-      </li>)}</ul>}
+      </div></RecordItem>)}</Records>}
   </>;
 }
 
@@ -346,26 +342,14 @@ export function AdminReports() {
   const { t, en, path } = useText();
   const { data, failure, refresh } = useView("reports");
   const actions = useAction(refresh);
-  const [filter, setFilter] = useState("open");
   const all = data?.reports;
   if (!all || failure) return <ViewState {...{ failure, refresh }} variant="reports"/>;
-  const reports = all.filter(report => filter === "all" || report.state === filter);
+  const reports=all;
   return <>
-    <section className="ac-box ac-admin-results ac-admin-pane">
-      <AdminBlockTitle icon={Flag} title={t("بلاغات تحتاج مراجعة بشرية", "Reports for human review")}
-        note={t("إغلاق البلاغ مش معناه إخفاء المحتوى أو اتخاذ إجراء على الحساب.","Closing a report does not hide content or take action against an account.")}>
-        <small className="ac-admin-pill">{new Intl.NumberFormat(en?"en":"ar-EG").format(reports.length)} {t("في العرض","in this view")}</small>
-      </AdminBlockTitle>
       {data?.guardianConfigured===false && <p className="ac-admin-note" role="status">{t("حارس Groq مش شغّال: مفتاح الخدمة مش متاح للنسخة الحالية.", "Groq Guardian is paused: the API key is not available to this deployment.")}</p>}
-      <label className="ac-admin-field">{t("حالة البلاغ", "Report status")} <select value={filter} onChange={e => setFilter(e.target.value)}>
-        <option value="open">{t("مفتوحة", "Open")}</option>
-        <option value="closed">{t("مغلقة", "Closed")}</option>
-        <option value="all">{t("الكل", "All")}</option>
-      </select></label>
-    </section>
     {actions.feedback}
     {!reports.length ? <AdminEmpty icon={Flag} title={t("مفيش بلاغات في العرض ده.", "No reports in this view.")}/> :
-      <ul className="ac-admin-list">{reports.map(report => {
+      <Records>{reports.map(report => {
         const chat = report.kind === "chat";
         const comment = !chat && (report.kind === "comment" || !!report.comment);
         const label = chat ? t("رسالة للمساعد", "Assistant message") : comment ? t("تعليق", "Comment") : t("عمل", "Work");
@@ -382,7 +366,7 @@ export function AdminReports() {
         const category = report.category || report.reason;
         const title = guardian && Object.hasOwn(categories, category) ? categories[category] : report.reason;
         const linkToWork = !chat && !!report.item && (!guardian || report.targetState === "live");
-        return <li className="ac-box ac-admin-results" key={report.id} data-case-state={report.state}>
+        return <RecordItem key={report.id} kind="report" title={title} meta={source+" · "+label} status={report.state==="open"?t("مفتوح","Open"):t("مغلق","Closed")}><div className="ac-admin-results">
           <div className="ac-admin-row-head">
             <strong dir="auto">{title}</strong>
             <small className="ac-admin-pill">{report.state==="open"?t("مفتوح","Open"):t("مغلق","Closed")}</small>
@@ -407,7 +391,8 @@ export function AdminReports() {
               type: "report", id: report.id, action: report.state === "open" ? "close" : "reopen",
             })}>{report.state === "open" ? t("إغلاق البلاغ", "Close report") : t("إعادة فتح البلاغ", "Reopen report")}</button>
           </div>
-        </li>;
-      })}</ul>}
+        </div></RecordItem>;
+      })}</Records>}
   </>;
 }
+

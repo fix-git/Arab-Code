@@ -693,7 +693,10 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
               WHERE ?='' OR instr('arabcode',?) OR instr('arab code',?) OR instr('عرب كود',?)
           ), page AS (SELECT * FROM matches WHERE (?='' OR role=?) AND (?='' OR status=?)
               ORDER BY handle=? DESC,CASE WHEN ?=1 THEN handle END DESC,handle LIMIT 31 OFFSET ?)
-          SELECT actor.role actorRole,page.* FROM actor LEFT JOIN page ON 1
+          SELECT actor.role actorRole,page.*, 
+            (SELECT u.created_at FROM users u JOIN creators c ON c.uid=u.id WHERE c.handle=page.handle) joined,
+            (SELECT count(*) FROM works w JOIN creators c ON c.uid=w.uid WHERE c.handle=page.handle) contributions
+          FROM actor LEFT JOIN page ON 1
           ORDER BY page.handle=? DESC,CASE WHEN ?=1 THEN page.handle END DESC,page.handle`,
           cmd.ownerKey,cmd.hash,term,term,term,term,term,term,term,cmd.group||'',cmd.group||'',cmd.state||'',cmd.state||'',term,cmd.reverse?1:0,cmd.skip||0,term,cmd.reverse?1:0).run() as {results:Record<string,unknown>[]};
           if(!results.length)return null;

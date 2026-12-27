@@ -1,4 +1,5 @@
 "use client";
+import {WindowBox} from "./CenterRecords";
 import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
@@ -31,10 +32,10 @@ function errorMessage(status: number, en: boolean) {
     (en ? "Something went wrong. Try again." : "حصلت مشكلة. حاول تاني.");
 }
 
-function AdminAccount({ person, actor, access, onChange, onModeration, onDeleted }: { person: Person; actor: AdminRole; access?: ModerationAccount; onChange: (change: Change) => void; onModeration?: () => void; onDeleted?: () => void }) {
+function AdminAccount({ person, actor, access, onChange, onModeration, onDeleted }: { person: Entry; actor: AdminRole; access?: ModerationAccount; onChange: (change: Change) => void; onModeration?: () => void; onDeleted?: () => void }) {
   const { en, t, path } = useText();
   const [badge, setBadge] = useState<Verification>(person.verification);
-  const [role, setRole] = useState<"member" | "moderator">(person.role === "moderator" ? "moderator" : "member");
+  const [confirmRole,confirm]=useState(false);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean; activationGuide?: boolean }>();
   const requestPending = useRef(false);
@@ -85,8 +86,9 @@ function AdminAccount({ person, actor, access, onChange, onModeration, onDeleted
         <Link href={path("u/" + person.handle)}>
           <Byline person={person} />
         </Link>
-        <small className="ac-admin-pill">{roleLabel}</small>
+        <span className="cd-state" data-state={person.status}>{person.status==="banned"?t("محظور","Banned"):person.status==="warned"?t("تحذير","Warned"):t("سليم","Clear")}</span>
       </div>
+      <div className="cr-stats"><div><small>{t("الدور","Role")}</small>{roleLabel}</div><div><small>{t("المساهمات","Contributions")}</small>{person.contributions??"—"}</div><div><small>{t("تاريخ الانضمام","Joined")}</small><bdi>{person.joined?new Date(person.joined*1000).toLocaleDateString(en?"en":"ar-EG"):"—"}</bdi></div></div>
       {official && <p className="ac-admin-note">{t("دي صفحة المنصة، مش حساب تسجيل دخول.", "This is the platform’s page, not a sign-in account.")}</p>}
       {!allowBadge && !allowRole && (
         <p className="ac-admin-note">{t("صلاحيات حسابك لا تسمح بتعديل هذا الحساب.", "You can't edit this account.")}</p>
@@ -106,19 +108,8 @@ function AdminAccount({ person, actor, access, onChange, onModeration, onDeleted
             onClick={() => void save({ verification: badge })}>{t("حفظ الشارة", "Save badge")}</button>
         </div>
       )}
-      {allowRole && (
-        <div className="ac-admin-control">
-          <label>
-            {t("صلاحية الحساب", "Account role")}
-            <select value={role} disabled={pending} onChange={e => { setRole(e.target.value as "member" | "moderator"); setFeedback(undefined); }}>
-              <option value="member">{t("عضو", "Member")}</option>
-              <option value="moderator">{t("مشرف", "Moderator")}</option>
-            </select>
-          </label>
-          <button className="ac-soft" type="button" disabled={pending || role === person.role}
-            onClick={() => void save({ role })}>{t("حفظ الصلاحية", "Save role")}</button>
-        </div>
-      )}
+      {allowRole&&<button className="ac-soft" disabled={pending} type="button" onClick={()=>confirm(true)}>{person.role==="moderator"?t("إرجاع لعضو","Return to member"):t("ترقية لمشرف","Promote to moderator")}</button>}
+      {confirmRole&&<WindowBox title={t("تأكيد تغيير الدور","Confirm role change")} close={()=>confirm(false)}><p>{person.role==="moderator"?t("إرجاع لعضو","Return to member"):t("ترقية لمشرف","Promote to moderator")} <bdi>@{person.handle}</bdi></p><button className="ac-btn" onClick={()=>{confirm(false);void save({role:person.role==="moderator"?"member":"moderator"})}}>{t("تأكيد","Confirm")}</button></WindowBox>}
       </div>}
       {access && !official && person.role !== "owner" && <AccountModeration account={access} onChange={onModeration} />}
       {onDeleted && !official && person.role!=="owner" &&
@@ -133,13 +124,13 @@ function AdminAccount({ person, actor, access, onChange, onModeration, onDeleted
   );
 }
 
-type Entry=Person & {status:"banned"|"warned"|"clear"};
+type Entry=Person & {joined?:number;contributions?:number;status:"banned"|"warned"|"clear"};
 function AdminAccounts({initial}:{initial:string}) {
   const {en,t}=useText();
   const [search,setSearch]=useState(""),[group,setGroup]=useState(""),[state,setState]=useState(initial);
   const [reverse,sort]=useState(false),[skip,page]=useState(0),[version,reload]=useState(0);
   const [result,setResult]=useState<{role:AdminRole;people:Entry[];more:boolean}>();
-  const [pending,setPending]=useState(true),[selected,setSelected]=useState<Person>();
+  const [pending,setPending]=useState(true),[selected,setSelected]=useState<Entry>();
   const [error,setError]=useState(""),[deleted,setDeleted]=useState(false);
   const Arrow=en?ChevronRight:ChevronLeft;
   useEffect(()=>{
@@ -179,11 +170,11 @@ function AdminAccounts({initial}:{initial:string}) {
     </div>
     {pending?<AdminLoading en={en} variant="accounts"/>:error?<button onClick={()=>reload(version+1)}>{error} · {t("إعادة المحاولة","Retry")}</button>:result&&<>
       <div className="cd-table">
-        <div className="cd-row"><span>{t("الحساب","Account")}</span><span>{t("الحالة","Status")}</span></div>
+        <div className="cd-row"><span>{t("الحساب","Account")}</span><span className="cr-wide">{t("الدور","Role")}</span><span>{t("الحالة","Status")}</span><span className="cr-wide">{t("التوثيق","Verification")}</span><span className="cr-wide">{t("المساهمات","Contributions")}</span></div>
         {result.people.map(p=><button key={p.handle} className="cd-row" onClick={()=>setSelected(p)}>
-          <Byline person={p}/>
+          <Byline person={p}/><span className="cr-wide">{p.role==="member"?t("عضو","Member"):p.role==="owner"?t("المالك","Owner"):p.role==="moderator"?t("مشرف","Moderator"):t("رسمي","Official")}</span>
           <span className="cd-state" data-state={p.status}>{p.status==="banned"?t("محظور","Banned"):p.status==="warned"?t("تحذير","Warned"):t("سليم","Clear")}</span>
-          <Arrow/>
+          <span className="cr-wide">{p.verification==="none"?t("بدون","None"):p.verification==="pro"?t("احترافي","Pro"):t("عادي","Standard")}</span><span className="cr-wide">{p.contributions??"—"}</span><Arrow/>
         </button>)}
         {!result.people.length&&<p role="status">{t("لا توجد حسابات مطابقة","No matching accounts")}</p>}
       </div>
@@ -191,16 +182,16 @@ function AdminAccounts({initial}:{initial:string}) {
     </>}
   </div>;
   if(!selected||!result) return searchForm;
-  if(selected.role==="official") return <div className="ac-admin-results">
-    <button type="button" className="ac-soft" onClick={()=>setSelected(undefined)}>{t("نتائج البحث","Search results")}</button>
+  return <>{searchForm}<WindowBox title={t("إدارة الحساب","Manage account")} close={()=>setSelected(undefined)}>{selected.role==="official" ? <div className="ac-admin-results">
+
     <ul className="ac-admin-list"><AdminAccount person={selected} actor={result.role} onChange={change=>changePerson(selected,change)}/></ul>
-  </div>;
-  return <AdminDossier key={selected.handle} handle={selected.handle} back={()=>setSelected(undefined)}
+  </div> :
+  <AdminDossier key={selected.handle} handle={selected.handle} back={()=>setSelected(undefined)}
     controls={(data,refresh)=><ul className="ac-admin-list"><AdminAccount person={{...selected,...data.account}}
        actor={result.role} access={data.account??undefined}
        onModeration={refresh} onChange={change=>{changePerson(selected,change);refresh();}}
        onDeleted={()=>{setSelected(undefined);setDeleted(true);
-         setResult(old=>old&&({...old,people:old.people.filter(person=>person.handle!==selected.handle)}));}}/></ul>}/>;
+         setResult(old=>old&&({...old,people:old.people.filter(person=>person.handle!==selected.handle)}));}}/></ul>}/>}</WindowBox></>;
 }
 
 type AdminTab = "overview" | "accounts" | "mail" | "content" | "tools" | "database" | "support";
@@ -318,3 +309,4 @@ export function AdminPanel({ role }: { role: AdminRole }) {
     </div>)}
   </section>;
 }
+

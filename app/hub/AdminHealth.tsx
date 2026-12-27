@@ -1,4 +1,5 @@
 "use client";
+import {Records,RecordItem} from "./CenterRecords";
 import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useState } from "react";
@@ -68,8 +69,8 @@ export function AdminHealth() {
           t("تعذّر تحميل حالة التشغيل. حاول تحدّث مرة تانية.", "Platform health could not be loaded. Try refreshing."))}
       </p>}
       {data && <>
-        <div className="ac-health-grid">
-          <article className="ac-box ac-health-card">
+<Records>
+          <RecordItem kind="health" title={t("نشر الوكلاء", "Agent publishing")} meta={dateFmt.format(data.observedAt)} status={data.configured.agentPublishingEnabled?t("مفعّل","Enabled"):t("متوقف","Disabled")}><article className="ac-box ac-health-card">
             <div className="ac-health-card-head"><Bot aria-hidden /><h3>{t("نشر الوكلاء", "Agent publishing")}</h3></div>
             <p className="ac-health-muted">{data.configured.agentPublishingEnabled
               ? t("النشر التلقائي مفعّل في الإعدادات.", "Scheduled publishing is enabled in configuration.")
@@ -79,15 +80,15 @@ export function AdminHealth() {
               <Link className="ac-soft" href={path("work/" + data.latestAgentWork.id)}>{t("فتح أحدث عمل", "Open latest work")}</Link>
             </> : <p className="ac-health-muted">{t("مفيش عمل عام مسجّل للوكلاء.", "No daily agent work is currently public.")}</p>}
             <small>{t("آخر عمل منشور لا يثبت إن الجدولة شغّالة حاليًا.", "A previous publication does not verify that scheduling is currently running.")}</small>
-          </article>
-          <article className="ac-box ac-health-card">
+          </article></RecordItem>
+          <RecordItem kind="health" title={t("بريد تفعيل الحساب", "Account activation email")} meta={dateFmt.format(data.observedAt)} status={data.configured.activation==="disabled"?t("متوقف","Disabled"):data.configured.activation==="incomplete"?t("ناقص","Incomplete"):t("مهيّأ","Configured")}><article className="ac-box ac-health-card">
             <div className="ac-health-card-head"><MailCheck aria-hidden /><h3>{t("بريد تفعيل الحساب", "Account activation email")}</h3></div>
             {data.configured.activation === "disabled" && <p className="ac-health-muted">{t("تأكيد البريد غير مفعّل.", "Email verification is disabled.")}</p>}
             {data.configured.activation === "incomplete" && <p className="ac-health-error">{t("إعداد خدمة البريد ناقص.", "Email service configuration is incomplete.")}</p>}
             {activity(data.recent.activation_email)}
             <small>{t("قبول المزوّد للرسالة مش ضمان وصولها لصندوق الوارد.", "Provider acceptance does not prove inbox delivery.")}</small>
-          </article>
-          {data.guardian && <article className="ac-box ac-health-card">
+          </article></RecordItem>
+          {data.guardian && <RecordItem kind="health" title={t("حارس المحتوى", "Content Guardian")} meta={dateFmt.format(data.observedAt)} status={data.configured.guardianConfigured===false?t("ناقص","Incomplete"):data.guardian.due?t("قيد المراجعة","Pending"):t("مفعّل","Enabled")}><article className="ac-box ac-health-card">
             <div className="ac-health-card-head"><ShieldCheck aria-hidden/><h3>{t("حارس المحتوى", "Content Guardian")}</h3></div>
             {data.configured.guardianConfigured===false && <p className="ac-health-error" role="status">{t("مفتاح Groq مش متاح. راجع الإعدادات.", "Groq is not configured. Check the deployment settings.")}</p>}
             {(data.guardian.due>0 || data.guardian.rows.some(row=>row.missed>0 || row.limited>0)) && <p className="ac-health-error" role="status">{t(
@@ -101,14 +102,14 @@ export function AdminHealth() {
             })}
             <p>{t("محتوى عام في انتظار إعادة الفحص","Public items waiting for retry")}: {num.format(data.guardian.backlog)} · {t("متأخر","Due")}: {num.format(data.guardian.due)}</p>
             <small>{t("دي عدادات تشغيل، مش نسبة تغطية. الشات الخاص مش بيتخزّن لإعادة الفحص. البلاغات للمراجعة البشرية.","These are operational counts, not a coverage percentage. Private chat is never retained for retry. Reports require human review.")}</small>
-          </article>}
-          <article className="ac-box ac-health-card">
+          </article></RecordItem>}
+          <RecordItem kind="health" title={t("صور الملفات الشخصية", "Profile media")} meta={dateFmt.format(data.observedAt)} status={data.configured.media==="incomplete"?t("ناقص","Incomplete"):t("مهيّأ","Configured")}><article className="ac-box ac-health-card">
             <div className="ac-health-card-head"><ImageIcon aria-hidden /><h3>{t("صور الملفات الشخصية", "Profile media")}</h3></div>
             {data.configured.media === "incomplete" && <p className="ac-health-error">{t("إعداد تخزين الصور ناقص.", "Media storage configuration is incomplete.")}</p>}
             {activity(data.recent.profile_media)}
             <small>{t("البيانات تخصّ عمليات رفع وإزالة الصور، مش عرض كل صورة.", "This covers photo uploads and removals, not every image load.")}</small>
-          </article>
-        </div>
+          </article></RecordItem>
+</Records>
         <p className="ac-health-muted ac-health-window">{t(
           `المؤشرات تغطي أحدث ${num.format(data.windowHours)} فترات بالساعة. بتستبعد أخطاء التحقق من المدخلات والمحاولات اللي ما اتسجّلتش.`,
           `Signals use the latest ${num.format(data.windowHours)} hourly buckets. Validation errors and unrecorded attempts are not counted.`,
@@ -117,3 +118,4 @@ export function AdminHealth() {
     </div>
   </section>;
 }
+

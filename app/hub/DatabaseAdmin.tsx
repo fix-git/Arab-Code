@@ -1,4 +1,5 @@
 "use client";
+import {Records,RecordItem} from "./CenterRecords";
 import { withStatus } from "../../lib/error-status";
 import {useEffect,useState} from "react";
 import {Database,RefreshCw} from "lucide-react";
@@ -36,30 +37,20 @@ export default function DatabaseAdmin(){
   const refresh=()=>{setResult(undefined);setFailure(undefined);setStep(s=>s+1);};
   return <section className="ac-db-status">
     <div className="ac-box ac-db-header ac-admin-pane">
-      <div><h2><Database size={19} aria-hidden/> {t("ملخّص الفحص","Check summary")}</h2>
-        <p>{t("فحص للاتصال والبنية فقط. لا يقرأ بيانات الأعضاء، ولا يتحقق من سلامة البيانات أو النسخ الاحتياطية.","Connection and schema check only. It does not read member data or verify data integrity or backups.")}</p>
+      <div><h2><Database size={19} aria-hidden/> {t("فحص الاتصال","Check summary")}</h2>
+{result&&<small>{result.tables.filter(r=>r.state==="ready").length} / {result.tables.length} · {result.responseMs} ms · {new Date(result.checkedAt).toLocaleString()}</small>}
       </div>
       <button type="button" className="ac-soft" onClick={refresh} disabled={!result&&!failure}><RefreshCw size={15} aria-hidden/> {t("إعادة الفحص","Check again")}</button>
     </div>
     {!result&&!failure&&<AdminLoading en={en} variant="database"/>}
     {failure&&<p className="ac-box ac-db-error" role="alert">{withStatus(failure,failure===403?t("الفحص متاح لفريق الإدارة بس.","Only staff can view this check."):t("ماقدرناش نكمّل الفحص حاليًا. جرّب تاني.","The database check could not finish. Try again."))}</p>}
     {result&&<>
-      <div className="ac-db-metrics">
-        <div className="ac-box"><small>{t("الاتصال","Connection")}</small><strong>{t("استجاب للفحص","Responded to check")}</strong></div>
-        <div className="ac-box"><small>{t("زمن فحص البنية","Schema probe time")}</small><strong>{result.responseMs===0?t("أقل من ١ مللي ثانية","Less than 1 ms"):result.responseMs.toLocaleString(en?"en":"ar-EG")+" "+t("مللي ثانية","ms")}</strong></div>
-        <div className="ac-box"><small>{t("آخر فحص","Checked")}</small><time dateTime={new Date(result.checkedAt).toISOString()}>{new Date(result.checkedAt).toLocaleString(en?"en":"ar-EG")}</time></div>
-      </div>
-      <div className="ac-db-groups">
-        <section className="ac-box">
-          <h3>{t("الجداول الأساسية","Important tables")}</h3>
-          <ul>{result.tables.map(row=><li key={row.name}><code dir="ltr">{row.name}</code>{state(row.state)}</li>)}</ul>
-        </section>
-        <section className="ac-box">
-          <h3>{t("جاهزية البنية","Schema readiness")}</h3>
-          <p>{t("وجود عناصر البنية المتوقعة، مش سجل تنفيذ التحديثات.","Presence of expected schema objects, not migration history.")}</p>
-          <ul>{result.migrations.map(row=><li key={row.key}><span>{summary[row.key as keyof typeof summary]??row.key}</span>{state(row.state)}</li>)}</ul>
-        </section>
-      </div>
+<Records>
+
+{result.tables.map(row=><RecordItem key={"table-"+row.name} kind="db" title={row.name} meta={t("جدول","Table")} status={row.state==="ready"?t("موجود","Present"):t("ناقص","Missing")}><code>{row.name}</code>{state(row.state)}<p>{result.responseMs} ms · {new Date(result.checkedAt).toLocaleString()}</p></RecordItem>)}
+{result.migrations.map(row=><RecordItem key={"migration-"+row.key} kind="db" title={summary[row.key as keyof typeof summary]??row.key} meta={t("تحديث البنية","Migration")} status={row.state==="ready"?t("موجود","Present"):t("ناقص","Missing")}><code>{row.key}</code>{state(row.state)}</RecordItem>)}</Records>
+
     </>}
   </section>;
 }
+

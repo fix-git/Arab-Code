@@ -1,4 +1,5 @@
 "use client";
+import {Records,RecordItem,WindowBox} from "./CenterRecords";
 import { withStatus } from "../../lib/error-status";
 
 import { useEffect, useRef, useState } from "react";
@@ -184,7 +185,7 @@ export function AdminSupport() {
 
   return <section className="ac-support-panel">
     {decision.modal}
-    <div className="ac-box ac-admin-results ac-admin-pane ac-support-head">
+    <details className="cr-extra"><summary>{t("إعدادات الوارد","Inbox options")}</summary>
       <AdminBlockTitle icon={Inbox} title={t("صندوق الدعم", "Support inbox")}
         note={t("رسائل واردة لفريق الدعم. فتح الرسالة أو تغيير حالتها مش بيبعت ردّ.", "Incoming messages for the support team. Opening a message or changing its status never sends a reply.")}
       >
@@ -192,8 +193,8 @@ export function AdminSupport() {
           onClick={() => refresh()}><RefreshCw aria-hidden />{t("تحديث", "Refresh")}</button>
       </AdminBlockTitle>
       <p className="ac-support-hint">{t("عنوان استقبال الدعم: ", "Support address: ")}<bdi>{supportInboxAddress}</bdi></p>
-    </div>
-    <div className="ac-support-workspace" data-selected={!!selected}>
+    </details>
+    <div className="ac-support-workspace" data-selected="false">
       <section className="ac-support-list" aria-label={t("الرسائل الواردة", "Incoming messages")} aria-busy={!list}>
         {!list && !rows.length && <AdminLoading en={en} variant="rows" />}
         {!!list?.code && <div className="ac-box ac-admin-results">
@@ -202,25 +203,16 @@ export function AdminSupport() {
         </div>}
         {list && !list.code && !rows.length &&
           <AdminEmpty icon={Inbox} title={t("مفيش رسائل واردة لسه.", "No incoming messages yet.")} />}
-        {!!rows.length && <ul className="ac-support-rows">
-          {rows.map(row => <li key={row.id}>
-            <button type="button" className="ac-box ac-support-row" aria-current={selected === row.id || undefined}
-              data-status={row.status} disabled={saving} onClick={() => open(row.id)}
-              ref={element => { if (element) rowRefs.current.set(row.id, element); else rowRefs.current.delete(row.id); }}>
-              <span className="ac-support-row-main"><strong dir="auto">{row.subject || noSubject}</strong><bdi>{row.from}</bdi>
-                {dateOf(row.received)}</span>
-              <span className="ac-support-row-side">{badge(row.status)}<Forward aria-hidden /></span>
-            </button>
-          </li>)}
-        </ul>}
+{!!rows.length&&<Records>{rows.map(row=><RecordItem key={row.id} title={row.subject||noSubject} kind="support" meta={row.from+" · "+new Date(row.received).toLocaleDateString(en?"en":"ar-EG")} status={statuses[row.status]} disabled={saving} activate={()=>open(row.id)} buttonRef={el=>{if(el)rowRefs.current.set(row.id,el);else rowRefs.current.delete(row.id)}}/>)}</Records>}
+
         {!list && !!rows.length && <p role="status">{t("جارٍ تحميل الرسائل…", "Loading messages…")}</p>}
         {list?.next && <button type="button" className="ac-soft" onClick={() => refresh(list.next)} disabled={saving}>
           {t("تحميل رسائل أقدم", "Load older messages")}
         </button>}
       </section>
-      {selected && <section className="ac-box ac-admin-pane ac-support-detail" aria-labelledby="ac-support-message-title" aria-busy={!current || saving}>
+      {selected && <WindowBox title={t("رسالة الدعم","Support message")} close={back} locked={saving}><section className="ac-box ac-admin-pane ac-support-detail" aria-labelledby="ac-support-message-title" aria-busy={!current || saving}>
         <div className="ac-support-detail-toolbar">
-          <button className="ac-soft" type="button" onClick={back} disabled={saving}><Back aria-hidden />{t("رجوع للرسائل", "Back to messages")}</button>
+
           {ticket && badge(ticket.status)}
         </div>
         <h3 id="ac-support-message-title" ref={heading} tabIndex={-1} dir="auto">{ticket?.subject || selectedRow?.subject || noSubject}</h3>
@@ -249,7 +241,8 @@ export function AdminSupport() {
           {feedback && <p role="status">{feedback}</p>}
           {actionError && <p role="alert">{actionError}</p>}
         </>}
-      </section>}
+      </section></WindowBox>}
     </div>
   </section>;
 }
+
