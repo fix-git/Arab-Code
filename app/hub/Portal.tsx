@@ -48,6 +48,7 @@ import { usePreferences } from "../Preferences";
 import { PlatformBrand } from "./PlatformBrand";
 import { pages, type Run } from "./pages";
 import {CommentHost} from "./Comments";
+import {useSocial, Engagement, rank} from "./Engagement";
 import {Back,Timeline,TimelinePreferences} from "./Timeline";
 import { Art, Grid, Empty, titleOf, PinAccess } from "./Components";
 import { types, kinds, type Snapshot, type Work } from "../../lib/hub";
@@ -225,7 +226,8 @@ export default function Portal({
     window.addEventListener("arab-member-settings", refresh);
     return () => window.removeEventListener("arab-member-settings", refresh);
   }, [router]);
-  const { data, run } = useReactions(base, send);
+  const social=useSocial(base,slug,id||me.handle);
+  const { data, run } = useReactions(social.data, send, base);
   const { works } = data;
   const unseen = events.filter((e) => e.stamp > me.seen).length;
   const avatar = <Avatar person={me} />;
@@ -417,6 +419,7 @@ export default function Portal({
     const other = handle === "arabcode" ? base.team : people.find((p) => p.handle === handle);
     const owner = handle === me.handle;
     const items = published.filter((w) => w.handle === handle);
+    const shares=published.filter(w=>w.via===handle&&w.handle!==handle).sort((a,b)=>(b.repostTime||0)-(a.repostTime||0));
     const likes = items.reduce((sum, w) => sum + w.likes, 0);
     const following = followIntent ?? !!other?.following;
     const followers =
@@ -472,6 +475,7 @@ export default function Portal({
               verification={other?.displayName ? other.verification : undefined} viewer={me.handle} run={run} followers={followers} following={(owner ? me.followingCount : other?.followingCount) ?? 0} likes={likes} published={items.length} />
           </div>
         </section>
+        {!!shares.length&&<><h2>{t("إعادات النشر","Reposts")}</h2>{grid(shares)}</>}
         {items.length ? (
           grid(items)
         ) : (
@@ -578,15 +582,17 @@ export default function Portal({
                 ...all,
                 ["post", t("النقاشات", "Discussions")],
                 ["following", t("أتابعهم", "Following")],
+                ["hot",t("الأكثر تفاعلًا","Trending")],
+                ["new",t("الأحدث","Latest")],
               ])}
               {feed(
-                [...pins, ...published.filter(w => !w.pinned)]
+                (filter==="new"?[...pins,...published.filter(w=>!w.pinned).sort((a,b)=>Math.max(b.updated,b.repostTime||0)-Math.max(a.updated,a.repostTime||0))]:rank(published,filter==="hot"?0:social.now))
                   .filter((w) =>
                     filter === "following"
-                      ? people.some((p) => p.handle === w.handle && p.following)
-                      : byType(w),
+                      ? people.some((p) => (p.handle === w.handle||p.handle===w.via) && p.following)
+                      : filter==="hot"||filter==="new"||byType(w),
                   )
-                  .slice(0, 30),
+                  ,
               )}
             </div>
           </section>
@@ -715,7 +721,7 @@ export default function Portal({
     <div
       className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest") + (showDock ? " ac-has-dock" : "")}
     >
-      <TimelinePreferences viewer={me.handle}><PinAccess.Provider value={adminRole === "owner" || adminRole === "moderator"}>
+      <Engagement.Provider value={social.controls}><TimelinePreferences viewer={me.handle}><PinAccess.Provider value={adminRole === "owner" || adminRole === "moderator"}>
       <CommentHost sources={sources} data={data} run={run} workId={slug==="work"?id:""}>
       {member && <aside className="ac-side">{side}</aside>}
       <dialog
@@ -876,7 +882,7 @@ export default function Portal({
         </div>
       </dialog>
       </CommentHost>
-      </PinAccess.Provider></TimelinePreferences>
+      </PinAccess.Provider></TimelinePreferences></Engagement.Provider>
       {message && (
         <div className="ac-toast" role="alert">
           {message}

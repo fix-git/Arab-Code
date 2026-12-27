@@ -20,6 +20,7 @@ export type DocumentData = {
 };
 export type Verification = "none" | "standard" | "pro";
 export type Work = Omit<DocumentData, "files"> & Identity & {
+  views?: number; reposts?: number; reposted?: number; via?: string; repostTime?: number;
   id: string;
   live: number;
   pinned: number;

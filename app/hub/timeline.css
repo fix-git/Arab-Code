@@ -40,3 +40,27 @@
 .tl-grip:before{content:"";width:42px;height:4px;border-radius:6px;background:var(--sub)}
 @media(prefers-reduced-motion:no-preference){.tl-menu[open]{animation:tl-in .24s ease-out}@keyframes tl-in{from{transform:translateY(110%)}}}
 @media(max-width:520px){.tl-post{grid-template-columns:36px minmax(0,1fr);gap:8px;padding-inline:0}.ac .tl-post>a .ac-avatar{width:36px;height:36px}.tl-who,.tl-who>a{gap:4px}.tl-who>a>bdi{font-size:13px}.tl-copy{font-size:15px}.ac .tl-actions>:is(a,button,span){min-width:20px;gap:3px;font-size:12px}.ac .tl-actions :is(svg,.bookmark){width:16px;height:16px}}
+
+/* Override the portal-wide flex rule for anchors inside the timeline. */
+.ac .tl-post .tl-content{display:block;width:100%;min-width:0}
+.ac .tl-content>.tl-copy{width:100%;white-space:normal;overflow-wrap:anywhere}
+.ac .tl-content>span{width:100%;line-height:1.65;overflow-wrap:anywhere;text-align:start}
+.ac .tl-body{min-width:0}
+.ac .tl-content .ac-art{display:flex;width:100%;max-width:100%;height:auto;aspect-ratio:16/9}
+.ac .tl-content .ac-art:not(.ac-cover){display:block}
+.ac .tl-body .tl-who>a{display:flex;gap:5px;flex:1;min-width:0;align-items:center}
+.ac .tl-who>a>bdi{flex:1;text-align:start;direction:ltr;flex:0 1 auto}
+.ac .tl-who strong{max-width:58%;min-width:0}
+.ac .tl-who time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ac .tl-post .tl-via{grid-column:1/-1;color:var(--sub);font-size:13px;gap:6px}
+.tl-feed{margin-top:12px}
+.ac .tl-actions button.tl-repeat[aria-pressed=true] svg{fill:none}
+.ac .tl-actions .tl-menu{font-size:15px}
+.ac .tl-share>div{padding-inline:0}
+.ac .tl-share .tl-scroll{overflow-x:auto;display:flex;scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding:2px 10px 8px;scrollbar-width:thin;gap:4px}
+.ac .tl-share .tl-scroll>:is(button,a){display:flex;flex:0 0 78px;scroll-snap-align:start;flex-direction:column;align-items:center;justify-content:flex-start;font-size:13px;line-height:1.5;gap:8px;font-weight:500;height:auto;padding:0;border:0;background:none;white-space:nowrap;color:var(--ink)}
+.tl-scroll i{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:700 24px Arial;background:#414348;color:white}
+.ac .tl-scroll i svg{width:23px;height:23px}
+.ac .tl-share{padding-bottom:env(safe-area-inset-bottom)}
+html:has(.tl-menu[open]){overflow:hidden}
+@media(max-width:420px){.ac .tl-actions>:is(button,span){font-size:11.5px;gap:2px}.ac .tl-who time{font-size:11px}.ac .tl-who .ac-pin,.ac .tl-who .tl-options{width:27px;min-width:25px}}

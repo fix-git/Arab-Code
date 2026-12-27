@@ -739,7 +739,7 @@ function Sheet({
         <div className="cm-context" onClick={e=>e.stopPropagation()}>
           {work.kind!=="post"&&sources?<Art w={work} sources={sources}/>:
            <><strong dir="auto">{titleOf(work,en)}</strong>
-           <div dir="auto">{work.summary.replace(/^#+\s*|\*\*/gm,"")}</div></>}
+           <div dir="auto">{work.summary.replace(/\n{3,}/g,"\n\n").replace(/^#+\s*|\*\*/gm,"")}</div></>}
         </div>
       </div>
       <div className="cm-panel">

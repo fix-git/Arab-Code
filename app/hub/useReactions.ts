@@ -23,12 +23,12 @@ function apply(work: Work, flag: Flag, value: boolean) {
 }
 
 // One in-flight write per target. Collapse further taps to the most recent intent.
-export function useReactions(base: Snapshot, send: Run) {
+export function useReactions(base: Snapshot, send: Run, source: Snapshot = base) {
   const jobs = useRef(new Map<string, Change>());
   const [overlays, update] = useState<Map<string, Change>>(new Map());
-  const previous = useRef(base);
-  if (previous.current !== base) {
-    previous.current = base;
+  const previous = useRef(source);
+  if (previous.current !== source) {
+    previous.current = source;
     update(new Map(jobs.current));
   }
   function draw(key: string, change: Change) {

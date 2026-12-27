@@ -7,6 +7,7 @@ import { exploreKinds, type ExploreKind, type ExplorePage, type ExploreSort } fr
 import { types, type Snapshot } from "../../lib/hub";
 import { CommentHost } from "./Comments";
 import { useText } from "./Components";
+import { Engagement,useSocial } from "./Engagement";
 import { Timeline } from "./Timeline";
 import type { Run } from "./pages";
 import { useReactions } from "./useReactions";
@@ -37,7 +38,8 @@ export function Explore({ base, sources, send, pinnedPosts }: { pinnedPosts?: Re
     return page?.items.filter(w => !pinned.has(w.id)) ?? absent;
   }, [page, base.works, includePins]);
   const shown = useMemo(() => ({ ...base, works: items }), [base, items]);
-  const { data, run } = useReactions(shown, send);
+  const social=useSocial(shown,"explore");
+  const { data, run } = useReactions(social.data, send, shown);
   const labels = types(t);
   const forward = en ? ChevronRight : ChevronLeft;
   const backward = en ? ChevronLeft : ChevronRight;
@@ -119,7 +121,7 @@ export function Explore({ base, sources, send, pinnedPosts }: { pinnedPosts?: Re
         <SearchX aria-hidden />
         <p role="status">{t("مفيش أعمال مطابقة.", "No matching works.")}</p>
       </div> : <CommentHost sources={sources} data={data} run={run} workId="">
-        <Timeline items={data.works} sources={sources} run={run}/>
+        <Engagement.Provider value={social.controls}><Timeline items={data.works} sources={sources} run={run}/></Engagement.Provider>
       </CommentHost>}
     </div>
     {(trail.length > 0 || page?.next) && <nav className="ac-explore-pager" aria-label={t("صفحات الاستكشاف", "Explore pages")}>

@@ -1,13 +1,15 @@
 "use client";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Ban, ChartNoAxesColumn, ChevronLeft, ChevronRight, EllipsisVertical, Frown, Repeat2, Share2, VolumeX} from "lucide-react";
+import {Ban, ChartNoAxesColumn, ChevronLeft, ChevronRight, EllipsisVertical, Frown, Repeat2, VolumeX} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {types,type Work} from "../../lib/hub";
 import {Art,CommentButton,MarkButton,PinButton,PinnedBadge,titleOf,useText} from "./Components";
 import {Avatar} from "./Avatar";
 import {AccountName} from "./AccountName";
 import type {Run} from "./pages";
+import {Engagement,useImpression} from "./Engagement";
+import {SocialSheet} from "./SocialSheet";
 import "./timeline.css";
 
 const Local=createContext<{rules:string[];change:(key:string)=>void;scope:string}>({rules:[],change:()=>{},scope:""});
@@ -45,25 +47,23 @@ export function Options({w}:{w:Work}){
  <small>{t("تصفية المنشورات على هذا الجهاز فقط","Filters posts on this device only")}</small></div></dialog></>
 }
 function Views({w,detail}:{w:Work;detail:boolean}){
- const {scope}=useContext(Local),{t}=useText(),[count,set]=useState(0),last=useRef("");
- const key=scope+"views:"+w.id;
- useEffect(()=>{try{let n=Number(localStorage.getItem(key)||0);if(detail&&last.current!==key){last.current=key;localStorage.setItem(key,String(++n))}set(n)}catch{}},[key,detail]);
- const label=t("مشاهداتك على هذا الجهاز","Your views on this device");
- return <span className="tl-views" title={label} aria-label={label+" "+count}>{detail?count+" "+label:<><ChartNoAxesColumn/>{count}</>}</span>
+ const {t}=useText(),label=t("مشاهدة","views");
+ return <span className="tl-views" title={label} aria-label={label+" "+(w.views??"–")}>{detail?(w.views??"–")+" "+label:<><ChartNoAxesColumn/>{w.views??"–"}</>}</span>
 }
 export function Actions({w,run,detail=false}:{w:Work;run:Run;detail?:boolean}){
- const {t,path,en}=useText(),[msg,set]=useState("");
- const href=path("work/"+encodeURIComponent(w.id));
- async function share(){
-  const url=new URL(href,location.origin).href;
-  try{if(navigator.share)return await navigator.share({title:titleOf(w,en),url});
-   await navigator.clipboard.writeText(url);set(t("تم نسخ الرابط","Link copied"));setTimeout(()=>set(""),2500)
-  }catch(err){if((err as Error).name!=="AbortError")window.prompt(t("انسخ الرابط","Copy link"),url)}
+ const {t,path,en}=useText(),[msg,set]=useState(""),[busy,wait]=useState(false);
+ const social=useContext(Engagement),router=useRouter(),ref=useImpression(w.id);
+ const label=w.reposted?t("إلغاء إعادة النشر","Undo repost"):t("إعادة نشر","Repost");
+ async function repost(){
+  if(!social?.account)return router.push(path("login"));
+  wait(true);set("");
+  try{await social.repost(w.id,!w.reposted)}
+  catch{set(t("تعذرت إعادة النشر. حاول مجددًا.","Repost failed. Try again."))}
+  finally{wait(false)}
  }
- const quote=t("إعادة النشر مع تعليق","Quote post");
  return <>{detail&&<div className="tl-date"><time suppressHydrationWarning>{new Date(w.updated).toLocaleString(en?"en":"ar-EG",{dateStyle:"medium",timeStyle:"short"})}</time> · <Views w={w} detail/></div>}
- <div className="tl-actions"><CommentButton w={w}/><Link title={quote} aria-label={quote} href={path("studio/post")+"?quote="+encodeURIComponent(w.id)}><Repeat2/></Link>
- <MarkButton w={w} run={run} like/>{!detail&&<Views w={w} detail={false}/>}<MarkButton w={w} run={run}/><button onClick={share} aria-label={t("مشاركة","Share")}><Share2/></button></div>
+ <div className="tl-actions" ref={ref}><CommentButton w={w}/><button className="tl-repeat" disabled={busy} title={label} aria-pressed={!!w.reposted} aria-label={label} onClick={repost}><Repeat2/>{w.reposts??"–"}</button>
+ <MarkButton w={w} run={run} like/>{!detail&&<Views w={w} detail={false}/>}<MarkButton w={w} run={run}/><SocialSheet w={w}/></div>
  {msg&&<small role="status">{msg}</small>}</>
 }
 export function Back(){
@@ -80,10 +80,11 @@ export function Timeline({items,sources,run}:{items:Work[];sources:string[];run:
  return <div className="tl-feed">{items.slice(0,limit).map(w=>{
  const href=path("work/"+w.id),user=path("u/"+w.handle);
  return <Filtered w={w} key={w.id}><article className="tl-post">
+ {w.via&&<Link className="tl-via" href={path("u/"+w.via)}><Repeat2/>{t("أعاد النشر","Reposted by")} <bdi>@{w.via}</bdi></Link>}
  {!!w.pinned&&<div className="tl-pin"><PinnedBadge w={w}/></div>}
  <Link href={user} aria-label={w.handle}><Avatar person={w}/></Link>
  <div className="tl-body"><div className="tl-who"><Link href={user}><strong><AccountName name={w.displayName||w.handle} verification={w.displayName?w.verification:undefined}/></strong><bdi dir="ltr">@{w.handle}</bdi></Link>
- <time suppressHydrationWarning>{new Date(w.updated).toLocaleDateString(en?"en":"ar-EG",{day:"numeric",month:"short"})}</time>
+ <time suppressHydrationWarning>· {new Date(w.updated).toLocaleDateString(en?"en":"ar-EG",{day:"numeric",month:"numeric"})}</time>
  <PinButton w={w} run={run}/><Options w={w}/></div>
  <Link href={href} className="tl-content" onClick={()=>{try{sessionStorage.setItem("ac-feed-return",href)}catch{}}}><div dir="auto" className="tl-copy"><b>{titleOf(w,en)}</b>{w.summary&&<> — {w.kind==="post"?w.summary.replace(/!?(?:\[([^\]]+)\])\([^)]+\)/g,"$1").replace(/^#+\s*|\*\*|`/gm,""):w.summary}</>}</div>
  <span>{w.kind==="post"?t("قراءة المزيد","Read more"):types(t)[w.kind]+(w.tech?" · "+w.tech:"")}{w.price>0&&<bdi> · ${w.price}</bdi>}</span>

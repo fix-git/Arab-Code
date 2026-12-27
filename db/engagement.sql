@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS post_views(
+ item TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+ viewer TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ day INTEGER NOT NULL, PRIMARY KEY(item,viewer,day)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS post_views_user ON post_views(viewer,item);
+CREATE TABLE IF NOT EXISTS post_reposts(
+ item TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+ uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ stamp INTEGER NOT NULL, PRIMARY KEY(item,uid)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS post_reposts_user ON post_reposts(uid,stamp DESC);
+CREATE INDEX IF NOT EXISTS post_reposts_recent ON post_reposts(stamp DESC);
