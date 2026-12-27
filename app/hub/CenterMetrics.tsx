@@ -46,7 +46,7 @@ export function CenterMetrics({overview,open}:{overview:{users:number;reports:nu
       <option value="7">{t("آخر ٧ أيام","Last 7 days")}</option><option value="30">{t("آخر ٣٠ يومًا","Last 30 days")}</option></select></div>
       {failed?<button className="ac-soft" onClick={()=>{fail(false);retry(rev+1)}}>{t("إعادة المحاولة","Retry")}</button>:!data?<div className="cd-wait" aria-busy="true"/>:<>
       <p><strong>{series.reduce((x,y)=>x+y,0)}</strong> {t("تفاعلًا","interactions")}</p>
-      <svg className="cd-graph" dir="ltr" viewBox="0 0 480 150" preserveAspectRatio="none" role="img" aria-label={t("الإعجابات والتعليقات والحفظ وإعادة النشر","Likes, comments, saves and reposts")}>
+      <svg className="cd-graph" viewBox="0 0 480 150" preserveAspectRatio="none" role="img" aria-label={t("الإعجابات والتعليقات والحفظ وإعادة النشر","Likes, comments, saves and reposts")}>
        <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#cc785c" stopOpacity=".42"/><stop offset="1" stopColor="#cc785c" stopOpacity="0"/></linearGradient></defs>
        {[10,54,98,142].map(y=><path key={y} d={"M5 "+y+"h470"} stroke="var(--border)" strokeDasharray="4 5" strokeWidth="1"/>)}
        <polygon points={"5,150 "+line+" 475,150"} fill={"url(#"+id+")"}/>
