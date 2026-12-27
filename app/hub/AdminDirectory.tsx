@@ -126,3 +126,14 @@ export function AdminDossier({handle,back,controls}:{handle:string;back:()=>void
     </>}
   </section>;
 }
+
+export function RecentDecisions({open}:{open:()=>void}) {
+  const {t}=useText();
+  const {data,error,retry}=useRead<{audit:AuditRow[]}>("audit","");
+  return <section className="ac-box ac-admin-results">
+    <div className="ac-between"><h3>{t("آخر القرارات","Recent decisions")}</h3>
+      <button type="button" className="ac-soft" onClick={open}>{t("السجل الكامل","Full log")}</button>
+    </div>
+    {data&&!error?<Actions rows={data.audit.slice(0,3)}/>:<ReadState {...{error,retry}} variant="audit"/>}
+  </section>;
+}

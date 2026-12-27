@@ -9,7 +9,7 @@ import { useDecision } from "../Decision";
 import { AdminBlockTitle, AdminEmpty } from "./AdminSurface";
 import { AdminLoading, type AdminLoadingVariant } from "./AdminLoading";
 import { AdminCharts } from "./AdminCharts";
-import { AdminPlatformAnalytics, PlatformTotals } from "./AdminPlatformOverview";
+import { ActivityFigure, AdminPlatformAnalytics, PlatformTotals } from "./AdminPlatformOverview";
 import type { PlatformAnalytics } from "../../lib/platform-analytics";
 import type { AdminRole } from "../../lib/auth/admin";
 
@@ -137,13 +137,14 @@ export function AdminOverview({ open }: { open: (target: "accounts" | "content" 
   ] as const;
   return <>
     <PlatformTotals values={overview} open={open} />
-    <section aria-label={t("طابور الإشراف","Moderation queue")} className="ac-admin-queue">
-      {tasks.map(([label, note, value, Icon, target, kind]) => <button type="button" className="ac-box ac-admin-metric" data-metric={kind} key={kind} onClick={() => open(target)}>
-        <span className="ac-admin-metric-top"><Icon aria-hidden /><Arrow aria-hidden /></span>
-        <strong>{Number.isFinite(value) ? numbers.format(value) : "—"}</strong>
-        <b>{label}</b><span className={"ac-admin-metric-note"+(kind==="review"&&detail?" ac-admin-review-counts":"")}>{note}</span>
+    <div className="center-dash">
+    {detail && detail.days.length>0 && <ActivityFigure days={detail.days}/>}
+    <section className="ac-box center-queue"><h3>{t("تحتاج إلى مراجعة","Needs attention")}</h3>
+      {tasks.map(([label, note, value, Icon, target, kind]) => <button type="button" className="center-task" data-metric={kind} key={kind} onClick={() => open(target)}>
+        <span><Icon aria-hidden /></span><div><b>{label}</b><small>{note}</small></div>
+        <strong>{Number.isFinite(value)?numbers.format(value):"—"}</strong><Arrow aria-hidden/>
       </button>)}
-    </section>
+    </section></div>
     {detail ? <AdminPlatformAnalytics data={detail} live={overview.live} /> :
       analytics.failure || analytics.data ? <>
         <div className="ac-box ac-overview-fallback">

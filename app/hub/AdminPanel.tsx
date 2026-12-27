@@ -11,9 +11,9 @@ import { AccountModeration, AdminContent, AdminOverview, AdminReports, type Mode
 import AdminDeleteAccount from "./AdminDeleteAccount";
 import { AdminMail } from "./AdminMail";
 import { AdminSupport } from "./AdminSupport";
-import { AdminGeometry } from "./AdminCharts";
+import { LayoutGrid, X } from "lucide-react";
 import { AdminLoading } from "./AdminLoading";
-import { AdminAudit, AdminDossier } from "./AdminDirectory";
+import { AdminAudit, AdminDossier, RecentDecisions } from "./AdminDirectory";
 import { AdminAppeals } from "./AdminAppeals";
 import { AdminBlockTitle, AdminEmpty } from "./AdminSurface";
 import DatabaseAdmin from "./DatabaseAdmin";
@@ -21,6 +21,7 @@ import { AdminHealth } from "./AdminHealth";
 import FeaturedWorksAdmin from "./FeaturedWorksAdmin";
 import "./admin-panel.css";
 import "./admin-suite.css";
+import "./admin-center.css";
 
 function errorMessage(status: number, en: boolean) {
   const messages = en
@@ -150,6 +151,7 @@ function AdminAccounts() {
     setPending(true);
     setError("");
     setDeleted(false);
+    setFilter("");
     setResult(undefined);
     setSelected(undefined);
     try {
@@ -174,6 +176,8 @@ function AdminAccounts() {
     setResult(old=>old&&({...old,people:old.people.map(entry=>entry.handle===person.handle?{...entry,...change}:entry)}));
     setSelected(old=>old?.handle===person.handle?{...old,...change}:old);
   };
+  const [filter, setFilter] = useState("");
+  const people = result?.people.filter(p=>!filter || p.role===filter || p.verification===filter) ?? [];
   const searchForm=<>
       {deleted && <p className="ac-box ac-admin-note" role="status">{t("تم حذف الحساب.","Account deleted.")}</p>}
 
@@ -195,13 +199,19 @@ function AdminAccounts() {
           <>
             <div className="ac-admin-results-head" role="status">
               <strong>{result.people.length ? t("نتائج البحث", "Search results") : t("مفيش حسابات مطابقة.", "No matching accounts.")}</strong>
-              {result.people.length > 0 && <small>{new Intl.NumberFormat(en ? "en" : "ar-EG").format(result.people.length)}</small>}
+              {result.people.length > 0 && <small>{new Intl.NumberFormat(en ? "en" : "ar-EG").format(people.length)}</small>}
             </div>
-            {result.people.length > 0 && <ul className="ac-admin-list">
-              {result.people.map(person => (
+            {result.people.length>0 && <select className="center-filter" aria-label={t("تصفية النتائج","Filter results")} value={filter} onChange={e=>setFilter(e.target.value)}>
+              <option value="">{t("كل النتائج","All results")}</option>
+              <option value="member">{t("الأعضاء","Members")}</option><option value="moderator">{t("المشرفون","Moderators")}</option>
+              <option value="owner">{t("المالك","Owner")}</option><option value="standard">{t("توثيق عادي","Standard badge")}</option><option value="pro">{t("توثيق احترافي","Pro badge")}</option>
+            </select>}
+            {filter && !people.length && <p role="status">{t("لا توجد نتائج لهذا الفلتر","No matches for this filter")}</p>}
+            {people.length > 0 && <ul className="ac-admin-list center-directory">
+              {people.map(person => (
                 <li key={person.handle} className="ac-box ac-admin-account-top ac-admin-account-result">
                   <Link href={path("u/"+person.handle)}><Byline person={person}/></Link>
-                  <button type="button" className="ac-soft" onClick={()=>setSelected(person)}>{t("إدارة الحساب","Manage account")}</button>
+                  <small>{person.role==="owner"?t("مالك","Owner"):person.role==="moderator"?t("مشرف","Moderator"):person.role==="official"?t("رسمي","Official"):t("عضو","Member")}</small><button type="button" className="ac-soft" onClick={()=>setSelected(person)}>{t("إدارة الحساب","Manage account")}</button>
                 </li>
               ))}
             </ul>}
@@ -232,7 +242,7 @@ function SectionButtons<T extends string>({value,choose,options}:{value:T;choose
   if(options.length<2) return null;
   return <nav aria-label={t("عرض القسم", "Section view")} className="ac-admin-nav ac-admin-subnav">
     {options.map(([key,label])=><button type="button" className="ac-soft" aria-pressed={value===key}
-      key={key} onClick={()=>choose(key)}>{label}</button>)}
+      key={key} onClick={e=>{choose(key);e.currentTarget.scrollIntoView({inline:"center",block:"nearest"})}}>{label}</button>)}
   </nav>;
 }
 
@@ -240,6 +250,7 @@ export function AdminPanel({ role }: { role: AdminRole }) {
   const { t, en } = useText();
   const id = useId();
   const [tab, select] = useState<AdminTab>("overview");
+  const chooser = useRef<HTMLDialogElement>(null);
   const [accountsOpened, setAccountsOpened] = useState(false);
   const [accountSection, setAccountSection] = useState<"search"|"appeals">("search");
   const [contentSection, setContentSection] = useState<"review"|"reports"|"featured"|"appeals">("review");
@@ -260,6 +271,12 @@ export function AdminPanel({ role }: { role: AdminRole }) {
   function activate(next: AdminTab) {
     if (next === "accounts") setAccountsOpened(true);
     select(next);
+    const button = buttons.current[next];
+    if (button) {
+      const bar = button.parentElement!;
+      const rect = button.getBoundingClientRect();
+      bar.scrollBy({left: rect.left + rect.width/2 - bar.getBoundingClientRect().left - bar.clientWidth/2, behavior:"instant"});
+    }
   }
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     const index = options.findIndex(option => option[0] === tab);
@@ -274,7 +291,7 @@ export function AdminPanel({ role }: { role: AdminRole }) {
     activate(options[next][0]);
     buttons.current[options[next][0]]?.focus();
   }
-  return <section className="ac-admin-panel" data-staff-role={role}>
+  return <section className="ac-admin-panel ac-center" data-staff-role={role}>
     <div className="ac-admin-tabbar" role="tablist" aria-label={t("أقسام الإدارة", "Administration sections")} onKeyDown={navigate}>
       {options.map(([key, label, Icon]) => <button key={key} className="ac-admin-tab" type="button"
         ref={element => { buttons.current[key] = element; }}
@@ -283,25 +300,25 @@ export function AdminPanel({ role }: { role: AdminRole }) {
         <Icon aria-hidden /> <span>{label}</span>
       </button>)}
     </div>
-    {options.map(([key, label, Icon, description]) => <div key={key} className="ac-admin-body" data-admin-section={key} role="tabpanel" aria-labelledby={id + "-" + key}
+    <dialog className="center-jump" ref={chooser} aria-label={t("الأقسام","Sections")} onClick={e=>{if(e.target===e.currentTarget)chooser.current?.close()}}>
+      <div><button type="button" className="ac-icon" aria-label={t("إغلاق","Close")} onClick={()=>chooser.current?.close()}><X/></button>
+      {options.map(([key,label,Icon])=><button className="center-link" type="button" key={key} aria-current={tab===key?"page":undefined} onClick={()=>{chooser.current?.close();activate(key);buttons.current[key]?.focus({preventScroll:true})}}><Icon/>{label}</button>)}</div>
+    </dialog>
+    {options.map(([key, label]) => <div key={key} className="ac-admin-body" data-admin-section={key} role="tabpanel" aria-labelledby={id + "-" + key}
       id={id + "-panel-" + key} hidden={key !== active[0]} tabIndex={0}>
       {(key === active[0] || (key === "accounts" && accountsOpened)) && <>
-        <header className="ac-box ac-admin-hero" data-overview={key==="overview"||undefined}>
-          <div className="ac-admin-intro-icon"><Icon aria-hidden /></div>
-          <div className="ac-admin-hero-copy">
-            <small className="ac-admin-kicker">ARAB CODE<span aria-hidden="true"> / </span>{key==="overview"?t("الإدارة","ADMIN"):label}</small>
-            <h2>{key==="overview"?(role==="owner"?t("مركز إدارة عرب كود","Arab Code administration"):t("مركز الإشراف","Moderation workspace")):label}</h2>
-            <p>{key==="overview"&&role==="moderator"?t("راجع البلاغات والأعمال المعلّقة وادخل لحسابات الأعضاء من مكان واحد.","Review reports, pending work, and member accounts in one place."):description}</p>
-          </div>
-          <small className="ac-admin-scope"><ShieldCheck aria-hidden />{role === "owner" ? t("المالك", "Owner") : t("مشرف", "Moderator")}</small>
-          <AdminGeometry variant={key} />
-        </header>
+        <div className="center-heading">
+          <h2>{label}</h2>
+          <small><ShieldCheck/>{role==="owner"?t("المالك","Owner"):t("مشرف","Moderator")}</small>
+          <button className="ac-soft" type="button" onClick={()=>chooser.current?.showModal()}><LayoutGrid/>{t("الأقسام","Sections")}</button>
+        </div>
         {key === "overview" && <AdminOverview open={target => {
           const page=target==="reports"?"content":target;
           if(target==="reports"||target==="content") setContentSection(target==="reports"?"reports":"review");
           if(target==="accounts") setAccountSection("search");
           activate(page); buttons.current[page]?.focus();
         }} />}
+        {key==="overview" && <RecentDecisions open={()=>{setToolsSection("audit");activate("tools");buttons.current.tools?.focus()}}/>}
         {key === "accounts" && <>
           <SectionButtons value={accountSection} choose={setAccountSection}
             options={[["search",t("بحث وإدارة","Search and manage")],["appeals",t("استئنافات الحسابات","Account appeals")]]} />

@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowUpLeft, ArrowUpRight, BarChart3, Layers3, UsersRound, type LucideIcon } from "lucide-react";
+import { Flag, EyeOff, BarChart3, Layers3, UsersRound, type LucideIcon } from "lucide-react";
 import { useText } from "./Components";
 import type { PlatformAnalytics } from "../../lib/platform-analytics";
 import "./admin-platform-overview.css";
 
-type Target = "accounts" | "content";
-type Snapshot = { users: number; works: number; live: number };
+type Target = "accounts" | "content" | "reports";
+type Snapshot = { reports:number; users: number; works: number; live: number };
 type CountRow = { label: string; amount: number; tone: string };
 
 function FigureTitle({ icon: Icon, title, note }: { icon: LucideIcon; title: string; note: string }) {
@@ -18,18 +18,19 @@ function FigureTitle({ icon: Icon, title, note }: { icon: LucideIcon; title: str
 
 export function PlatformTotals({ values, open }: { values: Snapshot; open: (target: Target) => void }) {
   const { t, en } = useText();
-  const Arrow = en ? ArrowUpRight : ArrowUpLeft;
+
   const fmt = new Intl.NumberFormat(en ? "en" : "ar-EG");
   const items = [
     { label: t("إجمالي الحسابات", "Total accounts"), value: values.users, target: "accounts" },
     { label: t("أعمال متاحة للعامة", "Public work"), value: values.live, target: "content" },
     { label: t("أعمال مخفية أو بانتظار قرار", "Hidden work or awaiting review"), value: Math.max(0, values.works - values.live), target: "content" },
+    {label:t("بلاغات مفتوحة","Open reports"),value:values.reports,target:"reports"},
   ] as const;
   return <section className="ac-box ac-overview-totals" aria-label={t("ملخص المنصة", "Platform totals")}>
-    {items.map(({ label, value, target }) => <button type="button" key={label} className="ac-overview-total"
+    {items.map(({ label, value, target },i) => {const Icon=[UsersRound,Layers3,EyeOff,Flag][i];return <button type="button" key={label} className="ac-overview-total"
       onClick={() => open(target)}>
-      <span>{label}</span><strong>{Number.isFinite(value) ? fmt.format(value) : "—"}</strong><Arrow aria-hidden />
-    </button>)}
+      <span>{label}</span><strong>{Number.isFinite(value) ? fmt.format(value) : "—"}</strong><Icon aria-hidden />
+    </button>})}
   </section>;
 }
 
@@ -60,7 +61,7 @@ function SplitFigure({ icon, title, note, rows }: {
   </figure>;
 }
 
-function ActivityFigure({ days }: { days: PlatformAnalytics["days"] }) {
+export function ActivityFigure({ days }: { days: PlatformAnalytics["days"] }) {
   const { t, en } = useText();
   const locale = en ? "en" : "ar-EG";
   const count = new Intl.NumberFormat(locale);
@@ -81,19 +82,18 @@ function ActivityFigure({ days }: { days: PlatformAnalytics["days"] }) {
       <span><i data-tone="updates" aria-hidden />{updates} · <b>{count.format(sum[1])}</b></span>
     </div>
     {max === 0 ? <p className="ac-overview-note">{t("مفيش نشاط مسجّل ضمن المؤشرين في الفترة دي.", "No activity was recorded for either measure in this period.")}</p> :
-      <div className="ac-overview-bars" dir="ltr" aria-hidden="true">
-        {days.map(day => {
-          const a = day.registrations / max * 73;
-          const b = day.publicUpdates / max * 73;
-          return <div key={day.day} className="ac-overview-bar-day">
-            <svg viewBox="0 0 40 76" preserveAspectRatio="none">
-              <path d="M0 1h40M0 37h40M0 75h40" />
-              {a > 0 && <rect data-tone="registrations" x="8" y={75 - a} width="10" height={a} rx="2" />}
-              {b > 0 && <rect data-tone="updates" x="22" y={75 - b} width="10" height={b} rx="2" />}
-            </svg>
-            <small>{label.format(day.day)}</small>
-          </div>;
-        })}
+      <div className="center-lines" dir="ltr" aria-hidden="true">
+        <svg viewBox="0 0 480 150" preserveAspectRatio="none">
+          {[10,52,94,136].map(y=><path key={y} d={"M8 "+y+"h464"} stroke="var(--border)" strokeDasharray="4 5"/>)}
+          {(["registrations","publicUpdates"] as const).map(key=>{
+            const points=days.map((day,i)=>[8+i*464/Math.max(1,days.length-1),136-day[key]*126/max]);
+            return <g key={key} data-tone={key==="registrations"?"registrations":"updates"}>
+              <polyline fill="none" stroke="var(--overview-tone)" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" points={points.map(p=>p.join(",")).join(" ")}/>
+              {points.map(([x,y],i)=><circle key={days[i].day} cx={x} cy={y} r="4" fill="var(--overview-tone)"/>)}
+            </g>
+          })}
+        </svg>
+        <small>{days.map(d=><span key={d.day}>{label.format(d.day)}</span>)}</small>
       </div>}
     <p className="ac-overview-note">{t("الرسم يحسب آخر تحديث للأعمال المتاحة دلوقتي، مش كل عمليات النشر أو التعديل.", "Work is counted by its last update if it is public now, not by every publish or edit event.")}</p>
     <details className="ac-overview-data">
@@ -126,6 +126,6 @@ export function AdminPlatformAnalytics({ data, live }: { data: PlatformAnalytics
           { label: t("بانتظار المراجعة", "Awaiting review"), amount: data.queue.pendingWorks, tone: "agents" },
         ]} />
     </div>
-    {data.days.length > 0 && <ActivityFigure days={data.days} />}
+
   </>;
 }

@@ -1,0 +1,77 @@
+/* Arab code administration: horizontal navigation and dashboard */
+.ac .ac-center.ac-admin-panel{
+  display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:1190px;
+  margin-inline:auto;min-width:0;gap:22px;container:admin / inline-size;
+}
+.ac .ac-center .ac-admin-tabbar,.ac .ac-center .ac-admin-subnav{
+  position:static;display:flex;flex-flow:row nowrap;align-items:stretch;justify-content:flex-start;
+  overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:none;
+  gap:5px;border:0;border-bottom:1px solid var(--border);padding:0;
+  border-radius:0;background:transparent;min-width:0;max-width:100%;width:100%;
+}
+.ac .ac-center .ac-admin-tabbar .ac-admin-tab,.ac .ac-center .ac-admin-subnav button{
+  display:flex;justify-content:center;align-items:center;flex:0 0 auto;gap:8px;
+  width:auto;min-height:46px;padding:12px;border:0;border-radius:0;
+  border-bottom:2px solid transparent;background:none;color:var(--sub);
+  font-size:14px;font-weight:500;white-space:nowrap;
+}
+.ac .ac-center .ac-admin-tabbar .ac-admin-tab[aria-selected=true],
+.ac .ac-center .ac-admin-subnav button[aria-pressed=true]{
+  color:var(--ink);border-bottom-color:var(--accent);font-weight:700;
+}
+.ac .ac-center .ac-admin-tabbar button:is(:hover,:focus-visible),
+.ac .ac-center .ac-admin-subnav button:is(:hover,:focus-visible){background:var(--tint);outline-offset:-3px}
+.ac .ac-center .ac-admin-tab span{display:inline;white-space:nowrap}
+.ac .ac-center .ac-admin-body{--staff-section:var(--rust);grid-template-columns:minmax(0,1fr);gap:18px}
+.ac .center-heading,.ac .center-heading small,.ac .center-link{display:flex;align-items:center;gap:9px}
+.ac .center-heading h2{font-size:clamp(21px,3cqw,28px);margin:0;margin-inline-end:auto}
+.ac .center-heading small{color:var(--sub);font-size:13px}
+.ac .center-heading svg,.ac .center-link svg{width:17px;height:17px}
+.ac dialog.center-jump{width:min(390px,92vw);max-height:86dvh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:18px;padding:0;margin:auto}
+.ac .center-jump::backdrop{background:#0008;backdrop-filter:blur(5px)}
+.ac .center-jump>div{padding:14px}
+.ac .center-link{width:100%;justify-content:flex-start;padding:13px;border-radius:10px}
+.ac .center-link:hover,.ac .center-link[aria-current]{color:var(--rust);background:var(--tint)}
+.ac .ac-center .ac-box{border-radius:14px;box-shadow:none}
+.ac .ac-center .ac-overview-totals{background:none;border:0;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;overflow:visible}
+.ac .ac-center .ac-overview-total{border:1px solid var(--border);border-radius:14px;padding:16px;gap:12px;align-content:space-between}
+.ac .ac-center .ac-overview-total span{padding-inline-end:22px;line-height:1.55}
+.ac .ac-center .ac-overview-total strong{font-size:28px}
+.ac .ac-center .ac-overview-total>svg{inset-block:16px auto;inset-inline-end:14px;width:18px;height:18px;color:var(--rust)}
+.ac .ac-center .ac-overview-total:nth-child(2)>svg{color:var(--staff-green)}
+.ac .ac-center .ac-overview-total:nth-child(3)>svg{color:#ce9945}
+.ac .ac-center .ac-overview-total:nth-child(4)>svg{color:#df7373}
+.center-dash{display:grid;gap:16px;grid-template-columns:minmax(0,1.5fr) minmax(285px,1fr)}
+.center-lines svg{width:100%;height:160px;display:block}
+.center-lines small{display:flex;justify-content:space-between;color:var(--sub)}
+.ac .center-queue{display:grid;align-content:start;min-width:0;gap:0}
+.center-queue:only-child{grid-column:1/-1}
+.ac .center-queue h3{margin:0 0 8px;font-size:18px}
+.ac .center-task{display:flex;align-items:center;gap:10px;padding:18px 0;width:100%;text-align:start;border-bottom:1px solid var(--border);border-radius:0;white-space:normal}
+.ac .center-task:last-child{border:0}
+.center-task>span{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--tint);color:var(--rust);flex:none}
+.ac .center-task svg{width:18px;height:18px;flex:none}
+.center-task strong{margin-inline-start:auto;font-size:17px}
+.center-task small{display:block;color:var(--sub);font-size:12px}
+.center-task:hover b{color:var(--rust)}
+.ac .ac-center .center-directory{display:grid;gap:0;border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.ac .ac-center .center-directory li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;border:0;border-bottom:1px solid var(--border);border-radius:0;gap:12px;padding:14px}
+.ac .ac-center .center-directory li:last-child{border-bottom:none}
+.center-directory small{color:var(--sub)}
+.ac .ac-center .center-filter{width:min(100%,250px);min-height:42px}
+@container admin (max-width:850px){
+ .ac .ac-center .ac-admin-tabbar .ac-admin-tab{flex-direction:column;padding:10px 13px;gap:5px;font-size:13px}
+ .center-dash{grid-template-columns:minmax(0,1fr)}
+ .ac .ac-center .ac-overview-totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@container admin (max-width:520px){
+ .ac .center-heading small{display:none}
+ .ac .ac-center .ac-overview-total{padding:12px;gap:6px}
+ .ac .ac-center .ac-overview-total strong{font-size:23px}
+ .ac .ac-center .ac-overview-total>svg{inset-block-start:12px;inset-inline-end:10px;width:16px;height:16px}
+ .ac .ac-center .ac-overview-total span{font-size:12px}
+ .ac .ac-center .ac-admin-body{gap:13px}
+ .ac .ac-center .center-directory li{grid-template-columns:minmax(0,1fr) auto;padding:11px;gap:6px}
+ .center-directory li>small{display:none}
+ .center-lines svg{height:132px}
+}
