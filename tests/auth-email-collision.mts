@@ -39,9 +39,7 @@ for (const provider of ["github", "google", "discord", "vercel", "vanitasx"]) {
     session(start, "oauth"),
   );
   assert.equal(callback.status, 303, provider);
-  const expected = provider === "vanitasx"
-    ? "https://arabcode.bmg-inc.web.id/en/login?error=existing&link=vanitasx"
-    : "https://arabcode.bmg-inc.web.id/en/login?error=existing";
+  const expected = "https://arabcode.bmg-inc.web.id/en/login?error=existing";
   assert.equal(callback.headers.get("location"), expected, provider);
   assert.equal(callback.headers.getSetCookie().some((item) =>
     item.startsWith("__Host-arab-session=")), false, provider);

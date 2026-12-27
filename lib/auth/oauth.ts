@@ -1,5 +1,4 @@
 import { googleOwnerProof } from "./admin";
-import { linkedAccount, offerLink, pendingDigest, rememberLink } from "./vanitas-link";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
@@ -32,7 +31,6 @@ type Attempt = {
   lang: "ar" | "en";
   expires: number;
   authorization?: Record<string,string>;
-  linkConsent?: string;
 };
 const attemptCookie = "__Host-arab-oauth";
 // RFC 9207 callback issuer identification. Providers that implement it send
@@ -93,7 +91,6 @@ export async function begin(
   provider: Provider,
   lang: "ar" | "en",
   authorization?: unknown,
-  linkVanitas = false,
 ) {
   const settings = config(provider);
   if (!settings.id || !settings.secret) {
@@ -109,7 +106,6 @@ export async function begin(
     lang,
     state: random(),
     verifier: random(),
-    linkConsent: linkVanitas && provider !== "vanitasx" && authorization === undefined ? pendingDigest(req) : undefined,
     nonce: random(),
     expires: Date.now() + 600000,
   };
@@ -315,10 +311,10 @@ export async function complete(req: NextRequest, provider: Provider) {
   const params = req.nextUrl.searchParams;
   let lang = "ar";
   let authorization: string | undefined;
-  function finish(state: "normal" | "error" | "appeal" | "duplicate" | "link") {
+  function finish(state: "normal" | "error" | "appeal" | "duplicate") {
     const path = state === "appeal" ? "/appeals"
       : authorization ? "/oauth/authorize?" + authorization + (state === "duplicate" ? "&error=existing" : state === "error" ? "&error=oauth" : "")
-      : state === "normal" ? "/home" : state === "link" ? "/login?error=existing&link=vanitasx"
+      : state === "normal" ? "/home"
       : "/login?error=" + (state === "duplicate" ? "existing" : "oauth");
     const destination = "/" + lang + path;
     const response = NextResponse.redirect(new URL(destination, origin), {
@@ -409,15 +405,12 @@ export async function complete(req: NextRequest, provider: Provider) {
         });
         return finish("error");
       }
-      if (provider !== "vanitasx") return finish("duplicate");
-      const id = linkedAccount(req, key, mailbox);
-      if (id) return await issue(req, finish("normal"), id, undefined, undefined, () => finish("appeal"));
-      if (authorization) return finish("duplicate");
-      return offerLink(finish("link"), key, mailbox);
+      // Same mailbox under a different provider never signs in: identities
+      // are bound to their original provider + subject only.
+      return finish("duplicate");
     }
     stage = "issue";
-    const response = await issue(req, finish("normal"), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined, () => finish("appeal"));
-    return rememberLink(req, response, a.linkConsent, user.id, mailbox);
+    return issue(req, finish("normal"), user.id, undefined, provider === "google" ? googleOwnerProof(email) : undefined, () => finish("appeal"));
   } catch (err) {
     securityEvent("oauth_failed", { provider, stage, reason: failureDetail(err) });
     return finish("error");

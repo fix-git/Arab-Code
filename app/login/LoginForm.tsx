@@ -32,10 +32,9 @@ type Notice =
   | "service" | "captcha";
 
 export default function LoginForm({
-  linkOffer = false, error, google, github, vanitasx, discord, vercel,
+  error, google, github, vanitasx, discord, vercel,
   verifyEmail, startRegistration: register, application,
 }: {
-  linkOffer?: boolean;
   error: boolean | "existing";
   google: boolean;
   github: boolean;
@@ -54,16 +53,15 @@ export default function LoginForm({
     { id: "github", name: "GitHub", Icon: GitHub, enabled: github },
     { id: "discord", name: "Discord", Icon: Discord, enabled: discord },
     { id: "vercel", name: "Vercel", Icon: Vercel, enabled: vercel },
-    { id: "vanitasx", name: "VanitasX", Icon: VanitasX, enabled: vanitasx && !linkOffer },
+    { id: "vanitasx", name: "VanitasX", Icon: VanitasX, enabled: vanitasx },
   ].filter(({ enabled }) => enabled);
   const [signupStep, setSignupStep] = useState<"providers" | "email" | "details">(providers.length ? "providers" : "email");
   const [signupEmail, setSignupEmail] = useState("");
   const lastChoice = useSyncExternalStore(subscribeHydration, readChoice, () => null);
   const [emailStep, setEmailStep] = useState(false);
   const [loginEmail, setLoginEmail] = useState("");
-  const [linkVanitas, setLinkVanitas] = useState(false);
   const [status,setStatus] = useState<number>();
-  const [notice, showNotice] = useState<Notice | null>(linkOffer ? null : error === "existing" ? "existing" : error ? "oauth" : null);
+  const [notice, showNotice] = useState<Notice | null>(error === "existing" ? "existing" : error ? "oauth" : null);
   function setNotice(next: Notice | null, code?: number) {
     setStatus(code);
     showNotice(next);
@@ -101,7 +99,7 @@ export default function LoginForm({
       const res = await fetch("/api/auth/" + action, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, lang, linkVanitas: linkOffer && linkVanitas && !register,
+        body: JSON.stringify({ ...body, lang,
           authorization: action.startsWith("start/") ? application?.query : undefined }),
       });
       const data = await res.json().catch(() => null);
@@ -244,11 +242,6 @@ export default function LoginForm({
         ) : (
           <>
             {application && <p className={styles.authSubtitle}>{t("هتراجع الصلاحيات قبل ما تشارك أي بيانات.","Review permissions before sharing any data.")}</p>}
-            {linkOffer && <div className={styles.linkOffer}>
-              <strong>{t("عندك حساب بنفس البريد","You already have an account with this email")}</strong>
-              <p>{t("اختار الربط ثم سجّل الدخول بالطريقة الأصلية خلال 10 دقائق. استخدم نفس البريد لتفعيل الدخول عبر VanitasX على المتصفح ده.","Select the option below and sign in with your original method within 10 minutes. Use the same email to enable VanitasX on this browser.")}</p>
-              <label><input type="checkbox" checked={linkVanitas} disabled={busy} onChange={e=>setLinkVanitas(e.target.checked)}/>{t("ربط VanitasX على هذا المتصفح لمدة 30 يومًا، حتى بعد تسجيل الخروج","Link VanitasX on this browser for 30 days, even after signing out")}</label>
-            </div>}
             <form className={styles.authEmailForm} key="login" id="login-form" method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
               <div className={styles.field}>
                 <label htmlFor="login-email">{t("البريد الإلكتروني أو اسم المستخدم","Email address or username")}</label>

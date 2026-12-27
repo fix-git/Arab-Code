@@ -71,9 +71,14 @@ export async function createAccount(sql: Sql, cmd: Create) {
   if (external) {
     // Returning accounts are authenticated by the immutable provider subject.
     // The mailbox is never used to bind identities or to merge legacy rows.
+    // A returning identity may refresh its mailbox only to a key no other
+    // account owns; otherwise the insert guard below reports email_taken.
     const existing = await sql(`UPDATE users SET account_email_key=?,profile_box=?,email_verified=?
-      WHERE COALESCE(provider_hint,provider)=? AND subject_key=? RETURNING id`,
-      key,cmd.profile,cmd.verified,cmd.provider,cmd.subject).first();
+      WHERE COALESCE(provider_hint,provider)=? AND subject_key=?
+      AND (account_email_key=? OR NOT EXISTS(SELECT 1 FROM users other WHERE other.id<>users.id
+        AND ((other.provider='email' AND other.subject_key=?) OR (other.provider IN ('google','github') AND other.account_email_key=?))))
+      RETURNING id`,
+      key,cmd.profile,cmd.verified,cmd.provider,cmd.subject,key,key,key).first();
     if (existing) return existing;
   }
   // Selection and insertion execute as one D1 write, so concurrent registrations
