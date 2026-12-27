@@ -9,7 +9,8 @@ import { useDecision } from "../Decision";
 import { AdminBlockTitle, AdminEmpty } from "./AdminSurface";
 import { AdminLoading, type AdminLoadingVariant } from "./AdminLoading";
 import { AdminCharts } from "./AdminCharts";
-import { ActivityFigure, AdminPlatformAnalytics, PlatformTotals } from "./AdminPlatformOverview";
+import { AdminPlatformAnalytics } from "./AdminPlatformOverview";
+import { CenterMetrics } from "./CenterMetrics";
 import type { PlatformAnalytics } from "../../lib/platform-analytics";
 import type { AdminRole } from "../../lib/auth/admin";
 
@@ -117,7 +118,7 @@ function ViewState({ failure, refresh, variant }: { failure: unknown; refresh: (
   </div> : <AdminLoading en={en} variant={variant} />;
 }
 
-export function AdminOverview({ open }: { open: (target: "accounts" | "content" | "reports") => void }) {
+export function AdminOverview({ open }: { open: (target: "accounts" | "content" | "reports" | "support" | "banned") => void }) {
   const { data, failure, refresh } = useView("overview");
   const analytics = useView("analytics");
   const { t, en } = useText();
@@ -126,25 +127,8 @@ export function AdminOverview({ open }: { open: (target: "accounts" | "content" 
   const numbers = new Intl.NumberFormat(en ? "en" : "ar-EG");
   const Arrow = en ? ArrowUpRight : ArrowUpLeft;
   const detail = analytics.data?.analytics;
-  const reviewSummary = detail
-    ? t(`أعمال: ${numbers.format(detail.queue.pendingWorks)} · تعليقات: ${numbers.format(detail.queue.pendingComments)}`,
-        `Work: ${numbers.format(detail.queue.pendingWorks)} · Comments: ${numbers.format(detail.queue.pendingComments)}`)
-    : t("أعمال وتعليقات محتاجة قرار", "Work and comments needing a decision");
-  const tasks = [
-    [t("بانتظار المراجعة", "Awaiting review"), reviewSummary, overview.pending, Clock3, "content", "review"],
-    [t("بلاغات مفتوحة", "Open reports"), t("بلاغات مستنية متابعة","Reports needing follow-up"), overview.reports, Flag, "reports", "reports"],
-    [t("حسابات موقوفة", "Suspended accounts"), t("إيقاف مؤقت أو دائم","Temporary or permanent"), overview.banned, CircleAlert, "accounts", "suspensions"],
-  ] as const;
   return <>
-    <PlatformTotals values={overview} open={open} />
-    <div className="center-dash">
-    {detail && detail.days.length>0 && <ActivityFigure days={detail.days}/>}
-    <section className="ac-box center-queue"><h3>{t("تحتاج إلى مراجعة","Needs attention")}</h3>
-      {tasks.map(([label, note, value, Icon, target, kind]) => <button type="button" className="center-task" data-metric={kind} key={kind} onClick={() => open(target)}>
-        <span><Icon aria-hidden /></span><div><b>{label}</b><small>{note}</small></div>
-        <strong>{Number.isFinite(value)?numbers.format(value):"—"}</strong><Arrow aria-hidden/>
-      </button>)}
-    </section></div>
+    <CenterMetrics overview={overview} open={open}/>
     {detail ? <AdminPlatformAnalytics data={detail} live={overview.live} /> :
       analytics.failure || analytics.data ? <>
         <div className="ac-box ac-overview-fallback">

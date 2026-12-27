@@ -435,7 +435,7 @@ export type Command =
   | {op:"adminMailRecipients"; hash:string; ownerKey:string; scope:"all"|"selected"; handles:string[]}
   | { op: "accountDeletionPlan"; hash: string; ownerKey: string; handle: string }
   | { op: "accountDelete"; hash: string; ownerKey: string; handle: string; uid: string }
-  | { op: "adminAccess" | "adminSearch" | "adminUpdate"; hash: string; ownerKey: string; term?: string;
+  | { op: "adminAccess" | "adminSearch" | "adminUpdate"; hash: string; ownerKey: string; term?: string; center?:string; group?:string; state?:string; reverse?:boolean; skip?:number;
       handle?: string; patch?: {role: "moderator"|"member"} | {verification: "none"|"standard"|"pro"} }
   | { op: "followList"; hash: string; handle: string; kind: "followers" | "following"; term: string; after: string; limit: number }
   | {op:"moderationRead";hash:string;ownerKey:string;view:ModerationView;term:string}
@@ -669,6 +669,36 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
       if (cmd.op === "adminSearch") {
         const term = cmd.term ?? "";
         if (typeof term !== "string" || term.length > 80 || /\p{Cc}/u.test(term)) return null;
+        if(cmd.center==="overview"){
+          const {results}=await sql(`${cte}, events AS (
+            SELECT stamp FROM interactions WHERE stamp>=unixepoch('now','start of day','-29 days')*1000
+            UNION ALL SELECT stamp FROM post_reposts WHERE stamp>=unixepoch('now','start of day','-29 days')*1000
+          ), daily AS (SELECT CAST(stamp/86400000 AS INTEGER) day,count(*) total FROM events GROUP BY 1)
+          SELECT (SELECT count(*) FROM support_messages) inbox, unixepoch()/86400 today,
+            (SELECT json_group_object(day,total) FROM daily) counts
+          FROM actor`,cmd.ownerKey,cmd.hash).run() as {results:Record<string,unknown>[]};
+          return results[0]??null;
+        }
+        if(cmd.center==="directory"){
+          const {results}=await sql(`${cte}, matches AS (
+            SELECT c.handle,c.display_name displayName,p.url avatar,COALESCE(m.verification,'none') verification,
+              CASE WHEN ${ownerSql("u")} THEN 'owner' ELSE COALESCE(m.role,'member') END role,
+              CASE WHEN EXISTS(SELECT 1 FROM account_bans b WHERE b.uid=c.uid AND (b.until_ms=0 OR b.until_ms>unixepoch()*1000)) THEN 'banned'
+                   WHEN EXISTS(SELECT 1 FROM private_warnings n WHERE n.uid=c.uid) THEN 'warned' ELSE 'clear' END status
+            FROM actor CROSS JOIN creators c JOIN users u ON u.id=c.uid
+            LEFT JOIN moderation_access m ON m.uid=c.uid
+            LEFT JOIN profile_images p ON p.uid=c.uid AND p.slot='avatar'
+            WHERE c.handle<>'arabcode' AND (?='' OR instr(c.handle,?) OR instr(lower(c.display_name),?))
+            UNION ALL SELECT 'arabcode','Arab code',NULL,${teamBadgeSql},'official','clear' FROM actor
+              WHERE ?='' OR instr('arabcode',?) OR instr('arab code',?) OR instr('عرب كود',?)
+          ), page AS (SELECT * FROM matches WHERE (?='' OR role=?) AND (?='' OR status=?)
+              ORDER BY handle=? DESC,CASE WHEN ?=1 THEN handle END DESC,handle LIMIT 31 OFFSET ?)
+          SELECT actor.role actorRole,page.* FROM actor LEFT JOIN page ON 1
+          ORDER BY page.handle=? DESC,CASE WHEN ?=1 THEN page.handle END DESC,page.handle`,
+          cmd.ownerKey,cmd.hash,term,term,term,term,term,term,term,cmd.group||'',cmd.group||'',cmd.state||'',cmd.state||'',term,cmd.reverse?1:0,cmd.skip||0,term,cmd.reverse?1:0).run() as {results:Record<string,unknown>[]};
+          if(!results.length)return null;
+          return {role:results[0].actorRole,more:results.length>30,people:results.slice(0,30).filter(row=>row.handle!=null)};
+        }
         const { results } = await sql(
           `${cte}, matches AS (
             SELECT c.handle, c.display_name displayName,

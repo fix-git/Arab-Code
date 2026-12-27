@@ -1,7 +1,7 @@
 "use client";
 import { withStatus } from "../../lib/error-status";
 
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { ChartNoAxesColumn, Database, Headset, Layers3, Mail, Search, ShieldCheck, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useText } from "./Components";
@@ -15,7 +15,7 @@ import { LayoutGrid, X } from "lucide-react";
 import { AdminLoading } from "./AdminLoading";
 import { AdminAudit, AdminDossier, RecentDecisions } from "./AdminDirectory";
 import { AdminAppeals } from "./AdminAppeals";
-import { AdminBlockTitle, AdminEmpty } from "./AdminSurface";
+import { ArrowDownUp, ChevronLeft, ChevronRight } from "lucide-react";
 import DatabaseAdmin from "./DatabaseAdmin";
 import { AdminHealth } from "./AdminHealth";
 import FeaturedWorksAdmin from "./FeaturedWorksAdmin";
@@ -133,95 +133,63 @@ function AdminAccount({ person, actor, access, onChange, onModeration, onDeleted
   );
 }
 
-function AdminAccounts() {
-  const { en, t, path } = useText();
-  const [search, setSearch] = useState("");
-  const [result, setResult] = useState<{ role: AdminRole; people: Person[] }>();
-  const [pending, setPending] = useState(false);
-  const [selected, setSelected] = useState<Person>();
-  const [error, setError] = useState("");
-  const [deleted, setDeleted] = useState(false);
-  const lock = useRef(false);
-  const term = search.trim().replace(/^@/, "").trim();
-
-  async function find(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (lock.current || !term) return;
-    lock.current = true;
-    setPending(true);
-    setError("");
-    setDeleted(false);
-    setFilter("");
-    setResult(undefined);
-    setSelected(undefined);
-    try {
-      const response = await fetch("/api/admin/users?" + new URLSearchParams({ q: term }));
-      if (!response.ok) {
-        setError(withStatus(response.status,errorMessage(response.status, en)));
-        return;
-      }
-      const data = await response.json();
-      if (!Array.isArray(data.people) || !["owner", "moderator"].includes(data.role)) throw Error();
-      setResult(data);
-
-    } catch {
-      setError(errorMessage(0, en));
-    } finally {
-      lock.current = false;
-      setPending(false);
-    }
-  }
-
+type Entry=Person & {status:"banned"|"warned"|"clear"};
+function AdminAccounts({initial}:{initial:string}) {
+  const {en,t}=useText();
+  const [search,setSearch]=useState(""),[group,setGroup]=useState(""),[state,setState]=useState(initial);
+  const [reverse,sort]=useState(false),[skip,page]=useState(0),[version,reload]=useState(0);
+  const [result,setResult]=useState<{role:AdminRole;people:Entry[];more:boolean}>();
+  const [pending,setPending]=useState(true),[selected,setSelected]=useState<Person>();
+  const [error,setError]=useState(""),[deleted,setDeleted]=useState(false);
+  const Arrow=en?ChevronRight:ChevronLeft;
+  useEffect(()=>{
+    if(selected)return;
+    const ctrl=new AbortController();
+    const timer=setTimeout(async()=>{
+      try{
+        const res=await fetch("/api/admin/users?"+new URLSearchParams({center:"directory",q:search,group,state,reverse:reverse?"1":"0",skip:String(skip)}),{signal:ctrl.signal,cache:"no-store"});
+        if(!res.ok)throw res.status;
+        const data=await res.json();
+        if(!Array.isArray(data.people)||!["owner","moderator"].includes(data.role))throw 503;
+        if(!ctrl.signal.aborted){
+          if(!data.people.length&&skip){page(0);return}
+          setResult(data);setError("");
+        }
+      }catch(err){if(!ctrl.signal.aborted)setError(errorMessage(Number(err),en))}
+      finally{if(!ctrl.signal.aborted)setPending(false)}
+    },search?280:0);
+    return ()=>{clearTimeout(timer);ctrl.abort()};
+  },[search,group,state,reverse,skip,version,en,selected]);
+  function reset(){page(0);setPending(true);setDeleted(false)}
   const changePerson=(person:Person,change:Change)=>{
     setResult(old=>old&&({...old,people:old.people.map(entry=>entry.handle===person.handle?{...entry,...change}:entry)}));
     setSelected(old=>old?.handle===person.handle?{...old,...change}:old);
   };
-  const [filter, setFilter] = useState("");
-  const people = result?.people.filter(p=>!filter || p.role===filter || p.verification===filter) ?? [];
-  const searchForm=<>
-      {deleted && <p className="ac-box ac-admin-note" role="status">{t("تم حذف الحساب.","Account deleted.")}</p>}
-
-      <form onSubmit={find} role="search" className="ac-box ac-admin-search ac-admin-pane ac-admin-account-search">
-        <AdminBlockTitle icon={UsersRound} title={t("دليل الحسابات","Account directory")}
-          note={t("اختار حساب عشان تراجع بياناته وإجراءاته من ملف واحد.","Open an account to review its details and moderation history.")}/>
-        <label htmlFor="ac-admin-search">{t("ابحث عن حساب", "Find an account")}</label>
-        <div className="ac-admin-search-controls">
-          <input id="ac-admin-search" value={search} onChange={e => setSearch(e.target.value)}
-            type="search" maxLength={60} dir="auto"
-            placeholder={t("الاسم الظاهر أو @اسم_المستخدم", "Display name or @handle")} />
-          <button className="ac-btn" type="submit" disabled={pending || !term}><Search aria-hidden /> {t("بحث", "Search")}</button>
-        </div>
-      </form>
-      <div className="ac-admin-results" aria-busy={pending}>
-        {error && <p className="ac-box ac-admin-error" role="alert">{error}</p>}
-        {pending && <AdminLoading en={en} variant="accounts" />}
-        {!pending && result && (
-          <>
-            <div className="ac-admin-results-head" role="status">
-              <strong>{result.people.length ? t("نتائج البحث", "Search results") : t("مفيش حسابات مطابقة.", "No matching accounts.")}</strong>
-              {result.people.length > 0 && <small>{new Intl.NumberFormat(en ? "en" : "ar-EG").format(people.length)}</small>}
-            </div>
-            {result.people.length>0 && <select className="center-filter" aria-label={t("تصفية النتائج","Filter results")} value={filter} onChange={e=>setFilter(e.target.value)}>
-              <option value="">{t("كل النتائج","All results")}</option>
-              <option value="member">{t("الأعضاء","Members")}</option><option value="moderator">{t("المشرفون","Moderators")}</option>
-              <option value="owner">{t("المالك","Owner")}</option><option value="standard">{t("توثيق عادي","Standard badge")}</option><option value="pro">{t("توثيق احترافي","Pro badge")}</option>
-            </select>}
-            {filter && !people.length && <p role="status">{t("لا توجد نتائج لهذا الفلتر","No matches for this filter")}</p>}
-            {people.length > 0 && <ul className="ac-admin-list center-directory">
-              {people.map(person => (
-                <li key={person.handle} className="ac-box ac-admin-account-top ac-admin-account-result">
-                  <Link href={path("u/"+person.handle)}><Byline person={person}/></Link>
-                  <small>{person.role==="owner"?t("مالك","Owner"):person.role==="moderator"?t("مشرف","Moderator"):person.role==="official"?t("رسمي","Official"):t("عضو","Member")}</small><button type="button" className="ac-soft" onClick={()=>setSelected(person)}>{t("إدارة الحساب","Manage account")}</button>
-                </li>
-              ))}
-            </ul>}
-          </>
-        )}
-        {!pending && !error && !result && <AdminEmpty icon={Search}
-          title={t("ابدأ بحساب معيّن","Start with an account")}
-          note={t("ابحث بالاسم الظاهر أو اسم المستخدم. عناوين البريد مش ظاهرة هنا.","Search by display name or handle. Email addresses are not displayed here.")}/>}
+  const searchForm=<div className="cd-wrap">
+    {deleted&&<p role="status">{t("تم حذف الحساب","Account deleted")}</p>}
+    <label className="cd-search"><Search/><input type="search" maxLength={60} value={search} onChange={e=>{reset();setSearch(e.target.value)}} placeholder={t("الاسم أو @المستخدم","Name or @handle")}/></label>
+    <div className="cd-filters">
+      <select aria-label={t("الحالة","Status")} value={state} onChange={e=>{reset();setState(e.target.value)}}>
+        <option value="">{t("كل الحالات","All statuses")}</option><option value="clear">{t("سليم","Clear")}</option><option value="warned">{t("تحذير","Warned")}</option><option value="banned">{t("محظور","Banned")}</option>
+      </select>
+      <select aria-label={t("الدور","Role")} value={group} onChange={e=>{reset();setGroup(e.target.value)}}>
+        <option value="">{t("كل الأدوار","All roles")}</option><option value="member">{t("عضو","Member")}</option><option value="moderator">{t("مشرف","Moderator")}</option><option value="owner">{t("المالك","Owner")}</option><option value="official">{t("رسمي","Official")}</option>
+      </select>
+      <button aria-pressed={reverse} aria-label={t("عكس الترتيب","Reverse order")} onClick={()=>{reset();sort(!reverse)}}><ArrowDownUp/></button>
+    </div>
+    {pending?<AdminLoading en={en} variant="accounts"/>:error?<button onClick={()=>reload(version+1)}>{error} · {t("إعادة المحاولة","Retry")}</button>:result&&<>
+      <div className="cd-table">
+        <div className="cd-row"><span>{t("الحساب","Account")}</span><span>{t("الحالة","Status")}</span></div>
+        {result.people.map(p=><button key={p.handle} className="cd-row" onClick={()=>setSelected(p)}>
+          <Byline person={p}/>
+          <span className="cd-state" data-state={p.status}>{p.status==="banned"?t("محظور","Banned"):p.status==="warned"?t("تحذير","Warned"):t("سليم","Clear")}</span>
+          <Arrow/>
+        </button>)}
+        {!result.people.length&&<p role="status">{t("لا توجد حسابات مطابقة","No matching accounts")}</p>}
       </div>
-    </>;
+      {(skip>0||result.more)&&<div className="ac-between"><button className="ac-soft" disabled={!skip} onClick={()=>page(skip-30)}>{t("السابق","Previous")}</button><span>{skip/30+1}</span><button className="ac-soft" disabled={!result.more} onClick={()=>page(skip+30)}>{t("التالي","Next")}</button></div>}
+    </>}
+  </div>;
   if(!selected||!result) return searchForm;
   if(selected.role==="official") return <div className="ac-admin-results">
     <button type="button" className="ac-soft" onClick={()=>setSelected(undefined)}>{t("نتائج البحث","Search results")}</button>
@@ -251,6 +219,7 @@ export function AdminPanel({ role }: { role: AdminRole }) {
   const id = useId();
   const [tab, select] = useState<AdminTab>("overview");
   const chooser = useRef<HTMLDialogElement>(null);
+  const [initial,setInitial]=useState("");
   const [accountsOpened, setAccountsOpened] = useState(false);
   const [accountSection, setAccountSection] = useState<"search"|"appeals">("search");
   const [contentSection, setContentSection] = useState<"review"|"reports"|"featured"|"appeals">("review");
@@ -313,16 +282,17 @@ export function AdminPanel({ role }: { role: AdminRole }) {
           <button className="ac-soft" type="button" onClick={()=>chooser.current?.showModal()}><LayoutGrid/>{t("الأقسام","Sections")}</button>
         </div>
         {key === "overview" && <AdminOverview open={target => {
-          const page=target==="reports"?"content":target;
+          const page=target==="reports"?"content":target==="banned"?"accounts":target;
+          setInitial(target==="banned"?"banned":"");
           if(target==="reports"||target==="content") setContentSection(target==="reports"?"reports":"review");
-          if(target==="accounts") setAccountSection("search");
+          if(page==="accounts") setAccountSection("search");
           activate(page); buttons.current[page]?.focus();
         }} />}
         {key==="overview" && <RecentDecisions open={()=>{setToolsSection("audit");activate("tools");buttons.current.tools?.focus()}}/>}
         {key === "accounts" && <>
           <SectionButtons value={accountSection} choose={setAccountSection}
             options={[["search",t("بحث وإدارة","Search and manage")],["appeals",t("استئنافات الحسابات","Account appeals")]]} />
-          <div hidden={accountSection!=="search"}><AdminAccounts /></div>
+          <div hidden={accountSection!=="search"}><AdminAccounts key={initial} initial={initial}/></div>
           {key===active[0] && accountSection==="appeals" && <AdminAppeals scope="account" /> }
         </>}
         {key === "mail" && <AdminMail />}

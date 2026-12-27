@@ -9,7 +9,13 @@ export async function GET(req: NextRequest) {
   try {
     const { ctx, limited } = await adminGate(req);
     if (limited) return json({ error: "limit" }, 429);
-    const page = ctx && await store<{ role: AdminRole; people: AdminPerson[] } | null>({ op: "adminSearch", ...ctx, term });
+    const params=req.nextUrl.searchParams;
+    const center=params.get("center")||"";
+    const skip=Number(params.get("skip")||0);
+    if(!Number.isSafeInteger(skip)||skip<0||skip>1000000)return json({error:"invalid"},400);
+    const group=(params.get("group")||"").slice(0,16),state=(params.get("state")||"").slice(0,16);
+    const reverse=params.get("reverse")==="1";
+    const page = ctx && await store<{ role: AdminRole; people: AdminPerson[] } | null>({ op: "adminSearch", ...ctx, term, center, group, state, reverse, skip });
     return page ? json(page) : json({ error: "forbidden" }, 403);
   } catch {
     return json({ error: "service" }, 503);
