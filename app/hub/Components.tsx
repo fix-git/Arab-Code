@@ -262,7 +262,7 @@ export function CommentButton({
       className="ac-comments-trigger"
       aria-haspopup="dialog"
       aria-label={t("التعليقات", "Comments") + " (" + count + ")"}
-      data-discussion={w.id} onClick={e => {e.currentTarget.focus({preventScroll:true});open(w.id)}}
+      onClick={() => open(w.id)}
     >
       <MessageCircle /> {count} {full && t("تعليق", "Comments")}
     </button>

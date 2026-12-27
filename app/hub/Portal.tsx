@@ -722,7 +722,7 @@ export default function Portal({
       className={"ac " + (fold ? "ac-fold" : "") + (member ? "" : " ac-guest") + (showDock ? " ac-has-dock" : "")}
     >
       <Engagement.Provider value={social.controls}><TimelinePreferences viewer={me.handle}><PinAccess.Provider value={adminRole === "owner" || adminRole === "moderator"}>
-      <CommentHost sources={sources} data={data} run={run} workId={slug==="work"?id:""}>
+      <CommentHost data={data} run={run} workId={slug==="work"?id:""}>
       {member && <aside className="ac-side">{side}</aside>}
       <dialog
         ref={drawer}

@@ -16,7 +16,7 @@ import {
   Smile,
   X,
 } from "lucide-react";
-import { Art, Discussion, LikeButton, titleOf, useText } from "./Components";
+import { Discussion, LikeButton, titleOf, useText } from "./Components";
 import { AccountName } from "./AccountName";
 import { Avatar } from "./Profile";
 import { useDecision } from "../Decision";
@@ -89,13 +89,11 @@ function visibleRows(
 const blank: Draft = { text: "" };
 
 export function CommentHost({
-  sources,
   data,
   run,
   workId,
   children,
 }: {
-  sources?: string[];
   data: Snapshot;
   run: Run;
   workId: string;
@@ -134,7 +132,7 @@ export function CommentHost({
       {children}
       {work && (focus ? <FocusedComment key={focus} work={work.id} id={focus} close={close}
         full={()=>{history.replaceState(history.state,"",location.pathname+location.search+"#comments");setFocus("");}}/> :
-        <Sheet sources={sources}
+        <Sheet
           key={work.id}
           work={work}
           me={data.me}
@@ -215,7 +213,6 @@ function ThreadSkeleton({ rows }: { rows: number }) {
 }
 
 function Sheet({
-  sources,
   work,
   me,
   run,
@@ -225,7 +222,6 @@ function Sheet({
   initial,
   saveDraft,
 }: {
-  sources?: string[];
   work: Work;
   me: Snapshot["me"];
   run: Run;
@@ -247,14 +243,12 @@ function Sheet({
   const [branches, setBranches] = useState<Branches>({});
   const [hearts, setHearts] = useState(new Set<string>());
   const requests = useRef(new Map<string, AbortController>());
-  const restore = useRef<() => void>(()=>{});
   const drag = useRef<{start:number;height:number}|null>(null);
   const closing = useRef(false);
   function close(){
     const el=ref.current;
     if(!el || closing.current)return;
     closing.current=true;
-    restore.current();
     if(matchMedia("(prefers-reduced-motion:reduce)").matches){finish();return}
     el.removeAttribute("data-drag");
     const panel=el.querySelector<HTMLElement>(".cm-panel")!;
@@ -333,50 +327,6 @@ function Sheet({
   }
   useLayoutEffect(() => {
     const el = ref.current!;
-    const target = document.activeElement?.closest<HTMLElement>("[data-discussion]") ?? document.querySelector<HTMLElement>('[data-discussion="'+CSS.escape(work.id)+'"]');
-    const post=target?.closest<HTMLElement>(".tl-post,.tl-detail,.ac-card");
-    const stage=el.querySelector<HTMLElement>(".cm-stage")!;
-    let cleanup=()=>{};
-    if(post && typeof post.showPopover==="function" && matchMedia("(max-width:640px)").matches){
-      const rect=post.getBoundingClientRect(), spacer=document.createElement("div");
-      spacer.style.cssText="height:"+rect.height+"px;pointer-events:none;overflow-anchor:none";
-      post.before(spacer);
-      const previous=post.style.cssText, scroll=window.scrollY;
-      post.setAttribute("popover","manual");
-      post.classList.add("cm-lift");
-      post.style.setProperty("--post-width",rect.width+"px");
-      post.style.setProperty("--post-left",rect.left+"px");
-      post.style.setProperty("--post-top",rect.top+"px");
-      post.showPopover();
-      el.setAttribute("data-lift","");
-      const fitPost=()=>{
-        if(closing.current)return;
-        const room=stage.clientHeight;
-        const scale=Math.max(.01,Math.min(1,(room-12)/Math.min(post.offsetHeight,innerHeight*.68)));
-        const top=Math.max(4,(room-post.offsetHeight*scale)/2);
-        post.style.transform="translateY("+(top-rect.top)+"px) scale("+scale+")";
-        post.style.clipPath="inset(0 0 "+Math.max(0,post.offsetHeight-(room-top)/scale)+"px 0)";
-      };
-      const watch=new ResizeObserver(fitPost);
-      watch.observe(stage);watch.observe(post);
-      post.getBoundingClientRect();
-      restore.current=()=>{
-        watch.disconnect();
-        post.classList.add("cm-return");
-        post.style.transform="none";
-        post.style.clipPath="inset(0)";
-      };
-      cleanup=()=>{
-        watch.disconnect();
-        if(post.matches(":popover-open"))post.hidePopover();
-        post.removeAttribute("popover");
-        post.classList.remove("cm-lift","cm-return");
-        post.style.cssText=previous;
-        spacer.remove();
-        el.removeAttribute("data-lift");
-        window.scrollTo({top:scroll,behavior:"instant"});
-      };
-    }
     el.showModal();
     const viewport = window.visualViewport;
     let frame = 0;
@@ -414,7 +364,6 @@ function Sheet({
       viewport?.removeEventListener("resize", sync);
       viewport?.removeEventListener("scroll", sync);
       el.close();
-      cleanup();
     };
   }, []);
   useLayoutEffect(() => {
@@ -782,13 +731,7 @@ function Sheet({
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div className="cm-stage" onClick={close}>
-        <div className="cm-context" onClick={e=>e.stopPropagation()}>
-          {work.kind!=="post"&&sources?<Art w={work} sources={sources}/>:
-           <><strong dir="auto">{titleOf(work,en)}</strong>
-           <div dir="auto">{work.summary.replace(/\n{3,}/g,"\n\n").replace(/^#+\s*|\*\*/gm,"")}</div></>}
-        </div>
-      </div>
+      <div className="cm-stage" aria-hidden="true" onClick={close}/>
       <div className="cm-panel">
         <header
           className="cm-head"
