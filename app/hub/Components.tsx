@@ -214,7 +214,7 @@ export const PinAccess = createContext(false);
 export function PinButton({ w, run }: { w: Work; run: Run }) {
   const { t } = useText();
   const allowed = useContext(PinAccess);
-  if (!allowed || !w.live || w.kind !== "post") return null;
+  if (!allowed || !w.live) return null;
   const pinned = !!w.pinned;
   const label = pinned ? t("إلغاء التثبيت", "Unpin") : t("تثبيت", "Pin");
   return (
@@ -262,7 +262,7 @@ export function CommentButton({
       className="ac-comments-trigger"
       aria-haspopup="dialog"
       aria-label={t("التعليقات", "Comments") + " (" + count + ")"}
-      onClick={() => open(w.id)}
+      data-discussion={w.id} onClick={e => {e.currentTarget.focus({preventScroll:true});open(w.id)}}
     >
       <MessageCircle /> {count} {full && t("تعليق", "Comments")}
     </button>

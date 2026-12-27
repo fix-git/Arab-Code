@@ -650,7 +650,7 @@ async function run(db: Bindings["DB"], cmd: Command): Promise<unknown> {
           typeof cmd.item !== "string" || !/^[a-zA-Z0-9_-]{1,48}$/.test(cmd.item) || typeof cmd.on !== "boolean") return null;
       const cte = `WITH config AS (SELECT ? owner_key, ? hash), actor AS (${actorSql})`;
       return sql(`${cte} UPDATE works SET pinned=?
-        WHERE id=? AND kind='post' AND live=1 AND EXISTS(SELECT 1 FROM actor)
+        WHERE id=? AND live=1 AND EXISTS(SELECT 1 FROM actor)
           AND NOT EXISTS(SELECT 1 FROM work_reviews WHERE item=works.id AND state IN ('hidden','deleted'))
         RETURNING id,pinned`, cmd.ownerKey, cmd.hash, cmd.on ? Date.now() : 0, cmd.item).first();
     }

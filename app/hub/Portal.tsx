@@ -333,7 +333,7 @@ export default function Portal({
       </Empty>
     );
   const published = works.filter((w) => w.live);
-  const pins = published.filter(w => w.kind === "post" && w.pinned > 0)
+  const pins = published.filter(w => w.pinned > 0)
     .sort((a, b) => b.pinned - a.pinned || a.id.localeCompare(b.id));
   const mine = works.filter((w) => w.mine);
   const draft = mine.find((w) => !w.live);
@@ -497,7 +497,7 @@ export default function Portal({
           Number(preferences.has(w.kind)) +
           2 * Number(people.some((p) => p.handle === w.handle && p.following));
         const items = library
-          .filter((w) => (w.id !== "dunes" || filter !== "all") && byType(w))
+          .filter((w) => ((w.id !== "dunes" && !w.pinned) || filter !== "all") && byType(w))
           .sort((a, b) => score(b) - score(a));
         return (
           <>

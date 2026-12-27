@@ -31,7 +31,7 @@ export function Explore({ base, sources, send, pinnedPosts }: { pinnedPosts?: Re
   const key = JSON.stringify([term, kind, sort, after, attempt]);
   const current = result?.key === key ? result : undefined;
   const page = current?.page;
-  const includePins = !term && (kind === "all" || kind === "post") && !!pinnedPosts;
+  const includePins = !term && kind === "all" && !!pinnedPosts;
   const items = useMemo(() => {
     if (!includePins) return page?.items ?? absent;
     const pinned = new Set(base.works.filter(w => w.live && w.pinned > 0).map(w => w.id));

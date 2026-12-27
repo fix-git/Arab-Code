@@ -614,3 +614,19 @@ html:has(dialog.ac-discussion[open]){overflow:hidden}
  @keyframes cm-rise{from{transform:translateY(102%)}}
  @keyframes cm-fit{from{opacity:.25;transform:scale(1.1)}}
 }
+
+.ac .cm-lift:popover-open{
+ position:fixed!important;inset:var(--post-top) auto auto var(--post-left)!important;
+ width:var(--post-width)!important;height:auto;max-height:none;margin:0!important;
+ overflow:visible;transform-origin:center top;color:var(--ink);background:var(--bg,#101010);
+ pointer-events:none;will-change:transform;transition:none
+}
+.ac .cm-lift::backdrop{background:var(--bg,#101010)}
+.ac dialog.ac-discussion[data-lift]::backdrop{background:transparent;backdrop-filter:none}
+.ac-discussion[data-lift] .cm-stage{animation:none;opacity:1;transform:none}
+.ac-discussion[data-lift] .cm-context{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .ac .cm-lift:popover-open{animation:lift-enter .28s cubic-bezier(.2,.8,.2,1)}
+ @keyframes lift-enter{from{transform:none;clip-path:inset(0)}}
+ .ac .cm-lift.cm-return:popover-open{animation:none;transition:transform .23s ease-in,clip-path .23s ease-in}
+}
