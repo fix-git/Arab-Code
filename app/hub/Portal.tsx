@@ -537,6 +537,7 @@ export default function Portal({
               {more("explore")}
             </div>
             {category}
+            {filter === "all" && pins.length > 0 && feed(pins)}
             {grid(items.slice(0, items.length < 6 && filter === "all" ? 3 : 6))}
             <div className="ac-between">
               <h2>{t("الأكثر حفظًا", "Most saved")}</h2>
@@ -559,7 +560,7 @@ export default function Portal({
               <h2>{t("من المجتمع", "From the community")}</h2>
               {more("community")}
             </div>
-            {feed([...pins, ...published.filter((w) => w.kind === "post" && !w.pinned).slice(0, 2)])}
+            {feed(published.filter((w) => w.kind === "post" && (filter !== "all" || !w.pinned)).slice(0, 2))}
             {people.some((p) => p.handle !== me.handle && !p.following) && (
               <>
                 <div className="ac-between">

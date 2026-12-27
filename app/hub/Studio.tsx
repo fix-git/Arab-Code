@@ -641,7 +641,9 @@ export function Detail({
               person={data.people.find((p) => p.handle === w.handle) || w}
             />
           </Link>
-          <small>{w.tech}</small>
+          {w.tech && <small>{w.tech}</small>}
+          <PinnedBadge w={w} />
+          <PinButton w={w} run={run} />
           {!!w.mine && (
             <Link className="ac-soft" href={path("studio/" + id)}>
               <Pencil />
@@ -649,8 +651,6 @@ export function Detail({
             </Link>
           )}
         </div>
-        <PinnedBadge w={w} />
-        <PinButton w={w} run={run} />
         <h2 dir="auto">{titleOf(w, en)}</h2>
         {w.summary && (w.kind === "post" ? (
           <Bio lang={en ? "en" : "ar"} text={w.summary} prefix={"post-" + w.id + "-"} followInitialHash />

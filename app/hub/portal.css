@@ -179,11 +179,17 @@
   width: 17px;
   height: 17px;
 }
-.ac-pin[aria-pressed="true"] {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+.ui-bookmark.ac-pin,
+.ui-bookmark.ac-pin:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.ac-pin[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 .ac-pinned-badge {
+  width: fit-content;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
