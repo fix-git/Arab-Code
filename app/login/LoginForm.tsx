@@ -115,6 +115,12 @@ export default function LoginForm({
     window.location.replace("/" + lang + (application ? "/oauth/authorize?" + application.query : "/home"));
   }
   const [expanded, setExpanded] = useState(false);
+  const [resendWait,setResendWait]=useState(0);
+  useEffect(()=>{
+    if (!resendWait || signupStep!=="otp") return;
+    const timer=setTimeout(()=>setResendWait(n=>Math.max(0,n-1)),1000);
+    return ()=>clearTimeout(timer);
+  },[resendWait,signupStep]);
   const [signupEmail, setSignupEmail] = useState("");
   const lastChoice = useSyncExternalStore(subscribeHydration, readChoice, () => null);
   const [loginStep, setLoginStep] = useState<"email" | "code" | "password">("email");
@@ -182,7 +188,7 @@ export default function LoginForm({
         setBusy(false);
         return;
       }
-      if (action === "signup-otp-request") { setSignupStep("otp"); setBusy(false); return; }
+      if (action === "signup-otp-request") { setResendWait(60); setSignupStep("otp"); setBusy(false); return; }
       if (action === "otp-request") { setLoginStep("code"); setBusy(false); return; }
       if (action === "signup-otp-verify") { setBusy(false); setSignupStep("details"); setNotice(null); return; }
       if (!action.startsWith("start/")) rememberChoice("email");
@@ -284,9 +290,10 @@ export default function LoginForm({
   const verification=(
     <form className={styles.verifyForm} key={register?"signup-otp":"login-otp"} id={register?"register-form":"login-form"} method="post" onSubmit={submit} aria-busy={busy} onInput={()=>setNotice(null)}>
       <p className={styles.codeHint}>
-        {register?t("أرسلنا كود التحقق إلى","We sent a verification code to"):t("لو عندك حساب بالبريد الإلكتروني، أرسلنا كود الدخول إلى","If you have an email account, we sent a sign-in code to")}{" "}
+        {register?t("لو البريد مش مسجّل، هنبعت كود التحقق إلى","If this email is new, we’ll send a code to"):t("لو عندك حساب بالبريد الإلكتروني، أرسلنا كود الدخول إلى","If you have an email account, we sent a sign-in code to")}{" "}
         <strong><bdi dir="ltr">{register?signupEmail:loginEmail}</bdi></strong>
       </p>
+      {register&&<p className={styles.codeLegal}>{t("عندك حساب بالفعل؟","Already registered?")} <a href={loginUrl}>{t("تسجيل الدخول","Log in")}</a></p>}
       {register&&<p className={styles.codeLegal}>{t("بإدخال كود التحقق، أنت توافق على","By entering the verification code, you agree to our")}{" "}
         <a href={`/${lang}/terms`}>{t("شروط الاستخدام","Terms of Service")}</a> {t("و","and")} <a href={`/${lang}/privacy`}>{t("سياسة الخصوصية","Privacy Notice")}</a>.
       </p>}
@@ -302,7 +309,7 @@ export default function LoginForm({
       </button>}
       <details className={styles.codeHelp}>
         <summary>{t("لم يصلك الكود؟","Didn't get a code?")}</summary>
-        <button type="button" disabled={busy} onClick={()=>void send(register?"signup-otp-request":"otp-request",{email:register?signupEmail:loginEmail})}>{t("إعادة إرسال الكود","Resend code")}</button>
+        <button type="button" disabled={busy||(register&&resendWait>0)} onClick={()=>void send(register?"signup-otp-request":"otp-request",{email:register?signupEmail:loginEmail})}>{t("إعادة إرسال الكود","Resend code")}{register&&resendWait>0?` (${resendWait})`:""}</button>
         {!register&&<button type="button" disabled={busy} onClick={()=>{setLoginStep("password");setNotice(null)}}>{t("الدخول بكلمة المرور","Use password instead")}</button>}
       </details>
     </form>

@@ -1,7 +1,7 @@
 import "server-only";
 import { deliverRecovery } from "./recovery-delivery";
 import { randomInt } from "node:crypto";
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { index, open, seal } from "./crypto";
 import { flags, json, throttle } from "./session";
 import { store } from "./store";
@@ -34,23 +34,27 @@ export async function requestSignupOtp(req: NextRequest, input: Record<string, u
     return json({ error: "service" }, 503);
   }
   const en = input.lang === "en";
-  try {
-    const code = String(randomInt(0, 100000000)).padStart(8, "0");
-    const prepared = await store<{ ok: number } | null>({ op: "signupOtpPrepare", subject, proof: proofFor(subject, code) });
-    if (!prepared?.ok) {
-      recoveryEvent("not_prepared");
-      return json({ error: "limit" }, 429, { "Retry-After": "60" });
+  // Respond before the lookup so delivery timing and cooldowns cannot reveal membership.
+  after(async () => {
+    try {
+      if (await accountEmailTaken(subject)) return;
+      const code = String(randomInt(0, 100000000)).padStart(8, "0");
+      const prepared = await store<{ ok: number } | null>({
+        op: "signupOtpPrepare", subject, proof: proofFor(subject, code),
+      });
+      if (!prepared?.ok) {
+        recoveryEvent("not_prepared");
+        return;
+      }
+      const result = await deliverRecovery(JSON.stringify({
+        from: accountSender, to: [email], ...signupOtpMail(code, en),
+      }), key);
+      recoveryEvent(result.accepted ? "accepted" : "failed", result.status, result.attempts);
+    } catch {
+      recoveryEvent("unavailable");
     }
-    const result = await deliverRecovery(JSON.stringify({
-      from: accountSender, to: [email], ...signupOtpMail(code, en),
-    }), key);
-    recoveryEvent(result.accepted ? "accepted" : "failed", result.status, result.attempts);
-    if (!result.accepted) return json({ error: "service" }, 503);
-    return json({ ok: true }, 202, { "Retry-After": "60" });
-  } catch {
-    recoveryEvent("unavailable");
-    return json({ error: "service" }, 503);
-  }
+  });
+  return json({ ok: true }, 202, { "Retry-After": "60" });
 }
 
 export async function verifySignupOtp(req: NextRequest, input: Record<string, unknown>) {
