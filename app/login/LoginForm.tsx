@@ -5,7 +5,7 @@ import OAuthAppLogo from "../hub/OAuthAppLogo";
 import Waiting, { rememberSignup } from "./Waiting";
 import LoadingMark from "../LoadingMark";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Camera, ArrowLeft } from "lucide-react";
 import { PasswordField } from "./PasswordField";
 import Turnstile,{turnstileEnabled} from "./Turnstile";
 import { usePreferences } from "../Preferences";
@@ -97,7 +97,23 @@ export default function LoginForm({
     { id: "vercel", name: "Vercel", Icon: Vercel, enabled: vercel },
     { id: "vanitasx", name: "VanitasX", Icon: VanitasX, enabled: vanitasx },
   ].filter(({ enabled }) => enabled);
-  const [signupStep, setSignupStep] = useState<"providers" | "email" | "otp" | "details">(providers.length ? "providers" : "email");
+  const [signupStep, setSignupStep] = useState<"providers" | "email" | "otp" | "details" | "photo">(providers.length ? "providers" : "email");
+  const [displayName,setDisplayName]=useState("");
+  const [handle,setHandle]=useState("");
+  const [photo,setPhoto]=useState<File|null>(null);
+  const [preview,setPreview]=useState("");
+  const [hint,setHint]=useState("");
+  const [created,setCreated]=useState(false);
+  const setup=register && (signupStep==="details" || signupStep==="photo");
+  useEffect(()=>{
+    if (!photo) { setPreview(""); return; }
+    const url=URL.createObjectURL(photo);
+    setPreview(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[photo]);
+  function finish(){
+    window.location.replace("/" + lang + (application ? "/oauth/authorize?" + application.query : "/home"));
+  }
   const [expanded, setExpanded] = useState(false);
   const [signupEmail, setSignupEmail] = useState("");
   const lastChoice = useSyncExternalStore(subscribeHydration, readChoice, () => null);
@@ -120,7 +136,7 @@ export default function LoginForm({
     const field = loginStep === "password" ? "login-password" : loginStep === "code" ? "login-otp"
       : signupStep === "email" ? "reg-email"
       : signupStep === "otp" ? "signup-otp"
-      : signupStep === "details" ? "reg-username" : null;
+      : signupStep === "details" ? "reg-name" : null;
     if ((loginStep !== "email" || register) && field) document.getElementById(field)?.focus();
   }, [loginStep, signupStep, register]);
   const messages: Record<Notice, string> = {
@@ -155,6 +171,13 @@ export default function LoginForm({
         return;
       }
       if (!res.ok) {
+        if(action==="register" && ["username_taken","invalid","unavailable"].includes(data.error)){
+          setSignupStep("details");
+          if(data.error==="invalid"){
+            setHint(t("راجع البيانات. لو مرّت ١٠ دقايق، ارجع وأكّد بريدك تاني.","Check your details. After 10 minutes, verify your email again."));
+            setBusy(false);return;
+          }
+        }
         setNotice(Object.hasOwn(messages, data.error) ? data.error : "service",res.status);
         setBusy(false);
         return;
@@ -179,7 +202,18 @@ export default function LoginForm({
         rememberChoice(action.slice("start/".length));
         window.location.assign(target.href);
       } else {
-        window.location.replace("/" + lang + (application ? "/oauth/authorize?" + application.query : "/home"));
+        if(action==="register"){
+          const warnings:string[]=[];
+          if(data.profilePending) warnings.push(t("راجع الاسم واسم المستخدم في إعدادات الملف الشخصي.","Check your name and username in profile settings."));
+          if(photo){
+            try{
+              const uploaded=await fetch("/api/profile/image?slot=avatar",{method:"POST",headers:{"x-previous-image":""},body:photo});
+              if(!uploaded.ok) throw Error();
+            }catch{warnings.push(t("تعذّر رفع الصورة. تقدر تضيفها من ملفك الشخصي.","Photo upload failed. Add it later from your profile."));}
+          }
+          if(warnings.length){setCreated(true);setHint(warnings.join(" "));setBusy(false);return;}
+        }
+        finish();
       }
     } catch {
       setBusy(false);
@@ -218,14 +252,8 @@ export default function LoginForm({
       return;
     }
     if(register&&turnstileEnabled&&!turnstileToken){setNotice("captcha");return;}
-    const password = field(register ? "reg-password" : "login-password");
-    if (register && password !== field("reg-confirm")) { setNotice("mismatch"); return; }
-    void send(register ? "register" : "login", {
-      email: register ? field("reg-email") : loginEmail || field("login-email"),
-      password,
-      username: register ? field("reg-username") : "",
-      turnstileToken,
-    });
+    if(!register){void send("login",{email:loginEmail || field("login-email"),password:field("login-password"),username:"",turnstileToken});return;}
+    if(signupStep==="photo") void send("register",{email:signupEmail,displayName:displayName.trim(),username:handle.trim().toLowerCase(),turnstileToken});
   }
   if (pending) return <Waiting initial={pending} />;
   const signupUrl = `/${lang}/signup` + (application ? "?authorization=" + encodeURIComponent(application.query) : "");
@@ -295,7 +323,14 @@ export default function LoginForm({
         application ? styles.oauth : "",
       ].filter(Boolean).join(" ")}>
         {application && <div className={styles.appBadge}><OAuthAppLogo name={application.name} logo={application.logo} color={application.color}/></div>}
-        {checking ? (register?<h1>{t("أول مشروع لك","Your first project")}<br/>{t("يبدأ من هنا","starts here")}</h1>:<h1 className={styles.loginHeading}>{t("راجع بريدك الإلكتروني","Check your email")}</h1>) : register ? (
+        {setup ? <>
+          {!created && <button type="button" className={styles.setupBack} aria-label={t("رجوع","Back")} disabled={busy} onClick={()=>{
+            setTurnstileToken("");setNotice(null);setHint("");
+            if(signupStep==="photo") setSignupStep("details");
+            else {setPhoto(null);setHandle("");setDisplayName("");chooseSignupStep("email");}
+          }}>{en?<ArrowLeft size={20}/>:<ArrowRight size={20}/>}</button>}
+          <h1>{created?t("تم إنشاء حسابك","Account created"):signupStep==="details"?t("ملئ بيانات حساب","Account details"):t("صورة الملف الشخصي","Profile picture")}</h1>
+        </> : checking ? (register?<h1>{t("أول مشروع لك","Your first project")}<br/>{t("يبدأ من هنا","starts here")}</h1>:<h1 className={styles.loginHeading}>{t("راجع بريدك الإلكتروني","Check your email")}</h1>) : register ? (
           <h1>{t("إنشاء حساب","Create your account")}<br />{t("في","on")} <bdi>Arab Code</bdi></h1>
         ) : <h1 className={styles.loginHeading}>{heading}</h1>}
         {application && <div className={styles.appContext}>{t("للمتابعة إلى","to continue to")} <strong><bdi>{application.name}</bdi></strong><small dir="ltr">{application.host}</small></div>}
@@ -328,21 +363,48 @@ export default function LoginForm({
             ) : signupStep === "otp" ? (
               verification
 
-            ) : (
-              <form className={styles.authEmailForm} key="signup-details" id="register-form" method="post" onSubmit={submit} aria-busy={busy} onInput={() => setNotice(null)}>
+            ) : created ? <div className={styles.authEmailForm}><p role="status">{hint}</p><button className={styles.emailContinue} type="button" onClick={finish}>{t("متابعة","Continue")}</button></div>
+            : signupStep==="details" ? (
+              <form className={styles.authEmailForm} key="signup-details" onSubmit={event=>{
+                event.preventDefault();
+                if(!displayName.trim() || !/^[a-zA-Z][a-zA-Z0-9_-]{2,23}$/.test(handle.trim())){
+                  setHint(t("اكتب اسم الحساب واسم مستخدم يبدأ بحرف إنجليزي ويحتوي على ٣ إلى ٢٤ حرفًا أو رقمًا أو شرطة أو شرطة سفلية.","Enter a name and a 3–24 character username starting with a letter. Use English letters, numbers, _ or -."));return;
+                }
+                setHint("");setNotice(null);setSignupStep("photo");
+              }} onInput={()=>{setHint("");setNotice(null);}}>
                 <div className={styles.stepEnter}>
-                  <div className={styles.stepIdentity}>
-                    <button type="button" className={styles.stepBack} disabled={busy} aria-label={t("رجوع للبريد الإلكتروني","Back to email")} title={t("رجوع للبريد الإلكتروني","Back to email")} onClick={()=>{setSignupStep("email");setNotice(null);setTimeout(()=>document.getElementById("reg-email")?.focus(),0);}}><ArrowRight aria-hidden /></button>
-                    <bdi dir="ltr">{signupEmail}</bdi>
-                    <input type="hidden" id="reg-email" value={signupEmail} readOnly />
+                  <div className={styles.field}>
+                    <label htmlFor="reg-name">{t("اسم الحساب","Display name")}</label>
+                    <input required id="reg-name" maxLength={60} autoComplete="name" placeholder={t("اسمك كما سيظهر للآخرين","Your public name")} dir="auto" value={displayName} onChange={e=>setDisplayName(e.target.value)}/>
                   </div>
                   <div className={styles.field}>
                     <label htmlFor="reg-username">{t("اسم المستخدم","Username")}</label>
-                    <input id="reg-username" minLength={3} maxLength={32} required autoComplete="username" autoCapitalize="none" placeholder="coolhandle" spellCheck={false} dir="auto"/>
+                    <div className={styles.handleInput} dir="ltr"><span aria-hidden="true">@</span>
+                    <input id="reg-username" maxLength={24} required autoComplete="username" autoCapitalize="none" placeholder="username" spellCheck={false} dir="ltr" value={handle} onChange={e=>setHandle(e.target.value.replace(/^@/,"").toLowerCase())}/></div>
                   </div>
-                  <PasswordField id="reg-password" label={t("كلمة المرور (اختياري)","Password (optional)")} en={en} register optional placeholder={t("اختياري — ١٥ حرفًا على الأقل لو حطيته","Optional — at least 15 characters if set")}/>
-                  <PasswordField id="reg-confirm" label={t("تأكيد كلمة المرور (اختياري)","Confirm password (optional)")} en={en} register optional/>
-                  <p className={styles.authSubtitle}>{t("بريدك اتأكد بالكود. كلمة المرور اختيارية — تقدر تدخل بالكود في أي وقت.","Your email is verified. A password is optional — you can sign in with a code anytime.")}</p>
+                  {hint&&<p role="alert">{hint}</p>}
+                  <button type="submit" className={styles.emailContinue}>{t("التالي","Next")}</button>
+                </div>
+              </form>
+            ) : (
+              <form className={styles.authEmailForm} key="signup-photo" id="register-form" method="post" onSubmit={submit} aria-busy={busy}>
+                <div className={styles.stepEnter}>
+                  <label className={styles.avatarPicker} style={preview?{backgroundImage:"url("+preview+")"}:undefined}>
+                    <input type="file" aria-label={t("اختيار صورة","Choose photo")} disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={e=>{
+                      const file=e.target.files?.[0];e.target.value="";
+                      if(!file)return;
+                      if(file.size>4194304||!["image/jpeg","image/png","image/webp"].includes(file.type)){
+                        setHint(t("اختر صورة PNG أو JPG أو WEBP حتى ٤ ميجابايت.","Choose a PNG, JPG or WebP up to 4 MB."));return;
+                      }
+                      setHint("");setPhoto(file);
+                    }}/>
+                    {!preview&&Array.from(displayName.trim())[0]}
+                    <span><Camera size={18}/></span>
+                  </label>
+                  <div className={styles.photoNote}>
+                    {photo?<button type="button" disabled={busy} onClick={()=>{setPhoto(null);setHint("");}}>{t("إزالة الصورة","Remove photo")}</button>:t("اضغط لاختيار صورة (اختياري)","Choose a photo (optional)")}
+                  </div>
+                  {hint&&<p role="alert">{hint}</p>}
                   <Turnstile key={challengeRound} action="signup" en={en} onToken={setTurnstileToken}/>
                   <button type="submit" disabled={busy || (turnstileEnabled && !turnstileToken)} className={styles.emailContinue}>
                     {busy ? t("جارٍ المتابعة…","Please wait…") : t("إنشاء حساب","Create account")}
@@ -350,7 +412,7 @@ export default function LoginForm({
                 </div>
               </form>
             )}
-            {!checking&&<p className={styles.legal}>{t("بالمتابعة، أنت توافق على","By continuing, you agree to our")} <a href={"/"+lang+"/terms"}>{t("شروط الاستخدام","Terms of Service")}</a> {t("و","and")} <a href={"/"+lang+"/privacy"}>{t("سياسة الخصوصية","Privacy Notice")}</a>.</p>}
+            {!checking&&!setup&&<p className={styles.legal}>{t("بالمتابعة، أنت توافق على","By continuing, you agree to our")} <a href={"/"+lang+"/terms"}>{t("شروط الاستخدام","Terms of Service")}</a> {t("و","and")} <a href={"/"+lang+"/privacy"}>{t("سياسة الخصوصية","Privacy Notice")}</a>.</p>}
           </>
         ) : (
           <>

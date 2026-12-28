@@ -12,7 +12,10 @@ import { requiresEmailVerification, sendSignupVerification, waitingResponse } fr
 
 import { accountEmailTaken, registerAccount, emailKey } from "./account-email";
 
-type EmailInput = { email?: unknown; username?: unknown; password?: unknown; lang?: unknown; turnstileToken?: unknown };
+import { mutate } from "../portal";
+import { isAgentHandle } from "../agent-identity";
+
+type EmailInput = { displayName?: unknown; email?: unknown; username?: unknown; password?: unknown; lang?: unknown; turnstileToken?: unknown };
 export async function emailAuth(
   req: NextRequest,
   data: EmailInput,
@@ -33,6 +36,7 @@ export async function emailAuth(
     (await throttle(req, action, register ? 4 : 10, lookup))
   )
     return json({ error: "limit" }, 429);
+  let profilePending = false;
   let id: string;
   let expectedPassword: string | undefined;
   if (register) {
@@ -52,6 +56,16 @@ export async function emailAuth(
       return json({ error: "invalid" }, 400);
     if (!(await captchaOk(req, data.turnstileToken,"signup")))
       return json({ error: "captcha" }, 400);
+    const displayName = typeof data.displayName === "string" ? data.displayName.trim().normalize("NFC") : "";
+    const handle = name.toLowerCase();
+    if (viaOtp && data.displayName !== undefined) {
+      if (!displayName || displayName.length > 60 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(displayName)
+        || !/^[a-z][a-z0-9_-]{2,23}$/.test(handle)) return json({error:"invalid"},400);
+      if (handle.startsWith("dev-") || isAgentHandle(handle) || ["arabcode","admin","support","moderator","bmg"].includes(handle))
+        return json({error:"username_taken"},409);
+      const snapshot = await store<{people:{handle:string}[]}>({op:"hub",uid:"",alias:"",action:{type:"list",item:"",person:handle}});
+      if (snapshot.people.some(person=>person.handle===handle)) return json({error:"username_taken"},409);
+    }
     if (requiresEmailVerification() && !viaOtp) {
       const [emailTaken, nameTaken] = await Promise.all([
         accountEmailTaken(lookup),
@@ -85,11 +99,18 @@ export async function emailAuth(
       emailKey: lookup,
       username: index("username", name.toLowerCase()),
       password: hash,
-      profile: seal("profile", { name, email }),
+      profile: seal("profile", { name: viaOtp && displayName ? displayName : name, email }),
       verified: viaOtp ? 1 : 0,
     });
     if (!user || !("id" in user)) return json({ error: "unavailable" }, 409);
     id = user.id;
+    if (viaOtp && displayName) {
+      // The account already exists. Never invite a duplicate registration on a profile error.
+      try {
+        const saved = await mutate(id, {type:"profile",handle,displayName,bio:""});
+        profilePending = !saved || typeof saved !== "object" || !("handle" in saved);
+      } catch { profilePending = true; }
+    }
   } else {
     const user = await store<{ id: string; password_hash: string; provider: string; email_verified: number; profile_box: string } | null>({
       op: "lookup",
@@ -128,7 +149,7 @@ export async function emailAuth(
     id = user.id;
     expectedPassword = user.password_hash;
   }
-  const result = await issue(req, json({ ok: true }), id, expectedPassword, undefined,
+  const result = await issue(req, json({ ok: true, profilePending }), id, expectedPassword, undefined,
     register ? undefined : () => json({ error: "account_restricted", appealOnly: true }, 403));
   if (viaOtp) result.cookies.set(signupCookie, "", { ...flags, maxAge: 0 });
   return result;
